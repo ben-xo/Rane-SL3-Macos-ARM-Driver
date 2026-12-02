@@ -11,3 +11,7 @@
 /sl3dump
 /sl3flash
 /SL 3 Control Panel.app/
+# sl3flash's EEPROM backups hold Rane's firmware
+sl3-eeprom-backup-*.bin
+# extract-sl3-firmware.py's default output: Rane's firmware and the EEPROM image made from it
+sl3-fw-out/
