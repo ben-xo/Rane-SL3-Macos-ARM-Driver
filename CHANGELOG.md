@@ -4,6 +4,13 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
+### Fixed
+- No isochronous transaction list crosses a memory page: one that did could panic macOS in Apple's XHCI
+  driver. Each list is a 256-byte block aligned to 256 bytes, which `make plugin` and `make hwtest` check
+  (`tools/check-txlists.sh`). On Intel Macs, 1.4.0 and 1.4.1 have a list placed the way that panicked
+  (whether Intel Macs' XHCI driver has the same fault isn't known); on Apple silicon their lists are
+  placed the way that hasn't.
+
 ## [1.4.1] — 2026-12-02
 
 ### Fixed
