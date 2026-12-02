@@ -37,8 +37,8 @@ diagnostics and debug commands.
   Earlier notes on this box called `0x17` "probably firmware version": it is not.
 - **A wrong flash can brick the box beyond USB recovery.** The recovery then is writing the EEPROM chip
   directly with a SOIC-8 clip and a programmer. `sl3flash` saves the EEPROM first and verifies the whole
-  image before it sends `0x16`; keep those guarantees in any change to it. It has not yet been run on an
-  SL 3.
+  image before it sends `0x16`; keep those guarantees in any change to it. It has updated an SL 3 from
+  firmware 2.31 to 2.50; it has not yet been run on a box with no firmware (Rane's loader path).
 - **Don't add gates the official software doesn't have.** The passthrough forwards these commands as
   Rane's driver does; protection belongs in documentation and in the tools, not in a driver-side filter.
 - **Never commit Rane's firmware or binaries**: extracted images, disassembly, `Sl3Api` binaries, EEPROM
@@ -157,6 +157,6 @@ the design:
 - Connect and status changes: unplug and replug while idle and while streaming; check Audio MIDI Setup
   and `sl3panel`.
 - Client changes: `sl3apitest` (both slices), Rane's SL 3 control panel, and Serato DJ Pro where possible.
-  Serato DJ Pro 4.x / 5.x use the driver directly; only 2.5.x loads `Sl3Api`.
+  Client testing is with Serato DJ Pro 2.5.5, which loads `Sl3Api`.
 - When testing with someone at the hardware, ask for each physical step explicitly (connect the
   loopback, flip a switch, replug), and order the tests so they need the fewest of those steps.
