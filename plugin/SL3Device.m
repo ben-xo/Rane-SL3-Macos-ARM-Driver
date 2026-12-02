@@ -1520,10 +1520,12 @@ out:
 }
 
 /* Whether a capture packet of this many bytes is live audio at the stream's rate: whole frames, and
-   within one frame of the nominal count (5.5125 at 44.1 kHz, so 5 or 6; 6 at 48 kHz, so 5-7), where
-   the box's packet boundaries jitter against its clock. Anything else is not: a packet of stale or
-   backed-up data at a stream's start, or the empty one a rate change leaves. Rane's kext keeps to the
-   same window (docs/SL3-COMMANDS.md, "Kext and Sl3Api behaviour", Streaming). */
+   within one frame of the rate's frames per microframe (5.5125 at 44.1 kHz, so 5 or 6; 6 at 48 kHz,
+   so 5-7), where the box's packet boundaries jitter against its clock. Anything else is not: a packet
+   of backed-up data at a stream's start (an odd length, c.f. the SL 2 and SL 4), or none. (The stale
+   packets the box sends when capture starts are whole frames of the nominal size: only the discard in
+   cap_complete keeps them out.) Rane's kext takes the same frame counts as audio
+   (docs/SL3-COMMANDS.md, "Kext and Sl3Api behaviour"). */
 static bool cap_bytes_live(uint32_t bytes) {
     if (bytes % FRAME_BYTES) return false;
     int n = (int)(bytes / FRAME_BYTES);
@@ -1565,9 +1567,9 @@ static void early_read_judge(void) {
 static void cap_submit(int idx, uint32_t gen);
 
 #if SL3_DEBUG
-/* Log a capture packet that is errored, or whose size is more than one frame from the rate's
-   nominal (5.5125 or 6): where it came in the stream, its neighbours in its transfer, and how many
-   frames had been captured before it. At most 8 per stream. */
+/* Log a capture packet that is errored, or not live audio (cap_bytes_live): where it came in the
+   stream, its neighbours in its transfer, and how many frames had been captured before it. At most 8
+   per stream. */
 static void dbg_cap_odd_log(const IOUSBHostIsochronousTransaction *done, int k, uint64_t fc, uint64_t frames_before,
                             const char *what) {
     if (dbg_cap_odd_logged >= 8) return;
@@ -1611,9 +1613,9 @@ static void cap_complete(int idx, uint64_t fc, IOUSBHostIsochronousTransaction *
 
     /* The stream's first capture transfer is discarded. When capture starts (alternate setting 1),
        the box's FX2 sends two packets of its buffer's stale contents first, the end of the previous
-       stream's audio (docs/SL3-COMMANDS.md, "Audio streaming", Starting); on the SL 4, whose FX2 does
-       the same, a packet of backed-up data of an odd length, or one too long for the transfer
-       (kIOReturnOverrun), sometimes follows within the same millisecond. None of it is live audio. */
+       stream's audio (docs/SL3-COMMANDS.md, "Audio streaming", Starting); c.f. the SL 2 and SL 4,
+       where a packet of backed-up data of an odd length sometimes follows within the same millisecond
+       (on the SL 4 also one too long for the transfer: kIOReturnOverrun). None of it is live audio. */
     if (before == 0 && g_cap_start_left > 0) {
         g_cap_start_left--;
 #if SL3_DEBUG
