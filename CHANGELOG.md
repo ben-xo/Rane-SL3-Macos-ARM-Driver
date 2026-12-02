@@ -8,14 +8,19 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - The installer removes Rane's own SL 3 driver if it is installed (its kext, System Settings pane,
   settings daemon and preferences), which kept its daemon running against this driver's Sl3Api; and it
   refuses a macOS older than 12, where the driver can't load.
+- `sl3flash` and `sl3dump` report a backup that didn't fully reach the disk as failed, and `sl3flash` no
+  longer writes the box after such a backup; a box already running Rane's firmware loader gets the
+  loader's messages from `sl3flash`.
+- No stale audio at stream start: the box sends the end of the previous stream's audio again when
+  capture restarts; the driver discards a stream's first millisecond of capture, and ignores packets
+  that aren't whole frames of a size the box uses, as Rane's driver does.
 
 ## [1.4.0] — 2026-11-17
 
 The SL 2 driver's work (pepeleedj/Rane-SL2-Macos-ARM-Driver v1.3.0) ported to the SL 3, and tested on an
 SL 3 with firmware 2.31 and 2.50 (debug build; the release build's box-only tests and a glitch test too):
-`make hwtest ARGS="--loopback"` 24 of 24; Serato DJ Pro
-2.5.5 with turntables; Serato DJ Pro 4.x / 5.x. An 8.5 ms DVS round trip at Serato's
-1 ms (48-frame) buffer. What is still open is listed in `docs/SL3-AUDIO-ENGINE.md`.
+`make hwtest ARGS="--loopback"` 24 of 24; Serato DJ Pro 2.5.5 with turntables. An 8.5 ms DVS round trip
+at Serato's 1 ms (48-frame) buffer. What is still open is listed in `docs/SL3-AUDIO-ENGINE.md`.
 
 ### Added
 - **The SL 2 driver's low-latency engine** in `SL3Device.driver`: deep-scheduled late-write playback,

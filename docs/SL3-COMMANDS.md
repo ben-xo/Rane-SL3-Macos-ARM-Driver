@@ -26,10 +26,11 @@ Source: the two images as embedded in Rane's `Sl3Api.framework` 2.0.1f2
 (`tools/firmware/extract-sl3-firmware.py` extracts them from your own copy), disassembled as 8051
 code; and Rane's kext `Sl3Driver.10.9.kext`, `Sl3Api` and control panel from the same package.
 Addresses are 8051 CODE addresses in the running firmware unless marked "boot". "Read" means taken
-from the code; "inferred" means a conclusion from how the code uses something. **None of this has
-yet been confirmed on an SL 3 by this project** beyond what the OpenSL3 project observed (the
-transport, `0x31`, `0x32`/`0x33` and the thru bytes); `make hwtest` checks the parts the driver
-relies on.
+from the code; "inferred" means a conclusion from how the code uses something. The OpenSL3 project
+observed the transport, `0x31`, `0x32`/`0x33` and the thru bytes. What this project has since seen on
+an SL 3 (running firmware 2.31, then 2.50) is marked "observed" or "measured", mostly in "Firmware 2.31"
+below; `docs/SL3-AUDIO-ENGINE.md` ("Results") lists what has been confirmed on the hardware, and
+`make hwtest` checks the parts the driver relies on.
 
 ## Hardware, as seen from the firmware
 
@@ -209,14 +210,18 @@ unplugged — the 8051 has no timeout that would undo it.
   double-buffered), `AUTOOUT`, FIFO reset; IF2 alt 1 → EP2 `0xDA` (ISO IN, 512, double), one packet
   per microframe, FIFO reset, then the 8051 **commits two IN packets of 90 and 108 bytes itself**
   (5 and 6 frames of stale buffer contents: the "first two or three packets" of stale data seen when
-  probing the box). After that, IN packets are committed by the external FIFO master, which therefore
-  decides the 5/6-frame pattern; the 8051 never touches sample data. Both are refused unless
+  probing the box; FX2 0x1AA9–0x1B0F, `EP2BCH:EP2BCL` := `0x005A` then `0x006C`, the same in firmware
+  2.31 and 2.50). Rane's kext selects alt 1 once, when it loads, so it sees them only then; the driver
+  selects it at every stream start and discards each stream's first millisecond of capture
+  (`docs/SL3-AUDIO-ENGINE.md`, entry 30). After that, IN packets are committed by the external FIFO
+  master, which therefore decides the 5/6-frame pattern; the 8051 never touches sample data. Both are refused unless
   configured at high speed. Alt 0 un-configures the endpoint.
 - Audio itself also needs the DSP running and PD1 high, which the firmware does on its own after a
   high-speed SET_CONFIGURATION (above); no vendor command is needed. Channel order and jack mapping
   are decided by the DSP/FIFO side and cannot be read from the 8051 code; Rane's prefPane labels the
-  channels **1/2 Aux, 3/4 Left deck, 5/6 Right deck** (the order of the control blocks too), so that is
-  the expected order (not verified with signals). Whether any byte is constant is unknown from the
+  channels **1/2 Aux, 3/4 Left deck, 5/6 Right deck** (the order of the control blocks too). Measured
+  with a loopback cable on each deck: 1 = Aux L, 3 = Left Deck L, 5 = Right Deck L (the right-hand
+  channels 2, 4 and 6 not yet checked with signals). Whether any byte is constant is unknown from the
   firmware, and Rane's kext checks none. The DSP56300 is a 24-bit machine, so there is no reason to expect a
   constant padding byte (the 3-byte subslot leaves no room for one, unlike the SL 2's 4-byte
   slots); treat "detect arrival via a zero byte" as unavailable on the SL3.
@@ -288,9 +293,12 @@ x86_64 binaries'). Read unless marked. Sl3Api's exports in full are in `docs/SL3
   {preampA, preampB, preampC}, `0x39` {aux, leftDeck, rightDeck, extPower}.
 - **Streaming** (`SetAvailableFormats` 0x6410, `DoInputCopy` 0x3f2c, `OutPrepMicroframe` 0x30c4):
   6 channels, signed 24-bit little-endian in 3 bytes (18-byte frames), 44100 and 48000 Hz, one packet
-  per microframe. An input packet of 90..125 bytes (44.1k) or 90..143 bytes (48k) is accepted,
-  frames = length / 18, and the next output packet carries the same number of frames (implicit
-  feedback). No byte of a frame is checked for a fixed value. No EP0 class or vendor requests in
+  per microframe. An input packet of 90..125 bytes (44.1k: 5 or 6 frames) or 90..143 bytes (48k: 5–7
+  frames) is accepted, frames = length / 18, and the next output packet carries the same number of
+  frames (implicit feedback); anything else stops the scan (0x4020–0x4062). The packet's status is read
+  only to tell whether it has arrived (`0xFFFFFFFF`, as queued, or `'llit'` `0x6C6C6974`, stop the
+  scan); an error status such as `kIOReturnOverrun` is not checked: the length alone decides
+  (0x3FF5–0x400A). No byte of a frame is checked for a fixed value. No EP0 class or vendor requests in
   normal operation.
 - **Matching and boot mode:** one personality, `1CC5:0001` bcdDevice 0. There is no descriptor-based
   bootloader check: if the vendor interface with EP `0x81`/`0x01` is missing, the kext enters

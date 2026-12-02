@@ -40,6 +40,37 @@ Their cause is open; nothing the driver measures moved.
 
 The box runs with no `0x37` heartbeat: 30 s glitch tests at full level, decks on USB audio throughout.
 
+**Confirmed on the hardware** (one SL 3, 2026-11-17; debug build unless stated):
+- **On firmware 2.31**: the round trip at every IO buffer from 32 to 512 frames at both rates, the latency
+  to report, the early read's margin, that the box takes predicted OUT packet sizes (sent − captured within
+  2), no heartbeat needed, the packet sizes (5/6 frames at 44.1 kHz; 6 at 48 kHz with about 0.5% of 5s and
+  7s as the box corrects its clock), the channel order (a loopback on each deck: 1 = Aux L, 3 = Left Deck L,
+  5 = Right Deck L, each with an 11.8–11.9 ms round trip at 128 frames and a clean 20 s glitch test).
+- Each deck's LINE/PHONO report (`0x38`; the box doesn't debounce, so readings can flicker for ~0.2 s while
+  a switch moves), unplug and replug idle and mid-stream (every deck back on thru, volume and mute kept,
+  coreaudiod unaffected), every deck switched to USB and back through Sl3Api.
+- **The settle check after a Mac sleep**: the USB suspend turned the box's yellow light off, and after the
+  wake the driver logged "a deck was on USB audio with nothing streaming: back to thru" and "the box was at
+  44100 Hz: set to 48000 Hz", as the 2.31 firmware's DSP boot predicts. `make hwtest` has a step for it
+  (skipped while something holds a PreventSystemSleep assertion, as Internet Sharing does).
+- **The release build** (`make install`): on firmware 2.50 the box-only tests pass, a 60 s glitch test is
+  clean, the round trip at 48 frames / 48 kHz is 8.6 ms (the debug build's), and it logs no `DBG` lines.
+- **Firmware 2.50**: the box tested was updated from 2.31 with `sl3flash` (verified against Rane's image,
+  phono sensitivities kept). On 2.50 the full `make hwtest ARGS="--loopback"` passes, 24 of 24 (the same
+  round trips as on 2.31: 8.5 ms at 48 frames / 48 kHz; the Mac sleep step included), and the `0x39` thru
+  report arrives.
+
+**No stale audio at stream start** (entry 30, fixed; an SL 3 on firmware 2.50 through two USB hubs, a Mac
+with an Apple M5 Pro (Mac17,9) on macOS 27.0.1, 2026-12-02): before the fix (the 1.4.0 driver), every
+silent stream after one that played a tone began with some of it: 10–11 frames in 10 of 10 at 48 kHz,
+6–11 frames in 5 of 5 at 44.1 kHz. With the first capture transfer discarded, debug build: `startcheck`
+0 of 10 at each rate; 40 two-second streams at each rate all clean, sent − captured max 1–2 frames, no
+odd packets; the round trips at every IO buffer size within 0.1 ms of the table above; `make hwtest
+ARGS="--loopback --no-physical"` 20 of 20. Release build: the same `hwtest` 14 of 14 (the debug-only
+tests skipped), with the same round trips; and the full `make hwtest ARGS="--loopback"`, physical steps
+included, 19 of 19 (each deck's LINE/PHONO switch, thru and the rate after a Mac sleep, replugs idle
+and mid-stream, volume and mute kept across a replug).
+
 For comparison, the same engine on the SL 2 (loopback Left Deck Out L to In L, line level, 44.1 kHz unless
 noted):
 
@@ -126,6 +157,18 @@ here, which counts twice in the round trip; the input safety offset (counted onc
   the host gets it. An errored packet, or USB frames with no capture request queued (see below), are filled
   with silence at the box's measured rate (carrying the fraction of a frame to the next fill) and counted as
   captured. The ring, the clock tracker and the playback steering then all count what the box clocked.
+- **A stream's first capture transfer (1 ms) is discarded.** When capture starts (alternate setting 1),
+  the box's FX2 commits two IN packets of its buffer's stale contents itself (90 and 108 bytes, 5 and 6
+  frames; `docs/SL3-COMMANDS.md`, "Audio streaming"): the end of the previous stream's audio, which
+  clients would hear again at the start of the next stream. The driver selects alternate setting 1 at
+  every stream start; Rane's kext selects it once, when it loads. On the SL 4, whose FX2 does the same, a
+  packet of an odd length or one longer than the transfer asked for (`kIOReturnOverrun`) sometimes
+  follows within the same millisecond. The timeline is placed on the first live packet after that, by
+  its bus time, so the discard doesn't add latency (measured unchanged on the SL 3 and SL 4). Throughout a
+  stream, a packet that isn't whole frames within one frame of the nominal count (5 or 6 at 44.1 kHz,
+  5–7 at 48 kHz) is treated as errored and filled with silence at the nominal size (`cap_bytes_live`),
+  the frame counts Rane's kext takes as audio; the early reader leaves such a packet to the completion.
+  Entry 30 below.
 - **Capture survives a long completion stall.** Each of the 64 capture transfers is re-queued from its own
   completion. After a stall longer than 64 ms, the next frame has passed: the request is re-anchored
   `DP_START_LEAD` frames ahead of the bus, and the frames skipped are filled when the next completion
@@ -239,8 +282,8 @@ here, which counts twice in the round trip; the input safety offset (counted onc
   each USB frame equal the cumulative frames captured through it (`dp_track_capture`, over about 1 s). The
   captured count includes silence-filled frames (see Capture).
 - The SL 2 accepts predicted sizes, and the sent − captured difference stays within ±2 frames. Rane's SL 3
-  kext copied each capture packet's size to the next OUT packet; whether the SL 3 accepts predicted sizes
-  as the SL 2 does is to be confirmed (`dptest.sh`, sent − captured).
+  kext copied each capture packet's size to the next OUT packet; the SL 3 accepts predicted sizes too
+  (measured on firmware 2.31 and 2.50: sent − captured within 2, `dptest.sh`).
 
 **Refusals and recovery.**
 - A refused enqueue publishes nothing. Its timeline positions move to the next frame, so the audio stays
@@ -623,6 +666,30 @@ setting or early read (44), and the heartbeat below.
     - Fix: a flag (`g_bootstrap_open`) set when the open box answers the loader's version and cleared when
       the box is closed; the removal handler uses it.
     - Test: needs Rane's loader running (during an `sl3flash` of a box with no firmware).
+30. **Every stream began with the end of the previous stream's audio.**
+    - Cause: selecting capture's alternate setting 1 makes the box's FX2 reset its endpoint and commit
+      two IN packets of its buffer's stale contents (90 and 108 bytes; FX2 0x1AA9–0x1B0F, the same in
+      firmware 2.31 and 2.50): 11 frames, which on the SL 4 were measured to be the end of the previous
+      stream's audio. The driver selects it at every stream start, so every stream got them; Rane's kext
+      selects it once, when it loads. The driver counted the whole frames of any packet with a success
+      status as audio, and placed the timeline on the first. On the SL 4, a packet of backed-up data of
+      an odd length, or longer than the transfer asked for (`kIOReturnOverrun`), sometimes followed in the
+      same millisecond and moved the timeline 5–14 frames for about 2 s.
+    - Fix: the stream's first capture transfer is discarded, and the timeline placed on the next live
+      packet by its bus time. A packet that isn't whole frames within one frame of the nominal count is
+      treated as errored, in the completion and in the early read (`cap_bytes_live`). Rane's kext takes
+      the same frame counts as audio, 5–6 at 44.1 kHz and 5–7 at 48 kHz (it counts frames as length / 18
+      and stops its scan at any other count; `docs/SL3-COMMANDS.md`).
+    - Found on the SL 4 (its entry 9, SL 4 commit `99fc554`: 5–12 frames of a tone at the start of the
+      silent stream after one that played it, in 6 of 6), then in the SL 3's firmware and driver, which
+      start capture the same way. Measured on an SL 3 (firmware 2.50, Apple M5 Pro Mac, macOS 27.0.1)
+      before the fix: 10–11 frames of the tone in 10 of 10 silent streams at 48 kHz, 6–11 in 5 of 5 at
+      44.1 kHz. The odd-length packets the SL 2 and SL 4 show were not seen on the SL 3 (none in 40
+      streams at each rate).
+    - Test: `tools/latency/bin/startcheck "SL 3" 3 10` with the loopback cable (in `make hwtest
+      ARGS="--loopback"`): "0 of 10". Debug build: any "odd capture packet" log lines say "discarded at
+      stream start", and every stream's `DBG dp result` has sent − captured max 1 or 2 frames.
+    - `47f3d6b`, `b6fd661`.
 
 ## Testing
 
@@ -630,9 +697,10 @@ setting or early read (44), and the heartbeat below.
 ends with a PASS / FAIL / SKIP summary (`ARGS="--loopback"` with the loopback cable in, Left Deck Out L
 to Left Deck In L: channel 3). It covers the status, Sl3Api as Serato calls it, rate switching, the
 phono sensitivity, the input safety offset setting, the early capture read working (no cable needed),
-restarts, glitches with no 0x37 heartbeat sent (idle and loaded), the other rate, IO buffer sizes at both
-rates, the output volume and mute (and that they survive a replug), the level meters, the capture packet
-sizes, the early capture read, the fault hooks, each deck's LINE/PHONO switch, and unplug and replug while
+restarts, no stale audio at stream start (at both rates), glitches with no 0x37 heartbeat sent (idle and
+under memory load), the other rate, IO buffer sizes at both rates, the output volume and mute (and that
+they survive a replug), the level meters, the capture packet sizes, the early capture read, the fault
+hooks, each deck's LINE/PHONO switch, thru and the rate after a Mac sleep, and unplug and replug while
 idle and mid-stream.
 
 The tools are in `tools/latency/` (build them with `make latency`). Its README covers the loopback setup,
@@ -642,7 +710,7 @@ what each tool does and the expected results. The main ones:
 |---|---|
 | `rtlat` | Round-trip latency through a loopback cable: hidden latency and estimated DVS round trip |
 | `sinetest` | Plays a continuous 997 Hz sine through the loopback for N seconds. Flags any break in the sine recurrence (dropout, repeat, skip) and any drop in level |
-| `dptest.sh` | `sinetest` for N s idle, then with every core busy, with the driver's counters (debug build); PASS/FAIL |
+| `dptest.sh` | `sinetest` for N s idle, then under `memload` (one thread per core, copying over buffers far larger than the cache), with the driver's counters (debug build) and the load applied in GB/s; PASS/FAIL |
 | `restartcheck.sh` | Three streams in a row; each must start cleanly and find its clicks; PASS/FAIL |
 | `sl3dbg` | Debug build only: stall the USB queue, error capture packets, switch the early read off |
 
@@ -671,7 +739,7 @@ repository's history holds the OpenSL3 driver this one replaced, and the OpenSL3
 - `capture packet errors` rarely above 0;
 - `DBG early read`: `completion found 0 different`, `SILENCE (not captured yet) 0`, and a least margin
   above 0.5 ms (at the 1.5 ms input safety offset);
-- `DBG capture packet sizes` (at stream stop): 5 and 6 frames at 44.1 kHz, 6 at 48 kHz.
+- `DBG capture packet sizes` (at stream stop): 5 and 6 frames at 44.1 kHz, 6 at 48 kHz, and `not live: 0`.
 
 **Debug commands** (`tools/latency/bin/sl3dbg`, handled by the driver, never sent to the box):
 - `stall <ms>`: hold the USB queue once, as a completion-delivery stall would. A stall shorter than the
@@ -683,38 +751,20 @@ repository's history holds the OpenSL3 driver this one replaced, and the OpenSL3
 
 ## Still open
 
-- **Measured on an SL 3 (firmware 2.31)**: the round trip at every IO buffer from 32 to 512 frames at both
-  rates, the latency to report, the early read's margin, that the box takes predicted OUT packet sizes
-  (sent − captured within 2), no heartbeat needed, the packet sizes (5/6 frames at 44.1 kHz; 6 at 48 kHz with
-  about 0.5% of 5s and 7s as the box corrects its clock), the channel order (a loopback on each deck:
-  1 = Aux L, 3 = Left Deck L, 5 = Right Deck L, each with an 11.8–11.9 ms round trip at 128 frames and a
-  clean 20 s glitch test).
+What has been confirmed on the hardware is under "Results".
+
 - **Two glitchy runs** (see Results), cause unknown, not reproduced.
-- **Also confirmed on the SL 3:** each deck's LINE/PHONO report (`0x38`; the box doesn't debounce, so
-  readings can flicker for ~0.2 s while a switch moves), unplug and replug idle and mid-stream (every deck
-  back on thru, volume and mute kept, coreaudiod unaffected), every deck switched to USB and back through
-  Sl3Api.
-- **The settle check after a Mac sleep**, confirmed: the USB suspend turned the box's yellow light off, and
-  after the wake the driver logged "a deck was on USB audio with nothing streaming: back to thru" and "the
-  box was at 44100 Hz: set to 48000 Hz", as the 2.31 firmware's DSP boot predicts. `make hwtest` has a
-  step for it (skipped while something holds a PreventSystemSleep assertion, as Internet Sharing does).
-- **The release build** (`make install`): on firmware 2.50 the box-only tests pass, a 60 s glitch test is
-  clean, the round trip at 48 frames / 48 kHz is 8.6 ms (the debug build's), and it logs no `DBG` lines.
-- **Firmware 2.50**: the box tested was updated from 2.31 with `sl3flash` (verified against Rane's image,
-  phono sensitivities kept). On 2.50 the full `make hwtest ARGS="--loopback"` passes, 24 of 24 (the same
-  round trips as on 2.31: 8.5 ms at 48 frames / 48 kHz; the Mac sleep step included), and the `0x39` thru
-  report arrives.
 - **Still to confirm on the hardware:** the settle check after a slow DSP boot at connect; the right-hand
-  channels (2, 4, 6) carrying audio; how a box with no firmware enumerates (and `sl3flash`'s bootstrap
-  path).
+  channels (2, 4, 6) carrying audio; how a box with no firmware enumerates.
 - **Control bytes 4–7 of each deck's block** are passed to the DSP with unknown meaning (two 0–127 values at
   96, two flags at 0). One of them may be a level.
 - **The overload flags**: probably the six inputs in channel order. Seen: flag 3 set by the Left deck's
-  left input (a loopback cable on that deck with the deck on thru is an analog feedback loop: the flag set
+  left input (a loopback cable on that deck with the deck on thru is an analogue feedback loop: the flag set
   and the box's overload light came on; switching the deck to USB broke the loop and cleared it).
-- **The firmware tools** (`tools/firmware/`) have not been run on an SL 3.
-- **Serato DJ Pro 4.x / 5.x**: works (tested by hand on an SL 3
-  with firmware 2.31, 2026-11-17; Serato uses the driver directly, not Sl3Api).
+- **The firmware tools on a box with no firmware.** `sl3flash` has updated a running box (2.31 to 2.50,
+  `tools/firmware/README.md`), but has not been run on a box with no firmware (Rane's loader path, which
+  only an interrupted update produces). `Installer/Firmware-SL3.command` and the SL 3 Control Panel's
+  "Update Firmware…" and "Restore Firmware…" have not written a box end to end.
 - **One missed millisecond of capture with Serato** (see §8), cause unknown. Not HID traffic: 60 s glitch
   tests with 100 and then 500 harmless HID queries a second through the driver (`0x0a`, `0x35`; far more
   than the overload reports' ~30 a second) had no glitch, no capture gap and no input dropout, with capture

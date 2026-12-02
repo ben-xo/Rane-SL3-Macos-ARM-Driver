@@ -3,8 +3,9 @@
 These tools measure what a DJ feels: the round trip from a deck input, through the computer, back out to
 the deck output, and whether that audio ever breaks up. They come from the SL 2 driver, where they took
 the estimated DVS round trip from ~105 ms to 12.2 ms measured at a 128-frame IO buffer and 9.3 ms at a
-64-frame one, with no glitches under load. The SL 3 driver shares that engine; its own figures are still
-to be measured (see "Expected results"). See `docs/SL3-AUDIO-ENGINE.md`.
+64-frame one, with no glitches under load. The SL 3 driver shares that engine: on an SL 3 it measures
+11.8 ms at a 128-frame IO buffer and 8.5 ms at Serato's 48 frames (48 kHz; see "Expected results" and
+`docs/SL3-AUDIO-ENGINE.md`, "Results").
 
 The measurement tools work with any CoreAudio device. `dptest.sh`, `restartcheck.sh` and `logq.sh` take
 the device name, the driver's log subsystem and the looped-back channel from environment variables (the
@@ -45,14 +46,18 @@ SKIP summary; the full output goes to a log file it names. It runs them in the o
 fewest physical steps:
 
 1. with only the box attached: the driver's status, Sl3Api as Serato DJ Pro 2.5.5 calls it (`sl3apitest`,
-   both slices), and sample-rate switching;
+   both slices), sample-rate switching, the phono sensitivity, the input safety offset setting, and the
+   early capture read working;
 2. with `ARGS="--loopback"`, which says the loopback cable is in (the tests play clicks and a loud tone
-   into Left Deck Out): `restartcheck.sh`, a 30 s glitch test (with no 0x37 heartbeat sent), 44.1 kHz,
-   the output volume and mute (it puts your volume and mute back afterwards), the level meters, and with
-   a debug build `dptest.sh` and the `sl3dbg` fault hooks (a USB stall, errored capture packets);
-3. steps for someone at the box: flipping each deck's LINE/PHONO switch, and unplugging and replugging
-   while idle and while a (silent) stream runs. The script prints each step and waits until it sees the
-   change, so nothing needs typing. `ARGS="--no-physical"` skips them.
+   into Left Deck Out): `restartcheck.sh`, `startcheck` (no stale audio at stream start, at both rates),
+   a 30 s glitch test (with no 0x37 heartbeat sent), the other sample rate, IO buffer sizes from 32 to
+   512 frames at both rates, the output volume and mute (it puts your volume and mute back afterwards),
+   the level meters, and with a debug build `dptest.sh`, the capture packet sizes, the early capture read
+   under a 20 ms stall and the `sl3dbg` fault hooks (a USB stall, errored capture packets);
+3. steps for someone at the box: flipping each deck's LINE/PHONO switch, sleeping and waking the Mac
+   (thru and the rate set again afterwards), and unplugging and replugging while idle and while a
+   (silent) stream runs. The script prints each step and waits until it sees the change, so nothing needs
+   typing. `ARGS="--no-physical"` skips them.
 
 Run it in a Terminal window, so the steps show as they come up. A release build skips the tests that
 need the debug build's counters and hooks; run it again with a debug build to cover those.
@@ -63,8 +68,10 @@ need the debug build's counters and hooks; run it again with a debug build to co
 |---|---|---|
 | `bin/rtlat <device> <out-ch> <in-ch> [clicks] [buffer]` | Round-trip latency. Plays clicks, finds them in the input, and reports the latency the HAL's timestamps don't account for ("hidden") and the estimated DVS round trip | every click found; hidden latency close to the driver's reported total |
 | `bin/sinetest <device> <out-ch> <in-ch> <seconds> [buffer]` | Glitch test. Plays a continuous 997 Hz sine and checks every captured sample against the sine recurrence: any dropout, repeat, skip or click breaks it. Analysis starts after the first second | "0 glitches, 0 level drops" |
-| `dptest.sh <seconds>` | `sinetest` idle, then with every core busy, plus the driver's counters from its log (debug build) | prints PASS |
+| `dptest.sh <seconds>` | `sinetest` idle, then under `memload`, plus the driver's counters from its log (debug build) and the load `memload` applied | prints PASS |
+| `bin/memload [-t threads] [-m MB-per-thread] [-s seconds]` | A memory-bandwidth load: one thread per core, each copying over buffers far larger than the cache, so the memory system is loaded, not only the cores. At most a quarter of the Mac's memory, and 8 GB, so it never swaps. Runs until stopped (or for the seconds given) and prints the load it applied: "memload: N threads x M MB: X GB/s for S s" | — |
 | `restartcheck.sh` | Three streams in a row: each must start cleanly and find all its clicks | prints PASS |
+| `bin/startcheck <device> <ch> [runs]` | Stale audio at stream start: a stream that plays a tone, then a silent one recorded through the loopback; any signal in the silent one is the earlier stream's audio sent again when capture restarted. It fails, saying why, if the channel isn't an input, IO doesn't start, the silent stream records too little, or the tone doesn't reach the input (no loopback on that channel) | "0 of N" |
 | `bin/sl3dbg stall <ms> \| errpkts <n>` | Debug build only: test hooks that stall the driver's USB queue or error capture packets on demand. (The input safety offset is a setting in every build: `sl3panel safety <ms>`.) | — |
 | `bin/chtone <device> <seconds> <ch...>` | A 440 Hz tone on chosen output channels, the way Audio MIDI Setup's test tone plays it | heard on each channel |
 | `bin/chrec <device> <seconds> <out.wav>` | Starts IO from cold and records the input, reporting when signal first appears and any dropouts | no dropouts |
@@ -86,7 +93,7 @@ On an SL 3 (firmware 2.31), 128-frame buffer:
 - `restartcheck.sh`: three streams, each "DVS round trip est. 11.8 ms (4/4 clicks)" at 48 kHz (12.4 ms at
   44.1 kHz), then PASS.
 - `rtlat "SL 3" 3 3 20 48` (Serato's 48 frames at 48 kHz): "DVS round trip est. 8.5 ms".
-- `dptest.sh 30` (debug build): "0 glitches" idle and loaded, then PASS.
+- `dptest.sh 30` (debug build): "0 glitches" idle and loaded, `memload`'s GB/s for the loaded run, then PASS.
 - `DBG capture packet sizes`: 5 and 6 frames at 44.1 kHz; at 48 kHz 6, with about 0.5% of 5s and 7s.
 
 The SL 2 driver (the same engine) at 44.1 kHz, for comparison:
