@@ -5,6 +5,9 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 ## [Unreleased]
 
 ### Fixed
+- The installer removes Rane's own SL 3 driver if it is installed (its kext, System Settings pane,
+  settings daemon and preferences), which kept its daemon running against this driver's Sl3Api; and it
+  refuses a macOS older than 12, where the driver can't load.
 - `sl3flash` and `sl3dump` report a backup that didn't fully reach the disk as failed, and `sl3flash` no
   longer writes the box after such a backup; a box already running Rane's firmware loader gets the
   loader's messages from `sl3flash`.
