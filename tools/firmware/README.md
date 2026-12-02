@@ -21,7 +21,7 @@ but the Internet Archive keeps it:
 The script in the installer folder does the whole job: it finds `Sl3-2.0.1f2.zip` in `~/Downloads`
 or downloads it from the Internet Archive (using only a zip with the SHA-256 above; if the download
 fails, it opens the link for a browser to fetch), extracts the firmware, installs it for `sl3flash`
-(asks for your password), checks the box with `sl3flash --dry-run` and asks before writing. It runs
+(asks for your password), checks the box with `sl3flash --check` and asks before writing. It runs
 from the installer folder (the download zip carries `tools/firmware`) or a checkout, with the
 package's `/usr/local/bin/sl3flash` or a `make flash` build. The SL 3 Control Panel carries it too,
 with the extractor and the install helper: its "Update Firmware…" button (beside firmware older than
@@ -62,7 +62,7 @@ tools/firmware/extract-sl3-firmware.py RaneSL3_2.0.1f2.pkg          # into sl3-f
 sudo tools/firmware/sl3-firmware-install.sh sl3-fw-out/sl3_*_firmware.bin
 make flash dump
 ./sl3dump sl3-eeprom-before.bin     # a backup of a running box's EEPROM
-./sl3flash --dry-run                # check the images and the box; change nothing
+./sl3flash --check                  # check the images and the box; change nothing
 ./sl3flash --backup-only            # save the EEPROM to sl3-eeprom-backup-<date>.bin; change nothing
 ./sl3flash                          # write the firmware if the EEPROM doesn't already hold it
 ./sl3dump --verify sl3-fw-out/eeprom-image-sl3.bin   # independent check of a running box's EEPROM

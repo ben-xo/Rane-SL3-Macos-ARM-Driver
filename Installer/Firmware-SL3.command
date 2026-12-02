@@ -90,7 +90,7 @@ if [ ! -x "$FLASH" ]; then
     exit 0
 fi
 echo "Checking the SL 3 ..."
-rc=0; "$FLASH" --dry-run || rc=$?
+rc=0; "$FLASH" --check || rc=$?
 case $rc in
     0)  ;;   # already holds this firmware, or runs newer
     3)  echo
