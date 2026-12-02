@@ -690,6 +690,16 @@ setting or early read (44), and the heartbeat below.
       ARGS="--loopback"`): "0 of 10". Debug build: any "odd capture packet" log lines say "discarded at
       stream start", and every stream's `DBG dp result` has sent − captured max 1 or 2 frames.
     - `47f3d6b`, `b6fd661`.
+32. **Rane's firmware loader was sent the reports enable and two state reads at connect** (`0x36`,
+    `0x32`, `0x35`), though entry 7 says nothing is sent to it.
+    - Cause: those three commands came after the loader check, outside it. [read]
+    - Fix: only when the open box isn't the loader, as the SL 2 guards its state request. The two queries
+      that identify the box (`0x01`, `0x0a`) stay. The loader accepts the three (`docs/SL3-COMMANDS.md`),
+      so nothing was known to go wrong.
+    - Found in the alignment audit of the three drivers.
+    - Test: a box running Rane's loader, watched with a USB analyser or a temporary log line in
+      `hid_cmd`: only `0x01` and `0x0a` at connect. Not run: it needs a box with no firmware.
+    - `7eb7228`.
 
 ## Testing
 
