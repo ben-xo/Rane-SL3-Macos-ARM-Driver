@@ -40,14 +40,16 @@ Their cause is open; nothing the driver measures moved.
 
 The box runs with no `0x37` heartbeat: 30 s glitch tests at full level, decks on USB audio throughout.
 
-**No stale audio at stream start** (entry 30, fixed; an SL 3 on firmware 2.50 through one USB hub, a Mac
+**No stale audio at stream start** (entry 30, fixed; an SL 3 on firmware 2.50 through two USB hubs, a Mac
 with an Apple M5 Pro (Mac17,9) on macOS 27.0.1, 2026-12-02): before the fix (the 1.4.0 driver), every
 silent stream after one that played a tone began with some of it: 10–11 frames in 10 of 10 at 48 kHz,
 6–11 frames in 5 of 5 at 44.1 kHz. With the first capture transfer discarded, debug build: `startcheck`
 0 of 10 at each rate; 40 two-second streams at each rate all clean, sent − captured max 1–2 frames, no
 odd packets; the round trips at every IO buffer size within 0.1 ms of the table above; `make hwtest
 ARGS="--loopback --no-physical"` 20 of 20. Release build: the same `hwtest` 14 of 14 (the debug-only
-tests skipped), with the same round trips.
+tests skipped), with the same round trips; and the full `make hwtest ARGS="--loopback"`, physical steps
+included, 19 of 19 (each deck's LINE/PHONO switch, thru and the rate after a Mac sleep, replugs idle
+and mid-stream, volume and mute kept across a replug).
 
 For comparison, the same engine on the SL 2 (loopback Left Deck Out L to In L, line level, 44.1 kHz unless
 noted):
