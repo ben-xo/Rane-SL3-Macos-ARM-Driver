@@ -451,13 +451,18 @@ int main(int argc, char **argv) {
         hal = sl3h_find_device();
         if (n == 1 && !b[0].firmware && (b[0].vid != SL3_VID || hal != kAudioObjectUnknown)) break;
         if (n == 1 && hal != kAudioObjectUnknown && sl3h_version(hal, &maj, &min)) { running = true; break; }
-        bool loader_no_driver = n == 1 && !b[0].firmware && hal == kAudioObjectUnknown;
+        bool loader = n == 1 && !b[0].firmware;
+        int seen = n;
         release_boxes(b, n); n = 0;
+        /* Out of time: say which of no box, no driver or no answer it was. */
         if (i >= waitsecs * 4) {
-            printf(loader_no_driver ? "an SL 3 with no firmware is connected, but the SL 3 audio driver, which sl3flash sends its commands\n"
-                                      "through, has no device for it (is it installed?); nothing was loaded into the box\n" :
-                   hal == kAudioObjectUnknown ? "no SL 3 found (or the SL 3 audio driver, which sl3flash sends its commands through, is not loaded)\n"
-                                              : "no SL 3 found\n");
+            if (seen == 0) printf("no SL 3 found\n");
+            else if (loader) printf("an SL 3 with no firmware is connected, but the SL 3 audio driver, which sl3flash sends its commands\n"
+                                    "through, has no device for it (is it installed?); nothing was loaded into the box\n");
+            else if (hal == kAudioObjectUnknown) printf("the SL 3 is connected, but the SL 3 audio driver, which sl3flash sends its commands\n"
+                                                        "through, has no device for it (is it installed?)\n");
+            else printf("the SL 3 doesn't answer through the driver (if it was just connected, it may still be starting:\n"
+                        "run again with --wait 10)\n");
             return 1;
         }
         if (i == 0) printf("waiting up to %d s for an SL 3...\n", waitsecs);
