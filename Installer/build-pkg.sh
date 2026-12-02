@@ -8,10 +8,12 @@
 # The package installs, all ad-hoc signed:
 #   /Library/Audio/Plug-Ins/HAL/SL3Device.driver   the CoreAudio driver (plugin/)
 #   /Library/Frameworks/Sl3Api.framework           the Sl3Api replacement for Serato DJ Pro 2.5.5
-#   /Library/Extensions/Sl3Driver.10.9.kext              Info.plist only: no code, nothing loads
+#   /Library/Extensions/Sl3Driver.10.9.kext        Info.plist only: no code, nothing loads (Serato DJ Pro
+#                                                  2.5.5 looks for Rane's kext at this path)
 #   /Applications/SL 3 Control Panel.app           tools/controlpanel/
 #   /usr/local/bin/sl3panel, sl3dump, sl3flash
-# with Installer/package/scripts as its pre- and post-install scripts.
+# with Installer/package/scripts as its pre- and post-install scripts (the preinstall script removes
+# Rane's own SL 3 driver: its kext, System Settings pane and settings daemon).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DEFAULT_VER=$(tr -d '[:space:]' < "$ROOT/VERSION" 2>/dev/null || echo "1.4.0")
@@ -46,7 +48,7 @@ ln -s Versions/Current/Sl3Api "$FW/Sl3Api"
 ln -s Versions/Current/Resources "$FW/Resources"
 codesign --force --sign - "$FW"
 
-# The kext's Info.plist (clients look for an installed SL 3 kext; there is no code in it).
+# The kext's Info.plist (Serato DJ Pro 2.5.5 looks for an installed SL 3 kext; there is no code in it).
 mkdir -p "$STAGE/Library/Extensions/Sl3Driver.10.9.kext/Contents"
 cp -X "$PKGSRC/metadata/Sl3Driver-kext-Info.plist" "$STAGE/Library/Extensions/Sl3Driver.10.9.kext/Contents/Info.plist"
 
