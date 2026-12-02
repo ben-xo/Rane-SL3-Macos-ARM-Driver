@@ -4,6 +4,10 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
+### Fixed
+- A second SL 3 attached with no firmware (in its bootloader) no longer stops the working one from
+  streaming, or its thru and rate being set when it connects.
+
 ## [1.4.1] — 2026-12-02
 
 ### Fixed
