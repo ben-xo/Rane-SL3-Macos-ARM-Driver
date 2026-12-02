@@ -57,6 +57,16 @@ field() {    # the value of an sl3panel status line, e.g. field 'Sample Rate'
     status | sed -nE "s/^  $1 *: *//p" | head -1
 }
 
+# The box with no firmware (in its bootloader) or running Rane's firmware loader: as the driver reports
+# it, or, for a box with no firmware when the driver isn't there to report it, as the USB registry shows
+# it (1CC5 = 7365, 0001 = 1, with no product string: bcdDevice is 0 either way on the SL 3).
+boot_mode() {
+    status | grep -qE 'NOT RUNNING' && return 0
+    ioreg -p IOUSB -l -w0 2>/dev/null | awk 'function chk() { if (v == 7365 && p == 1 && !n) f = 1 }
+        /\+-o /{ chk(); v = 0; p = 0; n = 0 } /"idVendor" = /{ v = $NF } /"idProduct" = /{ p = $NF }
+        /"USB Product Name" = /{ n = 1 } END { chk(); exit !f }'
+}
+
 wait_until() {   # <description> <command...>: poll every half second, up to WAIT_S
     local what=$1; shift
     local t=0
@@ -129,6 +139,14 @@ echo "SL 3 hardware tests, $(date)"
 for tool in "$PANEL" "$APITEST" "$B/rtlat" "$B/sinetest" "$B/setrate" "$B/sl3dbg" "$B/chrec" "$B/volctl" "$B/meters" "$B/startcheck" "$B/memload"; do
     [ -x "$tool" ] || { echo "missing $tool: run make hwtest (it builds the tools)"; exit 2; }
 done
+# A box with no firmware, or running Rane's firmware loader, has no audio: nothing here can run until its
+# firmware is restored.
+if boot_mode; then
+    echo "The SL 3 has no firmware running, or is running Rane's firmware loader: it has no audio until its"
+    echo "firmware is restored (Installer/Firmware-SL3.command, or tools/firmware). Not running the tests."
+    "$PANEL" status
+    exit 2
+fi
 if ! connected; then
     echo "No SL 3 connected (or the driver isn't loaded): connect the box and run again."
     "$PANEL" status
