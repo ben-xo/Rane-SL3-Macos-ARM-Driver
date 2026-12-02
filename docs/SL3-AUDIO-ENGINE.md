@@ -717,7 +717,7 @@ repository's history holds the OpenSL3 driver this one replaced, and the OpenSL3
 - `capture packet errors` rarely above 0;
 - `DBG early read`: `completion found 0 different`, `SILENCE (not captured yet) 0`, and a least margin
   above 0.5 ms (at the 1.5 ms input safety offset);
-- `DBG capture packet sizes` (at stream stop): 5 and 6 frames at 44.1 kHz, 6 at 48 kHz.
+- `DBG capture packet sizes` (at stream stop): 5 and 6 frames at 44.1 kHz, 6 at 48 kHz, and `not live: 0`.
 
 **Debug commands** (`tools/latency/bin/sl3dbg`, handled by the driver, never sent to the box):
 - `stall <ms>`: hold the USB queue once, as a completion-delivery stall would. A stall shorter than the
