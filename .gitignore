@@ -11,3 +11,5 @@
 /sl3dump
 /sl3flash
 /SL 3 Control Panel.app/
+# sl3flash's EEPROM backups hold Rane's firmware
+sl3-eeprom-backup-*.bin
