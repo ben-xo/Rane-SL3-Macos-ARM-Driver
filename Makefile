@@ -13,6 +13,12 @@ all: plugin api panel dump flash controlpanel
 
 plugin:
 	$(CC) $(ARCH) -bundle $(CFLAGS) $(PLUGIN_DEFS) -framework Foundation -framework CoreAudio -framework IOKit -framework IOUSBHost plugin/SL3Device.m -o SL3Device
+	tools/check-txlists.sh SL3Device
+
+# the driver's isochronous transaction lists don't cross a memory page (docs/SL3-AUDIO-ENGINE.md, bug
+# catalogue entry 31); make plugin runs it too
+check-txlists:
+	tools/check-txlists.sh SL3Device
 
 # build the driver and install it into the installed driver bundle, then restart coreaudiod
 # (tools/install-sl3.sh; asks for your password). The release package must be installed first.
@@ -64,4 +70,4 @@ clean:
 	rm -f SL3Device Sl3Api sl3panel sl3apitest sl3dump sl3flash
 	rm -rf tools/latency/bin "SL 3 Control Panel.app" build
 
-.PHONY: all plugin install api panel dump flash controlpanel package apitest latency hwtest clean
+.PHONY: all plugin check-txlists install api panel dump flash controlpanel package apitest latency hwtest clean
