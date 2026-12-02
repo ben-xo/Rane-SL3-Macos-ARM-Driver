@@ -276,12 +276,17 @@ static bool save_backup(const uint8_t *eeprom) {
     time_t t = time(NULL);
     strftime(name, sizeof name, "sl3-eeprom-backup-%Y%m%d-%H%M%S.bin", localtime(&t));
     FILE *f = fopen(name, "wb");
-    if (!f || fwrite(eeprom, 1, SL3_EEPROM_SIZE, f) != SL3_EEPROM_SIZE) {
+    bool written = f && fwrite(eeprom, 1, SL3_EEPROM_SIZE, f) == SL3_EEPROM_SIZE;
+    /* fwrite may leave the last of it in stdio's buffer: write that out, have the system put the file
+       on the disk, and close it, each checked, before the backup counts as saved. */
+    if (f) {
+        if (fflush(f) != 0 || fsync(fileno(f)) != 0) written = false;
+        if (fclose(f) != 0) written = false;
+    }
+    if (!written) {
         printf("cannot write the EEPROM backup %s; nothing written to the box\n", name);
-        if (f) fclose(f);
         return false;
     }
-    fclose(f);
     printf("saved the EEPROM as it was to %s\n", name);
     return true;
 }
@@ -420,6 +425,8 @@ int main(int argc, char **argv) {
         if (!wait_for_answer(&hal, 20, &maj, &min)) { printf("the bootstrap did not answer through the driver within 20 s (is the SL 3 driver installed?)\n"); return 1; }
         printf("bootstrap running (reports %u.%02u)\n", maj, min);
     }
+    /* From here the box runs its firmware or the bootstrap (just loaded, or left running earlier). */
+    bool bootstrap = sl3_is_bootstrap(maj, min);
     if (sl3h_is_streaming(hal)) { printf("the SL 3 is in use for audio; stop playback (or quit the app using it) and try again\n"); return 1; }
 
     /* Read the whole EEPROM: the image range decides what to do; all of it is the backup. */
@@ -428,7 +435,7 @@ int main(int argc, char **argv) {
     if (backup_only) {
         bool saved = save_backup(cur);
         free(cur);
-        if (saved && !running) printf("the box runs the bootstrap until it is power-cycled; its EEPROM is unchanged\n");
+        if (saved && bootstrap) printf("the box runs the bootstrap until it is power-cycled; its EEPROM is unchanged\n");
         return saved ? 0 : 1;
     }
     bool same = memcmp(cur + 1, pay + 1, IMAGE_LEN - 1) == 0;
@@ -438,7 +445,6 @@ int main(int argc, char **argv) {
 
     /* Not over newer firmware: a running box (not the bootstrap, whose version is the loader's) on a
        later version than the image is left alone. */
-    bool bootstrap = sl3_is_bootstrap(maj, min);
     if (running && !bootstrap && !same && !force && (hdr[0x27] << 8 | hdr[0x28]) < (maj << 8 | min)) {
         printf("the box runs firmware %u.%02u, newer than the image's %u.%02u: not writing it (--force writes it anyway)\n",
                maj, min, hdr[0x27], hdr[0x28]);
@@ -446,6 +452,8 @@ int main(int argc, char **argv) {
         return 0;
     }
 
+    /* Decide: nothing to do, a dry run's answer, or save the backup and write. A box running the
+       bootstrap is never "nothing to do": it stays on the bootstrap until 0x16 restarts it. */
     if (same && !force && running && boot_hdr == HDR_BOOT && !bootstrap) {
         printf("nothing to do (--force rewrites it anyway)\n");
         free(cur);
@@ -462,8 +470,8 @@ int main(int argc, char **argv) {
     if (same && !force) printf("the EEPROM already holds the image; only marking it bootable\n");
     else if (!program(hal, pay)) {
         printf("FAILED before the EEPROM was marked bootable. The box %s; run sl3flash again.\n",
-               running ? "keeps running until it is power-cycled, then starts with no firmware"
-                       : "runs the bootstrap until it is power-cycled, then starts with no firmware");
+               bootstrap ? "runs the bootstrap until it is power-cycled, then starts with no firmware"
+                         : "keeps running until it is power-cycled, then starts with no firmware");
         return 1;
     }
     if (!finalize(hal, hdr)) return 1;

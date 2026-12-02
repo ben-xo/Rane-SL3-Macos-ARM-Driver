@@ -49,11 +49,11 @@ fewest physical steps:
    both slices), sample-rate switching, the phono sensitivity, the input safety offset setting, and the
    early capture read working;
 2. with `ARGS="--loopback"`, which says the loopback cable is in (the tests play clicks and a loud tone
-   into Left Deck Out): `restartcheck.sh`, a 30 s glitch test (with no 0x37 heartbeat sent), the other
-   sample rate, IO buffer sizes from 32 to 512 frames at both rates, the output volume and mute (it puts
-   your volume and mute back afterwards), the level meters, and with a debug build `dptest.sh`, the
-   capture packet sizes, the early capture read under a 20 ms stall and the `sl3dbg` fault hooks (a USB
-   stall, errored capture packets);
+   into Left Deck Out): `restartcheck.sh`, `startcheck` (no stale audio at stream start, at both rates),
+   a 30 s glitch test (with no 0x37 heartbeat sent), the other sample rate, IO buffer sizes from 32 to
+   512 frames at both rates, the output volume and mute (it puts your volume and mute back afterwards),
+   the level meters, and with a debug build `dptest.sh`, the capture packet sizes, the early capture read
+   under a 20 ms stall and the `sl3dbg` fault hooks (a USB stall, errored capture packets);
 3. steps for someone at the box: flipping each deck's LINE/PHONO switch, sleeping and waking the Mac
    (thru and the rate set again afterwards), and unplugging and replugging while idle and while a
    (silent) stream runs. The script prints each step and waits until it sees the change, so nothing needs
@@ -70,6 +70,7 @@ need the debug build's counters and hooks; run it again with a debug build to co
 | `bin/sinetest <device> <out-ch> <in-ch> <seconds> [buffer]` | Glitch test. Plays a continuous 997 Hz sine and checks every captured sample against the sine recurrence: any dropout, repeat, skip or click breaks it. Analysis starts after the first second | "0 glitches, 0 level drops" |
 | `dptest.sh <seconds>` | `sinetest` idle, then with every core busy, plus the driver's counters from its log (debug build) | prints PASS |
 | `restartcheck.sh` | Three streams in a row: each must start cleanly and find all its clicks | prints PASS |
+| `bin/startcheck <device> <ch> [runs]` | Stale audio at stream start: a stream that plays a tone, then a silent one recorded through the loopback; any signal in the silent one is the earlier stream's audio sent again when capture restarted. It fails, saying why, if the channel isn't an input, IO doesn't start, the silent stream records too little, or the tone doesn't reach the input (no loopback on that channel) | "0 of N" |
 | `bin/sl3dbg stall <ms> \| errpkts <n>` | Debug build only: test hooks that stall the driver's USB queue or error capture packets on demand. (The input safety offset is a setting in every build: `sl3panel safety <ms>`.) | — |
 | `bin/chtone <device> <seconds> <ch...>` | A 440 Hz tone on chosen output channels, the way Audio MIDI Setup's test tone plays it | heard on each channel |
 | `bin/chrec <device> <seconds> <out.wav>` | Starts IO from cold and records the input, reporting when signal first appears and any dropouts | no dropouts |
