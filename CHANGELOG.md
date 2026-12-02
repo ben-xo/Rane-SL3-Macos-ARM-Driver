@@ -4,6 +4,20 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
+## [1.4.2] — 2026-12-02
+
+A fix release, recommended for everyone. The driver hands macOS a small list for each USB audio
+transfer. If one of those lists happened to straddle a boundary between two pages of memory, macOS could
+crash (a kernel panic) a few seconds after audio started. Which list straddles a boundary depends on how
+each build happened to be laid out, so whether a build was affected was down to chance. This was found
+with the SL 2 driver, which shares this driver's audio engine: one of its test builds crashed every time.
+No SL 3 release has been seen to crash, but:
+- **On Intel Macs,** 1.4.0 and 1.4.1 have a list placed exactly the way that crashed. It isn't known
+  whether macOS on Intel Macs has the same fault.
+- **On Apple silicon,** their lists are placed in a way that hasn't crashed.
+
+1.4.2 places every list so that it can't straddle a boundary, and the build checks this.
+
 ### Fixed
 - No isochronous transaction list crosses a memory page: one that did could panic macOS in Apple's XHCI
   driver. Each list is a 256-byte block aligned to 256 bytes, which `make plugin` and `make hwtest` check
