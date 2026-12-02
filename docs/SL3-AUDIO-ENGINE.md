@@ -670,8 +670,9 @@ setting or early read (44), and the heartbeat below.
 ends with a PASS / FAIL / SKIP summary (`ARGS="--loopback"` with the loopback cable in, Left Deck Out L
 to Left Deck In L: channel 3). It covers the status, Sl3Api as Serato calls it, rate switching, the
 phono sensitivity, the input safety offset setting, the early capture read working (no cable needed),
-restarts, glitches with no 0x37 heartbeat sent (idle and loaded), the other rate, IO buffer sizes at both
-rates, the output volume and mute (and that they survive a replug), the level meters, the capture packet
+restarts, no stale audio at stream start, glitches with no 0x37 heartbeat sent (idle and loaded), the
+other rate, IO buffer sizes at both rates, the output volume and mute (and that they survive a replug),
+the level meters, the capture packet
 sizes, the early capture read, the fault hooks, each deck's LINE/PHONO switch, and unplug and replug while
 idle and mid-stream.
 
