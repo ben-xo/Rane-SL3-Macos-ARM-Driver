@@ -4,6 +4,17 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
+### Fixed
+- `sl3flash` doesn't load Rane's bootstrap into a box with no firmware when the driver isn't there to
+  talk to it (the box was left on the bootstrap until power-cycled), and says whether there is no box,
+  no driver or no answer.
+
+### Changed
+- `sl3flash` asks for a typed "yes" before changing the box (`--yes` skips it; `Firmware-SL3.command`
+  passes it after its own question), writes only Rane's known images and bootstrap unless given
+  `--force`, takes `--check` (`--dry-run` still works), doesn't write older firmware over a newer known
+  build on a box on the bootstrap, and removes a backup it couldn't write, saying why (`sl3dump` too).
+
 ## [1.4.1] — 2026-12-02
 
 ### Fixed
