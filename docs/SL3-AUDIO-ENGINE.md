@@ -65,6 +65,28 @@ at 48 kHz, the only rate it uses for the SL 3), and sets `kAudioDevicePropertyBu
 PortAudio, restarting its stream. It tells neither Sl3Api nor the box. So it is the "IO buffer" in the tables
 here, which counts twice in the round trip; the input safety offset (counted once) is separate from it.
 
+**Confirmed on the hardware** (one SL 3, 2026-11-17; debug build unless stated):
+- **On firmware 2.31**: the round trip at every IO buffer from 32 to 512 frames at both rates, the latency
+  to report, the early read's margin, that the box takes predicted OUT packet sizes (sent − captured within
+  2), no heartbeat needed, the packet sizes (5/6 frames at 44.1 kHz; 6 at 48 kHz with about 0.5% of 5s and
+  7s as the box corrects its clock), the channel order (a loopback on each deck: 1 = Aux L, 3 = Left Deck L,
+  5 = Right Deck L, each with an 11.8–11.9 ms round trip at 128 frames and a clean 20 s glitch test).
+- Each deck's LINE/PHONO report (`0x38`; the box doesn't debounce, so readings can flicker for ~0.2 s while
+  a switch moves), unplug and replug idle and mid-stream (every deck back on thru, volume and mute kept,
+  coreaudiod unaffected), every deck switched to USB and back through Sl3Api.
+- **The settle check after a Mac sleep**: the USB suspend turned the box's yellow light off, and after the
+  wake the driver logged "a deck was on USB audio with nothing streaming: back to thru" and "the box was at
+  44100 Hz: set to 48000 Hz", as the 2.31 firmware's DSP boot predicts. `make hwtest` has a step for it
+  (skipped while something holds a PreventSystemSleep assertion, as Internet Sharing does).
+- **The release build** (`make install`): on firmware 2.50 the box-only tests pass, a 60 s glitch test is
+  clean, the round trip at 48 frames / 48 kHz is 8.6 ms (the debug build's), and it logs no `DBG` lines.
+- **Firmware 2.50**: the box tested was updated from 2.31 with `sl3flash` (verified against Rane's image,
+  phono sensitivities kept). On 2.50 the full `make hwtest ARGS="--loopback"` passes, 24 of 24 (the same
+  round trips as on 2.31: 8.5 ms at 48 frames / 48 kHz; the Mac sleep step included), and the `0x39` thru
+  report arrives.
+- **Serato DJ Pro 4.x / 5.x**: works (tested by hand on an SL 3 with firmware 2.31; Serato uses the driver
+  directly, not Sl3Api).
+
 ## Background
 
 **The HAL timeline.**
@@ -239,8 +261,8 @@ here, which counts twice in the round trip; the input safety offset (counted onc
   each USB frame equal the cumulative frames captured through it (`dp_track_capture`, over about 1 s). The
   captured count includes silence-filled frames (see Capture).
 - The SL 2 accepts predicted sizes, and the sent − captured difference stays within ±2 frames. Rane's SL 3
-  kext copied each capture packet's size to the next OUT packet; whether the SL 3 accepts predicted sizes
-  as the SL 2 does is to be confirmed (`dptest.sh`, sent − captured).
+  kext copied each capture packet's size to the next OUT packet; the SL 3 accepts predicted sizes too
+  (measured on firmware 2.31 and 2.50: sent − captured within 2, `dptest.sh`).
 
 **Refusals and recovery.**
 - A refused enqueue publishes nothing. Its timeline positions move to the next frame, so the audio stays
@@ -683,38 +705,20 @@ repository's history holds the OpenSL3 driver this one replaced, and the OpenSL3
 
 ## Still open
 
-- **Measured on an SL 3 (firmware 2.31)**: the round trip at every IO buffer from 32 to 512 frames at both
-  rates, the latency to report, the early read's margin, that the box takes predicted OUT packet sizes
-  (sent − captured within 2), no heartbeat needed, the packet sizes (5/6 frames at 44.1 kHz; 6 at 48 kHz with
-  about 0.5% of 5s and 7s as the box corrects its clock), the channel order (a loopback on each deck:
-  1 = Aux L, 3 = Left Deck L, 5 = Right Deck L, each with an 11.8–11.9 ms round trip at 128 frames and a
-  clean 20 s glitch test).
+What has been confirmed on the hardware is under "Results".
+
 - **Two glitchy runs** (see Results), cause unknown, not reproduced.
-- **Also confirmed on the SL 3:** each deck's LINE/PHONO report (`0x38`; the box doesn't debounce, so
-  readings can flicker for ~0.2 s while a switch moves), unplug and replug idle and mid-stream (every deck
-  back on thru, volume and mute kept, coreaudiod unaffected), every deck switched to USB and back through
-  Sl3Api.
-- **The settle check after a Mac sleep**, confirmed: the USB suspend turned the box's yellow light off, and
-  after the wake the driver logged "a deck was on USB audio with nothing streaming: back to thru" and "the
-  box was at 44100 Hz: set to 48000 Hz", as the 2.31 firmware's DSP boot predicts. `make hwtest` has a
-  step for it (skipped while something holds a PreventSystemSleep assertion, as Internet Sharing does).
-- **The release build** (`make install`): on firmware 2.50 the box-only tests pass, a 60 s glitch test is
-  clean, the round trip at 48 frames / 48 kHz is 8.6 ms (the debug build's), and it logs no `DBG` lines.
-- **Firmware 2.50**: the box tested was updated from 2.31 with `sl3flash` (verified against Rane's image,
-  phono sensitivities kept). On 2.50 the full `make hwtest ARGS="--loopback"` passes, 24 of 24 (the same
-  round trips as on 2.31: 8.5 ms at 48 frames / 48 kHz; the Mac sleep step included), and the `0x39` thru
-  report arrives.
 - **Still to confirm on the hardware:** the settle check after a slow DSP boot at connect; the right-hand
-  channels (2, 4, 6) carrying audio; how a box with no firmware enumerates (and `sl3flash`'s bootstrap
-  path).
+  channels (2, 4, 6) carrying audio; how a box with no firmware enumerates.
 - **Control bytes 4–7 of each deck's block** are passed to the DSP with unknown meaning (two 0–127 values at
   96, two flags at 0). One of them may be a level.
 - **The overload flags**: probably the six inputs in channel order. Seen: flag 3 set by the Left deck's
   left input (a loopback cable on that deck with the deck on thru is an analog feedback loop: the flag set
   and the box's overload light came on; switching the deck to USB broke the loop and cleared it).
-- **The firmware tools** (`tools/firmware/`) have not been run on an SL 3.
-- **Serato DJ Pro 4.x / 5.x**: works (tested by hand on an SL 3
-  with firmware 2.31, 2026-11-17; Serato uses the driver directly, not Sl3Api).
+- **The firmware tools on a box with no firmware.** `sl3flash` has updated a running box (2.31 to 2.50,
+  `tools/firmware/README.md`), but has not been run on a box with no firmware (Rane's loader path, which
+  only an interrupted update produces). `Installer/Firmware-SL3.command` and the SL 3 Control Panel's
+  "Update Firmware…" and "Restore Firmware…" have not written a box end to end.
 - **One missed millisecond of capture with Serato** (see §8), cause unknown. Not HID traffic: 60 s glitch
   tests with 100 and then 500 harmless HID queries a second through the driver (`0x0a`, `0x35`; far more
   than the overload reports' ~30 a second) had no glitch, no capture gap and no input dropout, with capture

@@ -26,10 +26,11 @@ Source: the two images as embedded in Rane's `Sl3Api.framework` 2.0.1f2
 (`tools/firmware/extract-sl3-firmware.py` extracts them from your own copy), disassembled as 8051
 code; and Rane's kext `Sl3Driver.10.9.kext`, `Sl3Api` and control panel from the same package.
 Addresses are 8051 CODE addresses in the running firmware unless marked "boot". "Read" means taken
-from the code; "inferred" means a conclusion from how the code uses something. **None of this has
-yet been confirmed on an SL 3 by this project** beyond what the OpenSL3 project observed (the
-transport, `0x31`, `0x32`/`0x33` and the thru bytes); `make hwtest` checks the parts the driver
-relies on.
+from the code; "inferred" means a conclusion from how the code uses something. The OpenSL3 project
+observed the transport, `0x31`, `0x32`/`0x33` and the thru bytes. What this project has since seen on
+an SL 3 (running firmware 2.31, then 2.50) is marked "observed" or "measured", mostly in "Firmware 2.31"
+below; `docs/SL3-AUDIO-ENGINE.md` ("Results") lists what has been confirmed on the hardware, and
+`make hwtest` checks the parts the driver relies on.
 
 ## Hardware, as seen from the firmware
 
@@ -215,8 +216,9 @@ unplugged — the 8051 has no timeout that would undo it.
 - Audio itself also needs the DSP running and PD1 high, which the firmware does on its own after a
   high-speed SET_CONFIGURATION (above); no vendor command is needed. Channel order and jack mapping
   are decided by the DSP/FIFO side and cannot be read from the 8051 code; Rane's prefPane labels the
-  channels **1/2 Aux, 3/4 Left deck, 5/6 Right deck** (the order of the control blocks too), so that is
-  the expected order (not verified with signals). Whether any byte is constant is unknown from the
+  channels **1/2 Aux, 3/4 Left deck, 5/6 Right deck** (the order of the control blocks too). Measured
+  with a loopback cable on each deck: 1 = Aux L, 3 = Left Deck L, 5 = Right Deck L (the right-hand
+  channels 2, 4 and 6 not yet checked with signals). Whether any byte is constant is unknown from the
   firmware, and Rane's kext checks none. The DSP56300 is a 24-bit machine, so there is no reason to expect a
   constant padding byte (the 3-byte subslot leaves no room for one, unlike the SL 2's 4-byte
   slots); treat "detect arrival via a zero byte" as unavailable on the SL3.

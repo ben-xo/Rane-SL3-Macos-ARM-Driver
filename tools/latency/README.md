@@ -3,8 +3,9 @@
 These tools measure what a DJ feels: the round trip from a deck input, through the computer, back out to
 the deck output, and whether that audio ever breaks up. They come from the SL 2 driver, where they took
 the estimated DVS round trip from ~105 ms to 12.2 ms measured at a 128-frame IO buffer and 9.3 ms at a
-64-frame one, with no glitches under load. The SL 3 driver shares that engine; its own figures are still
-to be measured (see "Expected results"). See `docs/SL3-AUDIO-ENGINE.md`.
+64-frame one, with no glitches under load. The SL 3 driver shares that engine: on an SL 3 it measures
+11.8 ms at a 128-frame IO buffer and 8.5 ms at Serato's 48 frames (48 kHz; see "Expected results" and
+`docs/SL3-AUDIO-ENGINE.md`, "Results").
 
 The measurement tools work with any CoreAudio device. `dptest.sh`, `restartcheck.sh` and `logq.sh` take
 the device name, the driver's log subsystem and the looped-back channel from environment variables (the
@@ -45,14 +46,18 @@ SKIP summary; the full output goes to a log file it names. It runs them in the o
 fewest physical steps:
 
 1. with only the box attached: the driver's status, Sl3Api as Serato DJ Pro 2.5.5 calls it (`sl3apitest`,
-   both slices), and sample-rate switching;
+   both slices), sample-rate switching, the phono sensitivity, the input safety offset setting, and the
+   early capture read working;
 2. with `ARGS="--loopback"`, which says the loopback cable is in (the tests play clicks and a loud tone
-   into Left Deck Out): `restartcheck.sh`, a 30 s glitch test (with no 0x37 heartbeat sent), 44.1 kHz,
-   the output volume and mute (it puts your volume and mute back afterwards), the level meters, and with
-   a debug build `dptest.sh` and the `sl3dbg` fault hooks (a USB stall, errored capture packets);
-3. steps for someone at the box: flipping each deck's LINE/PHONO switch, and unplugging and replugging
-   while idle and while a (silent) stream runs. The script prints each step and waits until it sees the
-   change, so nothing needs typing. `ARGS="--no-physical"` skips them.
+   into Left Deck Out): `restartcheck.sh`, a 30 s glitch test (with no 0x37 heartbeat sent), the other
+   sample rate, IO buffer sizes from 32 to 512 frames at both rates, the output volume and mute (it puts
+   your volume and mute back afterwards), the level meters, and with a debug build `dptest.sh`, the
+   capture packet sizes, the early capture read under a 20 ms stall and the `sl3dbg` fault hooks (a USB
+   stall, errored capture packets);
+3. steps for someone at the box: flipping each deck's LINE/PHONO switch, sleeping and waking the Mac
+   (thru and the rate set again afterwards), and unplugging and replugging while idle and while a
+   (silent) stream runs. The script prints each step and waits until it sees the change, so nothing needs
+   typing. `ARGS="--no-physical"` skips them.
 
 Run it in a Terminal window, so the steps show as they come up. A release build skips the tests that
 need the debug build's counters and hooks; run it again with a debug build to cover those.
