@@ -690,6 +690,30 @@ setting or early read (44), and the heartbeat below.
       ARGS="--loopback"`): "0 of 10". Debug build: any "odd capture packet" log lines say "discarded at
       stream start", and every stream's `DBG dp result` has sent − captured max 1 or 2 frames.
     - `47f3d6b`, `b6fd661`.
+31. **A transaction list that crossed a memory page could panic the Mac.**
+    - Symptom: a kernel panic in Apple's XHCI driver (`AppleUSBXHCIIsochronousRequest::update`, a write
+      fault). It came a few seconds into a stream, three times in three runs, on macOS 27.0.1, with an
+      SL 2 driver built from this engine.
+    - Cause: the playback schedule's transaction lists (8 × 28 = 224 bytes each) were one static array,
+      whose position the build fixes.
+      - In that build, one list started 0x3f30 into a 16 KiB page, so its last transaction ran onto the
+        next page. The kernel faulted writing that transaction's `timeStamp`, at the first bytes of the
+        next page [read: the panic reports against the kernelcache, and `nm`].
+      - Lists that cross a page with less of the list before the boundary haven't panicked. One rule fits
+        every build checked: a list is fatal when 192 bytes or more lie before the boundary [inferred].
+      - Any change to the code or data moves the lists, so any build can land on the fatal side. The
+        SL 3's 1.4.0 and 1.4.1 builds have a list crossing a page: in the arm64 slice with 104 and 96
+        bytes before the boundary; in the x86_64 slice (4 KiB pages) with 208, on the fatal side [read:
+        `nm` on the packages committed at the tags].
+      - The capture lists were `calloc`'ed, so their placement varied from run to run.
+    - Fix: every transaction list, playback and capture, is a `TxList`: one 256-byte block, aligned to
+      256. 256 divides every page size, so no list crosses one.
+    - Found from the panic reports: the process lists showed an SL 2 stream starting at each panic. The
+      faulting address then matched that driver's list layout to the byte. Ported from the SL 4 (its
+      entry 11).
+    - Test: `make plugin` runs `tools/check-txlists.sh` (`nm`: `g_dp_tx` and `g_cap_tx` aligned to 256
+      bytes in every slice), and `make hwtest` runs it on the installed driver before any stream.
+    - `c79ff96`.
 
 ## Testing
 
