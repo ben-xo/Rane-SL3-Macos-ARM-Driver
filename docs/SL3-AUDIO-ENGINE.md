@@ -84,8 +84,6 @@ here, which counts twice in the round trip; the input safety offset (counted onc
   phono sensitivities kept). On 2.50 the full `make hwtest ARGS="--loopback"` passes, 24 of 24 (the same
   round trips as on 2.31: 8.5 ms at 48 frames / 48 kHz; the Mac sleep step included), and the `0x39` thru
   report arrives.
-- **Serato DJ Pro 4.x / 5.x**: works (tested by hand on an SL 3 with firmware 2.31; Serato uses the driver
-  directly, not Sl3Api).
 
 ## Background
 

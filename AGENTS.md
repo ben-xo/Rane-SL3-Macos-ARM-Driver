@@ -157,6 +157,6 @@ the design:
 - Connect and status changes: unplug and replug while idle and while streaming; check Audio MIDI Setup
   and `sl3panel`.
 - Client changes: `sl3apitest` (both slices), Rane's SL 3 control panel, and Serato DJ Pro where possible.
-  Serato DJ Pro 4.x / 5.x use the driver directly; only 2.5.x loads `Sl3Api`.
+  Client testing is with Serato DJ Pro 2.5.5, which loads `Sl3Api`.
 - When testing with someone at the hardware, ask for each physical step explicitly (connect the
   loopback, flip a switch, replug), and order the tests so they need the fewest of those steps.
