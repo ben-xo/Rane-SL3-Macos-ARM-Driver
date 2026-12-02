@@ -63,7 +63,8 @@ need the debug build's counters and hooks; run it again with a debug build to co
 |---|---|---|
 | `bin/rtlat <device> <out-ch> <in-ch> [clicks] [buffer]` | Round-trip latency. Plays clicks, finds them in the input, and reports the latency the HAL's timestamps don't account for ("hidden") and the estimated DVS round trip | every click found; hidden latency close to the driver's reported total |
 | `bin/sinetest <device> <out-ch> <in-ch> <seconds> [buffer]` | Glitch test. Plays a continuous 997 Hz sine and checks every captured sample against the sine recurrence: any dropout, repeat, skip or click breaks it. Analysis starts after the first second | "0 glitches, 0 level drops" |
-| `dptest.sh <seconds>` | `sinetest` idle, then with every core busy, plus the driver's counters from its log (debug build) | prints PASS |
+| `dptest.sh <seconds>` | `sinetest` idle, then under `memload`, plus the driver's counters from its log (debug build) and the load `memload` applied | prints PASS |
+| `bin/memload [-t threads] [-m MB-per-thread] [-s seconds]` | A memory-bandwidth load: one thread per core, each copying over buffers far larger than the cache, so the memory system is loaded, not only the cores. At most a quarter of the Mac's memory, and 8 GB, so it never swaps. Runs until stopped (or for the seconds given) and prints the load it applied: "memload: N threads x M MB: X GB/s for S s" | — |
 | `restartcheck.sh` | Three streams in a row: each must start cleanly and find all its clicks | prints PASS |
 | `bin/startcheck <device> <ch> [runs]` | Stale audio at stream start: a stream that plays a tone, then a silent one recorded through the loopback; any signal in the silent one is the earlier stream's audio sent again when capture restarted. It fails, saying why, if the channel isn't an input, IO doesn't start, the silent stream records too little, or the tone doesn't reach the input (no loopback on that channel) | "0 of N" |
 | `bin/sl3dbg stall <ms> \| errpkts <n>` | Debug build only: test hooks that stall the driver's USB queue or error capture packets on demand. (The input safety offset is a setting in every build: `sl3panel safety <ms>`.) | — |
@@ -87,7 +88,7 @@ On an SL 3 (firmware 2.31), 128-frame buffer:
 - `restartcheck.sh`: three streams, each "DVS round trip est. 11.8 ms (4/4 clicks)" at 48 kHz (12.4 ms at
   44.1 kHz), then PASS.
 - `rtlat "SL 3" 3 3 20 48` (Serato's 48 frames at 48 kHz): "DVS round trip est. 8.5 ms".
-- `dptest.sh 30` (debug build): "0 glitches" idle and loaded, then PASS.
+- `dptest.sh 30` (debug build): "0 glitches" idle and loaded, `memload`'s GB/s for the loaded run, then PASS.
 - `DBG capture packet sizes`: 5 and 6 frames at 44.1 kHz; at 48 kHz 6, with about 0.5% of 5s and 7s.
 
 The SL 2 driver (the same engine) at 44.1 kHz, for comparison:
