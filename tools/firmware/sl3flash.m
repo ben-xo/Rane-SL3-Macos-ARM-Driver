@@ -74,8 +74,8 @@
 #include <unistd.h>
 #import "SL3Passthrough.h"
 
-#define SL3_VID          0x1cc5
-#define SL3_PID          0x0001
+/* ---- the FX2 and Rane's EEPROM protocol, the same in every FX2-based Rane box ---- */
+
 #define FX2_DEFAULT_VID  0x04b4
 #define FX2_DEFAULT_PID  0x8613
 
@@ -89,11 +89,19 @@
 #define HDR_NOBOOT   0xC0     /* EEPROM byte 0: USB identity only (no firmware runs) */
 
 #define RANE_HDR     0x40     /* header in front of the EEPROM contents in the final image */
-#define IMAGE_LEN    0x38C0   /* EEPROM bytes the final image holds */
 
 #define EXIT_WOULD_WRITE 3
 
+/* ---- the SL 3: everything in this file that is particular to the box ----
+   The EEPROM size and the passthrough's calls come from tools/SL3Passthrough.h; the IDs a final image
+   must carry are checked in load_images. */
+
+#define SL3_VID          0x1cc5
+#define SL3_PID          0x0001
+#define IMAGE_LEN        0x38C0   /* EEPROM bytes the final image holds (the phono sensitivities at 0x3FC0 are beyond it) */
+
 static const char *kDefaultDir = "/Library/Audio/Plug-Ins/HAL/SL3Device.firmware";
+#define BACKUP_NAME      "sl3-eeprom-backup-%Y%m%d-%H%M%S.bin"   /* strftime format */
 
 /* Rane's known SL 3 builds, by the SHA-256 of the image file as tools/firmware/extract-sl3-firmware.py
    writes it (the extractor checks the same hashes): the final image of firmware 2.50 (Rane's driver
@@ -106,6 +114,8 @@ static const struct { const char *image_sha256, *eeprom_sha256; uint8_t maj, min
       "e45e8e6ca7715f3c8c6d5a20116a871e8c1b1cd816199902139769e1ec746446", 2, 50 },
 };
 static const char *kKnownBootstrapSHA256 = "b2bb84e4c5bb0da2726221a7bceb28e84a9806835f799369c71b562eb40b3c31";
+
+/* ---- end of the SL 3's values ---- */
 
 /* ---- firmware images ---- */
 
@@ -327,7 +337,7 @@ static bool read_eeprom(AudioObjectID hal, uint8_t *buf, uint32_t len, const cha
 static bool save_backup(const uint8_t *eeprom) {
     char name[64];
     time_t t = time(NULL);
-    strftime(name, sizeof name, "sl3-eeprom-backup-%Y%m%d-%H%M%S.bin", localtime(&t));
+    strftime(name, sizeof name, BACKUP_NAME, localtime(&t));
     /* Write it; fwrite may leave the last of it in stdio's buffer: write that out, have the system put
        the file on the disk, and close it, each checked, before the backup counts as saved. */
     int err = 0;
