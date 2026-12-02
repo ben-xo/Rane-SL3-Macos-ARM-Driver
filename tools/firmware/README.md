@@ -64,7 +64,7 @@ make flash dump
 ./sl3dump sl3-eeprom-before.bin     # a backup of a running box's EEPROM
 ./sl3flash --check                  # check the images and the box; change nothing
 ./sl3flash --backup-only            # save the EEPROM to sl3-eeprom-backup-<date>.bin; change nothing
-./sl3flash                          # write the firmware if the EEPROM doesn't already hold it
+./sl3flash                          # write the firmware if the EEPROM doesn't already hold it (asks first)
 ./sl3dump --verify sl3-fw-out/eeprom-image-sl3.bin   # independent check of a running box's EEPROM
 ```
 
