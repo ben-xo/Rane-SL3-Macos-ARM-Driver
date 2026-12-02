@@ -221,7 +221,9 @@ static bool stream_live(uint32_t gen) {
     return atomic_load(&g_io_running) && atomic_load(&g_stream_gen) == gen;
 }
 static _Atomic bool g_hw_connected = false;
-static _Atomic bool g_boot_mode = false;     /* a bootloader-mode box (no firmware) is attached */
+static _Atomic bool g_boot_mode = false;     /* a box needing its firmware is attached (one with none, or the open
+                                                box running Rane's loader): for the status and the device list;
+                                                what the open box can do follows g_bootstrap_open */
 static _Atomic bool g_box_present = false;   /* a box with running firmware is attached */
 static _Atomic uint64_t g_dev_regid;         /* registry entry ID of the device g_dev opened, 0 if none */
 static _Atomic bool g_bootstrap_open = false;   /* the box the driver has open is running Rane's bootstrap */
@@ -1985,8 +1987,9 @@ static void usb_release_audio(void) {
    failure, everything opened so far is released again. */
 static bool usb_open_all(void) {
     if (!usb_ensure_hid()) return false;
-    /* Rane's firmware loader holds the DSP in reset: there is no audio to stream. */
-    if (atomic_load(&g_boot_mode)) {
+    /* The open box running Rane's firmware loader holds its DSP in reset: there is no audio to stream.
+       (A box with no firmware attached alongside doesn't stop this one.) */
+    if (atomic_load(&g_bootstrap_open)) {
         LOG("Not streaming: the SL 3 is running Rane's firmware loader, not its firmware");
         return false;
     }
@@ -2231,7 +2234,7 @@ static void relist_if_safety_changed(void) {
 static void settle_check(const char *why) {
     if (!atomic_load(&g_box_present)) return;   /* unplugged meanwhile */
     pthread_mutex_lock(&g_mutex);
-    if (usb_ensure_hid() && !atomic_load(&g_boot_mode)) {
+    if (usb_ensure_hid() && !atomic_load(&g_bootstrap_open)) {   /* not on the open box running Rane's loader */
         uint8_t r[HID_REPORT_LEN];
         /* The routing: only with nothing streaming (a stream has the decks as its client sets them).
            Put back a routing the box has lost, as the driver last knew it. */
@@ -2274,12 +2277,13 @@ static void connect_box(int attempt) {
     /* Open it; unless a stream is already running, set thru and the current rate. */
     pthread_mutex_lock(&g_mutex);
     bool ok = usb_ensure_hid();
-    /* (Not on Rane's firmware loader: it has no audio, and the firmware tools are using it.) */
+    /* (Not when the open box runs Rane's firmware loader: it has no audio, and the firmware tools are
+       using it. A box with no firmware attached alongside doesn't stop this one.) */
     bool resuming = false;
     uint32_t window = 0;
     if (g_resume_pending && (double)(mach_absolute_time() - g_resume_since) > RESUME_MAX_GAP_S * 1000.0 * ticks_per_ms())
         g_resume_pending = false;   /* back long after the unplug: not the same session */
-    if (ok && !atomic_load(&g_io_running) && !atomic_load(&g_boot_mode)) {
+    if (ok && !atomic_load(&g_io_running) && !atomic_load(&g_bootstrap_open)) {
         set_idle_routing();   /* thru, or as before the unplug if a client was streaming */
         resuming = g_resume_pending;
         /* A fallback of its own: one left from an earlier replug (the box unplugged again before the
