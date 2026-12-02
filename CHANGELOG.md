@@ -2,6 +2,13 @@
 
 All notable changes to the Rane SL3 macOS ARM Driver project are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- No stale audio at stream start: the box sends the end of the previous stream's audio again when
+  capture restarts; the driver discards a stream's first millisecond of capture, and ignores packets
+  that aren't whole frames of a size the box uses, as Rane's driver does.
+
 ## [1.4.0] — 2026-11-17
 
 The SL 2 driver's work (pepeleedj/Rane-SL2-Macos-ARM-Driver v1.3.0) ported to the SL 3, and tested on an
