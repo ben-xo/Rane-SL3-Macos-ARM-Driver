@@ -5,6 +5,9 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 ## [Unreleased]
 
 ### Fixed
+- `sl3flash` and `sl3dump` report a backup that didn't fully reach the disk as failed, and `sl3flash` no
+  longer writes the box after such a backup; a box already running Rane's firmware loader gets the
+  loader's messages from `sl3flash`.
 - No stale audio at stream start: the box sends the end of the previous stream's audio again when
   capture restarts; the driver discards a stream's first millisecond of capture, and ignores packets
   that aren't whole frames of a size the box uses, as Rane's driver does.
