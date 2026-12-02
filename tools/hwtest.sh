@@ -126,7 +126,7 @@ input_is() { deck_input_is "$LOOP_DECK" "$1"; }   # the looped-back deck
 # ---------------------------------------------------------------------------- 0. preconditions
 
 echo "SL 3 hardware tests, $(date)"
-for tool in "$PANEL" "$APITEST" "$B/rtlat" "$B/sinetest" "$B/setrate" "$B/sl3dbg" "$B/chrec" "$B/volctl" "$B/meters"; do
+for tool in "$PANEL" "$APITEST" "$B/rtlat" "$B/sinetest" "$B/setrate" "$B/sl3dbg" "$B/chrec" "$B/volctl" "$B/meters" "$B/startcheck"; do
     [ -x "$tool" ] || { echo "missing $tool: run make hwtest (it builds the tools)"; exit 2; }
 done
 if ! connected; then
@@ -248,10 +248,18 @@ else
 
     # A stream that plays a tone, then a silent one: the silent one's input must be silent. When capture
     # restarts, the box sends the end of the previous stream's audio again first; the driver discards it.
-    running "stale audio at stream start (about 10 s)"
-    out=$("$B/startcheck" "$DEV" $LOOP 10 | grep RESULT)
-    echo "$out" | grep -q 'RESULT: 0 of' && record PASS "no stale audio at stream start" \
-        || record FAIL "no stale audio at stream start" "${out#RESULT: }"
+    # At each rate, since the driver's packet-size window differs between them.
+    running "stale audio at stream start, at 2 rates (about 20 s)"
+    ok=1; detail=""
+    for r in 44100 48000; do
+        "$B/setrate" "$DEV" $r >/dev/null; sleep 1
+        out=$("$B/startcheck" "$DEV" $LOOP 10 | grep RESULT)
+        detail="$detail $((r / 1000))k: ${out#RESULT: };"
+        echo "$out" | grep -q 'RESULT: 0 of' || ok=0
+    done
+    "$B/setrate" "$DEV" "$orig" >/dev/null
+    [ $ok = 1 ] && record PASS "no stale audio at stream start" "$detail" \
+        || record FAIL "no stale audio at stream start" "$detail"
 
     # A 30 s glitch test with the Mac idle. The driver sends the box no 0x37 heartbeat (Rane's driver
     # didn't either): the deck must play USB audio throughout, at full level, without one.
