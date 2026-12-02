@@ -38,7 +38,7 @@
 #include <math.h>
 
 #ifndef SL3_VERSION
-#define SL3_VERSION  "1.4.0"
+#error "SL3_VERSION is set by the Makefile, from VERSION"
 #endif
 #define VID          0x1cc5
 #define PID          0x0001
