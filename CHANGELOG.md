@@ -4,6 +4,10 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
+### Fixed
+- The driver sends Rane's firmware loader nothing but the two queries that identify it, when the box
+  is running the loader (during a firmware recovery).
+
 ## [1.4.1] — 2026-12-02
 
 ### Fixed
