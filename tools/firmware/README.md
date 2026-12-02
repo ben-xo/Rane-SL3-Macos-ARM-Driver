@@ -42,8 +42,10 @@ alone. Before writing, `sl3flash` saves the whole EEPROM to `sl3-eeprom-backup-<
 current directory. It verifies every block as it writes and the whole image afterwards, and only
 then marks the EEPROM bootable (`0x16`); if anything fails before that, the box keeps running until
 it is power-cycled, and running `sl3flash` again finishes the job. It doesn't write firmware older
-than the box is running (boxes in the field run 2.31; Rane's 2.0.1f2 driver carries 2.50) unless
-given `--force`.
+than the box is running, or, for a box on the bootstrap, older than the build of Rane's its EEPROM
+still holds (boxes in the field run 2.31; Rane's 2.0.1f2 driver carries 2.50), unless given
+`--force`. It writes only Rane's known images, and loads only Rane's bootstrap, unless given
+`--force`, and asks before it changes anything unless given `--yes`.
 
 The protocol is in `docs/SL3-COMMANDS.md` ("Firmware storage and boot", and the ⚠ commands).
 
