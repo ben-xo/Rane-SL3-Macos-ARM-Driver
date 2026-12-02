@@ -690,6 +690,17 @@ setting or early read (44), and the heartbeat below.
       ARGS="--loopback"`): "0 of 10". Debug build: any "odd capture packet" log lines say "discarded at
       stream start", and every stream's `DBG dp result` has sent − captured max 1 or 2 frames.
     - `47f3d6b`, `b6fd661`.
+31. **A second SL 3 in its bootloader stopped the working one streaming.**
+    - Cause: streaming (`usb_open_all`), thru and the rate at connect (`connect_box`) and the settle check
+      were gated on boot mode, which is set when any attached box needs its firmware, not only when the
+      box the driver has open runs Rane's loader. [read]
+    - Fix: the three gates test the open box (`g_bootstrap_open`, from its `0x01` version); boot mode
+      stays for the status and the device list.
+    - Found in the alignment audit of the three drivers (the SL 2 had the same gates).
+    - Test: two SL 3s attached, one with no firmware (or a device enumerating as `1CC5:0001` with no
+      strings): the working one streams, and thru and the rate are set at connect. Not run: it needs a
+      second box. With one box, `make hwtest` as before.
+    - `2a8c8c9`.
 
 ## Testing
 
