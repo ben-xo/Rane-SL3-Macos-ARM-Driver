@@ -4,7 +4,20 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
+### Fixed
+- When a stream stops, the driver aborts its USB transfers a second time once its own work has finished,
+  so a transfer queued in the moment the stream stopped is never left behind when the audio interfaces
+  are released.
+
 ### Changed
+- The version is kept only in `VERSION`: `make install` stamps it into the installed driver's Info.plist, as the package and the control panel build already do, so a release changes only `VERSION` and the CHANGELOG.
+- Every buffer the driver and `sl3flash` hand to USB comes from IOUSBHost's `ioDataWithCapacity:`, as
+  Apple recommends, instead of the heap: capture's per stream, the HID interface's for the connection,
+  and `sl3flash`'s for loading Rane's bootstrap. `make check-kernel-buffers` (run by `make plugin`)
+  checks for heap IO buffers, as well as the transaction lists' alignment.
+- The SL 3 Control Panel app runs on macOS 12, as the driver does (it needed macOS 13). On macOS 12 its
+  rows and columns are laid out without macOS 13's form styles, and its window can be made larger than
+  the panel.
 - The installer and the scripts in the download speak English or Spanish, following the Mac's language
   (System Settings → General → Language & Region), and the download carries the instructions in English
   too (`README-INSTRUCTIONS.txt`, beside `LEEME-INSTRUCCIONES.txt`). The scripts keep their names.

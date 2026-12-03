@@ -26,7 +26,7 @@ Mac's language (System Settings -> General -> Language & Region).
 - Serato DJ Pro and DAWs:
   * Works natively with Serato DJ Pro 2.5.5. Serato DJ Pro versions after
     2.5.5 don't support the SL3 for DVS.
-  * Includes the "SL 3 Control Panel" app (in Applications, macOS 13 or
+  * Includes the "SL 3 Control Panel" app (in Applications, macOS 12 or
     later), which replaces the "SL 3" pane in System Settings.
   * Works as a 6-input, 6-output sound card (24-bit, 44.1 / 48 kHz) in
     Ableton Live, Traktor, Mixxx, Logic Pro, Rekordbox and macOS's system
