@@ -118,6 +118,12 @@ string is a constant, `"SL3.01.00"`, in the descriptor (same on every box).
 - **`0x31` / EP0 rate control.** The rate can also be set with the UAC 1.0 *endpoint* sampling-frequency
   control: `bmRequestType 0x22` (SET_CUR, any `bRequest`) or `0xA2` (GET_CUR), `wValue 0x01xx`,
   `wIndex 0x06` or `0x82`, 3-byte little-endian rate (`0x2058`, `0x1E63`, `0x2562`). Same two rates.
+  **[read]** A SET_CUR of 44100 or 48000 is **ACKed and applied** exactly as `0x31` applies it: the
+  rate goes to IRAM `0x61`/`0x62` and the rate flag is set, and the main loop tells the DSP and clears
+  the flag (2.50: `0x1EDD`, flag `0x21.2`, main loop `0x1BC5` → `0x228B`; 2.31: the same code at
+  `0x1FCB`/`0x1DD6`, flag `0x21.0`, main loop `0x1BD1` → `0x2199`). **Any other rate is STALLed**
+  (`EP0CS` bit 0: 2.50 `0x208D`, 2.31 `0x2000`), as is a request with another `wValue` or `wIndex`.
+  (c.f. the SL 4, whose FX2 handles the same request differently.)
   Every other class or vendor request on EP0 stalls (so do the UAC 2.0 clock requests, which the
   descriptors' shape suggests).
 - **`0x0a`** gates nothing by itself, but the dispatcher only runs while configured, so a host never

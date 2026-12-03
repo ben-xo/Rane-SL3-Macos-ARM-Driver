@@ -5,15 +5,51 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 ## [Unreleased]
 
 ### Fixed
+- When a stream stops, the driver aborts its USB transfers a second time once its own work has finished,
+  so a transfer queued in the moment the stream stopped is never left behind when the audio interfaces
+  are released.
 - `sl3flash` doesn't load Rane's bootstrap into a box with no firmware when the driver isn't there to
   talk to it (the box was left on the bootstrap until power-cycled), and says whether there is no box,
   no driver or no answer.
 
 ### Changed
+- The version is kept only in `VERSION`: `make install` stamps it into the installed driver's Info.plist, as the package and the control panel build already do, so a release changes only `VERSION` and the CHANGELOG.
+- Every buffer the driver and `sl3flash` hand to USB comes from IOUSBHost's `ioDataWithCapacity:`, as
+  Apple recommends, instead of the heap: capture's per stream, the HID interface's for the connection,
+  and `sl3flash`'s for loading Rane's bootstrap. `make check-kernel-buffers` (run by `make plugin`)
+  checks for heap IO buffers, as well as the transaction lists' alignment.
+- The SL 3 Control Panel app runs on macOS 12, as the driver does (it needed macOS 13). On macOS 12 its
+  rows and columns are laid out without macOS 13's form styles, and its window can be made larger than
+  the panel.
+- The installer and the scripts in the download speak English or Spanish, following the Mac's language
+  (System Settings → General → Language & Region), and the download carries the instructions in English
+  too (`README-INSTRUCTIONS.txt`, beside `LEEME-INSTRUCCIONES.txt`). The scripts keep their names.
+  `make package` checks both languages (`tools/check-package.sh`; `docs/LOCALISATION.md`).
 - `sl3flash` asks for a typed "yes" before changing the box (`--yes` skips it; `Firmware-SL3.command`
   passes it after its own question), writes only Rane's known images and bootstrap unless given
   `--force`, takes `--check` (`--dry-run` still works), doesn't write older firmware over a newer known
   build on a box on the bootstrap, and removes a backup it couldn't write, saying why (`sl3dump` too).
+
+## [1.4.2] — 2026-12-03
+
+A fix release, recommended for everyone. The driver hands macOS a small list for each USB audio
+transfer. If one of those lists happened to straddle a boundary between two pages of memory, macOS could
+crash (a kernel panic) a few seconds after audio started. Which list straddles a boundary depends on how
+each build happened to be laid out, so whether a build was affected was down to chance. This was found
+with the SL 2 driver, which shares this driver's audio engine: one of its test builds crashed every time.
+No SL 3 release has been seen to crash, but:
+- **On Intel Macs,** 1.4.0 and 1.4.1 have a list placed exactly the way that crashed. It isn't known
+  whether macOS on Intel Macs has the same fault.
+- **On Apple silicon,** their lists are placed in a way that hasn't crashed.
+
+1.4.2 places every list so that it can't straddle a boundary, and the build checks this.
+
+### Fixed
+- No isochronous transaction list crosses a memory page: one that did could panic macOS in Apple's XHCI
+  driver. Each list is a 256-byte block aligned to 256 bytes, which `make plugin` and `make hwtest` check
+  (`tools/check-txlists.sh`). On Intel Macs, 1.4.0 and 1.4.1 have a list placed the way that panicked
+  (whether Intel Macs' XHCI driver has the same fault isn't known); on Apple silicon their lists are
+  placed the way that hasn't.
 
 ## [1.4.1] — 2026-12-02
 

@@ -22,7 +22,7 @@ one code base.
 | `tools/hwtest.sh` | The hardware tests in one run (`make hwtest`) |
 | `tools/sl3apitest.c` | Sl3Api checked as Serato DJ Pro 2.5.5 calls it (`make apitest`) |
 | `tools/install-sl3.sh` | Installs a local build over an installed package and restarts what goes stale |
-| `Installer/` | The end-user scripts shipped in the package (Spanish) and the package builder |
+| `Installer/` | The end-user scripts shipped in the package (English or Spanish, following the Mac's language: `docs/LOCALISATION.md`) and the package builder |
 
 `make` builds everything; `make plugin` is the release driver and `make plugin DEBUG=1` adds the
 diagnostics and debug commands.
@@ -43,8 +43,10 @@ diagnostics and debug commands.
   Rane's driver does; protection belongs in documentation and in the tools, not in a driver-side filter.
 - **Never commit Rane's firmware or binaries**: extracted images, disassembly, `Sl3Api` binaries, EEPROM
   dumps. They stay in git-ignored or local directories.
-- **Connect the box directly or through one hub.** Isochronous streaming through nested hubs has
-  kernel-panicked a Mac inside Apple's XHCI driver.
+- **A transaction list that crossed a memory page crashed macOS** inside Apple's XHCI driver (bug
+  catalogue entry 31). The driver aligns its lists so none can cross one, and `make check-txlists`
+  enforces it. Keep that check passing. Hub depth isn't a known cause: test results record it, nothing
+  more.
 
 ## Facts about the box
 
@@ -94,6 +96,23 @@ the design:
   `coreaudiod`.
 - After `killall coreaudiod`, Control Center, QuickLookUIService and AirPlayXPCHelper keep stale state;
   `tools/install-sl3.sh` restarts them. Judge a change only after that.
+- **Memory handed to the kernel must not cross a page boundary.** That covers isochronous transaction
+  lists, and anything the kernel wires or maps for a user client.
+  - A transaction list that crossed a page crashed macOS in Apple's XHCI driver: three kernel panics in
+    `AppleUSBXHCIIsochronousRequest::update`, bug catalogue entry 31.
+  - Where a static array or a heap block lands changes with every build, so this can't be left to luck.
+    The driver puts each list in a 256-byte block aligned to 256 (`TxList`), with `_Static_assert`s.
+  - `make check-txlists` (run by `make plugin`, through `make check-kernel-buffers`, and by `make
+    hwtest`) checks every architecture slice: the x86_64 slice has 4 KiB pages, the arm64 slice 16 KiB.
+  - **Every IO buffer comes from IOUSBHost's `ioDataWithCapacity:`**, never the heap or the stack. That
+    covers isochronous data, interrupt IN and OUT, and control requests. Apple recommends it: kernel
+    memory the controller uses without bouncing.
+    - Allocate each buffer on the interface it's used with, and release it with that interface's
+      pipes: capture and playback per stream, HID for the connection.
+    - A buffer the IO thread reads is released only once that thread is out of it (`cap_release`
+      waits for the early reader).
+    - `make check-kernel-buffers` fails if `plugin/` or `tools/firmware/` makes an `NSMutableData`
+      itself.
 
 ## Coding standards
 
@@ -149,6 +168,11 @@ the design:
 
 - Build both `make plugin` and `make plugin DEBUG=1`; build every tool you touched.
 - Install with `tools/install-sl3.sh` (needs `sudo`).
+- **During hardware runs, stream the driver's log to a file on disk.** A kernel panic loses the log
+  held in memory, and with it the last seconds before the panic. For example, in one terminal:
+  `script -q -F sl3.log /usr/bin/log stream --level debug --predicate 'subsystem == "com.rane.sl3"'`,
+  and in another, `while true; do sync; sleep 1; done`. After a panic, read the panic report's
+  process list (`processByPid`: what was running, its parent, its age) as well as the backtrace.
 - `make hwtest` runs the hardware tests in one go; read `tools/latency/README.md` for the setup.
 - Audio changes: a loopback cable from Left Deck Out L to Left Deck In L (channel 3), with the Left deck's
   LINE/PHONO switch on LINE (PHONO's preamp clips the test tones). Then `tools/latency/dptest.sh` and
