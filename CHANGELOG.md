@@ -4,6 +4,9 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
+### Changed
+- The version is kept only in `VERSION`: `make install` stamps it into the installed driver's Info.plist, as the package and the control panel build already do, so a release changes only `VERSION` and the CHANGELOG.
+
 ## [1.4.2] — 2026-12-03
 
 A fix release, recommended for everyone. The driver hands macOS a small list for each USB audio
