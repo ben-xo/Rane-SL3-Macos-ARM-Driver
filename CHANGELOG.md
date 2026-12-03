@@ -4,6 +4,11 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
+### Fixed
+- When a stream stops, the driver aborts its USB transfers a second time once its own work has finished,
+  so a transfer queued in the moment the stream stopped is never left behind when the audio interfaces
+  are released.
+
 ### Changed
 - The version is kept only in `VERSION`: `make install` stamps it into the installed driver's Info.plist, as the package and the control panel build already do, so a release changes only `VERSION` and the CHANGELOG.
 
