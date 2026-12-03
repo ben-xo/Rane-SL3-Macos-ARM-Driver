@@ -4,8 +4,9 @@
 #
 # The tests run in the order that needs the fewest physical steps:
 #   1. with the box attached, nothing else: driver status, Sl3Api as Serato calls it (both slices),
-#      sample-rate switching, the phono sensitivity, the input safety offset setting, and the early
-#      capture read working;
+#      sample-rate switching, the phono sensitivity, the input safety offset setting, the early
+#      capture read working, and the decks held on USB audio across a stream stopped and restarted
+#      within the driver's wait;
 #   2. with --loopback (a cable from Left Deck Out L to Left Deck In L, channel 3, or the channel in
 #      SL_LOOP_CH, out to in on the same channel; the tests play
 #      clicks and a loud tone into that output, so pass it only when the cable is in): restarts, no
@@ -119,7 +120,8 @@ restore_volume() {
     return 1
 }
 
-all_thru() { [ "$(status | grep -c 'Mode: ANALOG THRU')" = 3 ]; }
+thru_count() { status | grep -c 'Mode: ANALOG THRU'; }   # how many decks are on analogue thru
+all_thru() { [ "$(thru_count)" = 3 ]; }
 deck_input_is() { field "$1" | grep -q "^$2"; }   # <Aux|Left Deck|Right Deck> <LINE|PHONO>
 input_is() { deck_input_is "$LOOP_DECK" "$1"; }   # the looped-back deck
 
@@ -221,6 +223,32 @@ if [ "$er" = "working" ] && [ -n "$drops1" ] && [ "$drops" = 0 ]; then
     record PASS "early capture read working" "USB hubs: $(field 'USB Hubs')"
 else
     record FAIL "early capture read working" "early read '$er', input dropouts '$drops'"
+fi
+
+# A stream stopped and another started within the driver's wait (STOP_WAIT_MS, 1 s), as Serato DJ Pro
+# 2.5.5 does at launch and around a reconnect: the decks must stay on USB audio across the gap, with no
+# thru between the two streams, and go back on thru once the wait has passed with nothing streaming.
+# The routing is read back throughout the two streams (the driver's status, as fast as sl3panel
+# answers), and the driver's log must show the one thru restore only after the second stream.
+start=$(now)
+samples="${TMPDIR:-/tmp}/sl3-hwtest-routing.txt"; : > "$samples"
+"$B/chrec" "$DEV" 3 "${TMPDIR:-/tmp}/sl3-hwtest-chrec.wav" >/dev/null 2>&1 &
+first=$!
+sleep 1.5   # the first stream running, its decks on USB audio
+( while :; do thru_count >> "$samples"; sleep 0.02; done ) &
+poll=$!
+wait $first
+"$B/chrec" "$DEV" 2 "${TMPDIR:-/tmp}/sl3-hwtest-chrec.wav" >/dev/null 2>&1
+kill $poll 2>/dev/null; wait $poll 2>/dev/null
+n=$(grep -c . "$samples"); on_thru=$(grep -vc '^0$' "$samples")
+WAIT_S=5 wait_until "every deck on thru after the wait" all_thru; back=$?
+restores=$(driver_log_since "$start" 'Streaming started|Streaming stopped|Analog Thru restored' | tail -n +1)
+nrest=$(echo "$restores" | grep -c 'Analog Thru restored')
+lastline=$(echo "$restores" | tail -1)
+if [ "$n" -gt 0 ] && [ "$on_thru" = 0 ] && [ $back = 0 ] && [ "$nrest" = 1 ] && echo "$lastline" | grep -q 'Analog Thru restored'; then
+    record PASS "thru held across a stream restart" "$n routing reads during the two streams, none on thru; thru restored once, after the second"
+else
+    record FAIL "thru held across a stream restart" "$on_thru of $n routing reads on thru; thru restored $nrest time(s), last driver line: ${lastline:-none}; thru after the wait: $([ $back = 0 ] && echo yes || echo no)"
 fi
 echo
 
