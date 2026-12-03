@@ -13,10 +13,15 @@ all: plugin api panel dump flash controlpanel
 
 plugin:
 	$(CC) $(ARCH) -bundle $(CFLAGS) $(PLUGIN_DEFS) -framework Foundation -framework CoreAudio -framework IOKit -framework IOUSBHost plugin/SL3Device.m -o SL3Device
-	tools/check-txlists.sh SL3Device
+	tools/check-kernel-buffers.sh SL3Device
 
-# the driver's isochronous transaction lists don't cross a memory page (docs/SL3-AUDIO-ENGINE.md, bug
-# catalogue entry 31); make plugin runs it too
+# every buffer the driver and sl3flash hand to the kernel is page-safe: the transaction lists aligned in
+# the built driver (check-txlists, docs/SL3-AUDIO-ENGINE.md bug catalogue entry 31), and no IO buffer
+# made on the heap (AGENTS.md, "Platform lessons"); make plugin runs it too
+check-kernel-buffers:
+	tools/check-kernel-buffers.sh SL3Device
+
+# the transaction lists' alignment alone (part of check-kernel-buffers)
 check-txlists:
 	tools/check-txlists.sh SL3Device
 
@@ -38,13 +43,16 @@ dump:
 flash:
 	$(CC) $(ARCH) $(CFLAGS) -Itools -framework Foundation -framework CoreAudio -framework IOKit -framework IOUSBHost tools/firmware/sl3flash.m tools/SL3Passthrough.m -o sl3flash
 
-# SL 3 Control Panel.app (SwiftUI, universal), in the repository root
+# SL 3 Control Panel.app (SwiftUI, universal, macOS 12+), in the repository root
 controlpanel:
 	tools/controlpanel/build-app.sh
 
-# the installer package and download zip, built into build/ (VERSION=x.y.z, default from VERSION)
+# the installer package and download zip, built into build/ (VERSION=x.y.z, default from VERSION); then
+# their language checks (tools/check-package.sh: the installer's English and Spanish pages and title, the
+# end-user scripts' messages, the instructions in both languages). Installs nothing.
 package:
 	Installer/build-pkg.sh $(VERSION)
+	tools/check-package.sh build/RaneSL3-macOS-Universal.pkg
 
 # sl3apitest: checks Sl3Api as Serato DJ Pro 2.5.5 uses it (run the x86_64 slice with arch -x86_64)
 apitest:
@@ -70,4 +78,4 @@ clean:
 	rm -f SL3Device Sl3Api sl3panel sl3apitest sl3dump sl3flash
 	rm -rf tools/latency/bin "SL 3 Control Panel.app" build
 
-.PHONY: all plugin check-txlists install api panel dump flash controlpanel package apitest latency hwtest clean
+.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash controlpanel package apitest latency hwtest clean

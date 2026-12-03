@@ -308,8 +308,10 @@ here, which counts twice in the round trip; the input safety offset (counted onc
   a handler that checked the generation just before the stop can queue one more transfer after the first
   abort, and nothing can queue one after the wait. It then frees the buffers and pipes **on the USB
   queue**, so no completion handler is still using them, then puts the interfaces back to alternate
-  setting 0 and destroys them. The buffers keep the playback interface claimed until they are freed.
-  Every failure path of `usb_open_all` uses the same function.
+  setting 0 and destroys them. The playback and capture buffers come from their interfaces'
+  `ioDataWithCapacity:` (`dp_alloc`, `cap_alloc`) and keep them claimed until they are freed; the
+  capture buffers are freed only once the early read is out of them (`cap_release`). Every failure path
+  of `usb_open_all` uses the same function.
 
 ### 4. Reported properties
 

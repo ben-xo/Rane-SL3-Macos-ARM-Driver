@@ -561,7 +561,7 @@ struct DeckMeters: View {
     let first: Int   // index into meters.levels of the first deck's left channel: 0 inputs, 6 outputs
     var body: some View {
         ForEach(0..<SL3Driver.decks, id: \.self) { deck in
-            LabeledContent(PanelView.deckNames[deck]) {
+            LabeledRow(PanelView.deckNames[deck]) {
                 StereoMeter(left: meters.levels[first + 2 * deck], right: meters.levels[first + 2 * deck + 1])
             }
         }
@@ -587,6 +587,36 @@ struct OverloadFlags: View {
 }
 
 // MARK: - The window
+
+/// A form row: a label, and its value or control at the trailing edge.
+struct LabeledRow<Content: View>: View {
+    let title: String
+    let content: Content
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+    var body: some View {
+        // LabeledContent, which lays the row out in the form's style: macOS 13 and later. On macOS 12,
+        // the label and the value in a row.
+        if #available(macOS 13, *) {
+            LabeledContent { content } label: { Text(title) }
+        } else {
+            HStack {
+                Text(title)
+                Spacer()
+                content
+            }
+        }
+    }
+}
+
+extension LabeledRow where Content == Text {
+    /// A row whose value is text.
+    init(_ title: String, value: String) {
+        self.init(title) { Text(value) }
+    }
+}
 
 struct PanelView: View {
     @ObservedObject var model: PanelModel
@@ -618,12 +648,21 @@ struct PanelView: View {
 
     /// One column of the connected view: a grouped form sized to its sections, so it never scrolls.
     private func column<Content: View>(@ViewBuilder _ sections: () -> Content) -> some View {
-        Form { sections() }
-            .formStyle(.grouped)
-            .scrollDisabled(true)
-            .scrollIndicators(.never)
-            .frame(width: Self.columnWidth)
-            .fixedSize(horizontal: false, vertical: true)
+        Group {
+            // The grouped form style, which puts the form in a scroll view, and turning that scrolling
+            // off: macOS 13 and later. On macOS 12 a form has neither: it is laid out as it is, padded.
+            if #available(macOS 13, *) {
+                Form { sections() }
+                    .formStyle(.grouped)
+                    .scrollDisabled(true)
+                    .scrollIndicators(.never)
+            } else {
+                Form { sections() }
+                    .padding()
+            }
+        }
+        .frame(width: Self.columnWidth)
+        .fixedSize(horizontal: false, vertical: true)
     }
     static let columnWidth: CGFloat = 440
     /// The decks as the box marks them, in its order: Aux is channels 1/2, the left deck 3/4, the right
@@ -642,10 +681,10 @@ struct PanelView: View {
     @ViewBuilder
     private func boxSections(_ box: BoxState) -> some View {
         Section("Rane SL 3") {
-            LabeledContent("Status", value: box.streaming ? "Connected, streaming audio" : "Connected")
+            LabeledRow("Status", value: box.streaming ? "Connected, streaming audio" : "Connected")
             // The firmware in red if it's older than the newest known, with a button that runs the
             // update (or, without the bundled script, the newest version beside it).
-            LabeledContent("Firmware") {
+            LabeledRow("Firmware") {
                 if box.firmwareOutdated {
                     HStack {
                         Text(box.firmware).foregroundColor(.red)
@@ -659,10 +698,10 @@ struct PanelView: View {
                     Text(box.firmware)
                 }
             }
-            LabeledContent("Serial number", value: box.serial)
-            LabeledContent("Driver", value: model.driverVersion ?? "—")
+            LabeledRow("Serial number", value: box.serial)
+            LabeledRow("Driver", value: model.driverVersion ?? "—")
             if let input = box.input {
-                LabeledContent("USB", value: input.hubs == 0 ? "Connected directly" :
+                LabeledRow("USB", value: input.hubs == 0 ? "Connected directly" :
                                              input.hubs == 1 ? "Through 1 hub" : "Through \(input.hubs) hubs")
             }
         }
@@ -672,8 +711,8 @@ struct PanelView: View {
                 Text("44.1 kHz").tag(44100)
                 Text("48 kHz").tag(48000)
             }
-            LabeledContent("Output latency", value: String(format: "%.1f ms", box.outputLatencyMs))
-            LabeledContent("Input latency", value: String(format: "%.1f ms", box.inputLatencyMs))
+            LabeledRow("Output latency", value: String(format: "%.1f ms", box.outputLatencyMs))
+            LabeledRow("Input latency", value: String(format: "%.1f ms", box.inputLatencyMs))
             if let input = box.input {
                 Picker("Input safety offset", selection: Binding(get: { input.safetyUs },
                                                                  set: { model.setInputSafety($0) })) {
@@ -701,35 +740,74 @@ struct PanelView: View {
 
     /// The decks as a table, one row each: the LINE/PHONO switch, the output source and the phono
     /// sensitivity.
+    @ViewBuilder
     private func deckGrid(_ box: BoxState) -> some View {
-        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
-            // The column headings.
-            GridRow {
-                Text("Deck")
-                Text("Input")
-                Text("Output")
-                Text("Phono sensitivity")
-            }
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            // One row per deck.
-            ForEach(0..<SL3Driver.decks, id: \.self) { deck in
+        // Grid, which sizes each column to its widest cell: macOS 13 and later. On macOS 12, rows of the
+        // same cells with fixed column widths.
+        if #available(macOS 13, *) {
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+                // The column headings.
                 GridRow {
-                    Text(Self.deckNames[deck])
-                    Text(box.phono[deck] ? "Phono" : "Line")
-                        .foregroundStyle(.secondary)
-                    Picker("\(Self.deckNames[deck]) output", selection: Binding(get: { box.thru[deck] },
-                                                                                set: { model.setThru(deck: deck, on: $0) })) {
-                        Text("USB").tag(false)
-                        Text("Thru").tag(true)
+                    Text("Deck")
+                    Text("Input")
+                    Text("Output")
+                    Text("Phono sensitivity")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                // One row per deck.
+                ForEach(0..<SL3Driver.decks, id: \.self) { deck in
+                    GridRow {
+                        Text(Self.deckNames[deck])
+                        deckInput(box, deck: deck)
+                        outputPicker(box, deck: deck)
+                        sensitivityPicker(box, deck: deck)
                     }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
-                    sensitivityPicker(box, deck: deck)
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                // The column headings.
+                HStack(spacing: 12) {
+                    Text("Deck").frame(width: Self.deckGridWidths[0], alignment: .leading)
+                    Text("Input").frame(width: Self.deckGridWidths[1], alignment: .leading)
+                    Text("Output").frame(width: Self.deckGridWidths[2], alignment: .leading)
+                    Text("Phono sensitivity")
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                // One row per deck.
+                ForEach(0..<SL3Driver.decks, id: \.self) { deck in
+                    HStack(spacing: 12) {
+                        Text(Self.deckNames[deck]).frame(width: Self.deckGridWidths[0], alignment: .leading)
+                        deckInput(box, deck: deck).frame(width: Self.deckGridWidths[1], alignment: .leading)
+                        outputPicker(box, deck: deck).frame(width: Self.deckGridWidths[2], alignment: .leading)
+                        sensitivityPicker(box, deck: deck)
+                    }
                 }
             }
         }
+    }
+    /// The deck table's first three columns on macOS 12 (deck, input, output), wide enough for their
+    /// widest cells.
+    static let deckGridWidths: [CGFloat] = [110, 44, 100]
+
+    /// A deck's LINE/PHONO switch, as the box reports it.
+    private func deckInput(_ box: BoxState, deck: Int) -> some View {
+        Text(box.phono[deck] ? "Phono" : "Line")
+            .foregroundStyle(.secondary)
+    }
+
+    /// A deck's output source: USB audio or thru.
+    private func outputPicker(_ box: BoxState, deck: Int) -> some View {
+        Picker("\(Self.deckNames[deck]) output", selection: Binding(get: { box.thru[deck] },
+                                                                    set: { model.setThru(deck: deck, on: $0) })) {
+            Text("USB").tag(false)
+            Text("Thru").tag(true)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
     }
 
     /// A deck's phono sensitivity, 2.5 to 10 mV; shown as "—" (and disabled) until the box has answered.
@@ -831,7 +909,7 @@ struct PanelView: View {
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
                 }
             }
-            LabeledContent("Overload flags") { OverloadFlags(flags: box.overload) }
+            LabeledRow("Overload flags") { OverloadFlags(flags: box.overload) }
         } header: {
             Text("Inputs")
         } footer: {
@@ -840,7 +918,7 @@ struct PanelView: View {
         }
         Section {
             if let volume = box.volume {
-                LabeledContent("Volume") {
+                LabeledRow("Volume") {
                     HStack {
                         Slider(value: Binding(get: { volume.scalar },
                                               set: { model.setVolume($0, unmuting: box.muted == true) }), in: 0...1)
@@ -896,7 +974,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 }
 
+/// Starts the app for the macOS it runs on. A scene can't be chosen by `#available` inside an app's body
+/// on macOS 12, so there is one app for each.
 @main
+enum SL3ControlPanelMain {
+    static func main() {
+        // Window, a single window, sized to its content (windowResizability): macOS 13 and later.
+        if #available(macOS 13, *) {
+            SL3ControlPanelApp.main()
+        } else {
+            SL3ControlPanelApp12.main()
+        }
+    }
+}
+
+@available(macOS 13, *)
 struct SL3ControlPanelApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = PanelModel()
@@ -906,5 +998,19 @@ struct SL3ControlPanelApp: App {
             PanelView(model: model)
         }
         .windowResizability(.contentSize)
+    }
+}
+
+/// On macOS 12: a window group with no New Window command, so the panel stays one window. Its window can
+/// be made larger than the panel.
+struct SL3ControlPanelApp12: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    @StateObject private var model = PanelModel()
+
+    var body: some Scene {
+        WindowGroup("SL 3 Control Panel") {
+            PanelView(model: model)
+        }
+        .commands { CommandGroup(replacing: .newItem) {} }
     }
 }
