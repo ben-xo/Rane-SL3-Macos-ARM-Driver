@@ -661,10 +661,11 @@ static bool hid_cmd(uint8_t cmd, const uint8_t *pl, size_t plen, uint8_t *reply_
     return accepted;
 }
 
-static void refresh_hw_status(void) {
-    /* Firmware version via HID command 0x01, as Rane's Sl3Api reads it: reply[5] = major, reply[6] =
-       minor (02 32 = 2.50), a 32-bit build stamp at reply[7..10]. Rane's RAM-loaded EEPROM writer
-       enumerates exactly like the running firmware and answers 02 19 (2.25): that box has no audio. */
+/* Firmware version via HID command 0x01, as Rane's Sl3Api reads it: reply[5] = major, reply[6] =
+   minor (02 32 = 2.50), a 32-bit build stamp at reply[7..10]. Rane's RAM-loaded EEPROM writer
+   enumerates exactly like the running firmware and answers 02 19 (2.25): that box has no audio, and
+   boot mode is set for it. The first query after the HID pipes open (usb_open_hid). */
+static void hw_read_version(void) {
     uint8_t r[64];
     uint8_t maj = 0, min = 0;   /* 0.00, not the previous box's, if this one doesn't answer */
     for (int attempt = 0; attempt < 2; attempt++) {   /* the box may still be booting its DSP */
@@ -685,6 +686,12 @@ static void refresh_hw_status(void) {
         LOG("Rane SL 3 is running Rane's firmware loader (2.25), not its firmware: no audio until the "
             "firmware is written and the box restarted.");
     }
+}
+
+/* The box's status after its version (hw_read_version): the USB link, the serial, and the state its
+   reports change. */
+static void refresh_hw_status(void) {
+    uint8_t r[64];
     /* USB state (0x0a: 1 = full-speed configuration, 2 = high speed). At full speed the box offers
        only its HID interface, so there is no audio: say so, as the only other sign is a failed
        stream start. */
@@ -1910,8 +1917,15 @@ static IOUSBHostInterface *usb_open_interface(int ifnum, bool *there, NSString *
 
 /* Open the box's HID side (device, HID interface, its two pipes), if not already open. The device
    is opened once and kept: if its HID interface isn't registered yet (interfaces appear
-   asynchronously after the device is configured), a later call only looks for it again. */
-static bool usb_ensure_hid(void) {
+   asynchronously after the device is configured), a later call only looks for it again.
+   With idle_routing, a box opened here gets its decks' routing for when nothing streams
+   (set_idle_routing) as soon as its version shows it runs the firmware, before the other status
+   queries: a box that has just powered up keeps its power-up routing until then (see connect_box)
+   (*routed says whether it was sent here). */
+static uint64_t g_box_arrived;   /* host time the box last appeared (on_usb_added) */
+static uint64_t g_box_routed;    /* host time its routing was sent at open */
+static bool usb_open_hid(bool idle_routing, bool *routed) {
+    if (routed) *routed = false;
     if (g_dev && g_hid && g_hpipe_in && g_hpipe_out) return true;
     NSError *e = nil;
     /* The USB queue and hid_cmd's reply semaphore, created once and kept. */
@@ -1978,12 +1992,24 @@ static bool usb_ensure_hid(void) {
     g_hbuf_out = out;
     pthread_mutex_unlock(&g_hout_mtx);
     hid_read();
+    /* The version first: Rane's firmware loader enumerates exactly like the running firmware
+       (docs/SL3-COMMANDS.md, "Firmware storage and boot"), so only its 0x01 reply tells them apart, and
+       the routing's 0x33 writes mustn't go to the loader, which the firmware tools are using (as on the
+       SL 2, its bug catalogue entry 46). */
+    hw_read_version();
+    /* The routing, for a box running its firmware, before the rest of its status is read. */
+    if (idle_routing && !atomic_load(&g_boot_mode)) {
+        set_idle_routing();
+        g_box_routed = mach_absolute_time();
+        if (routed) *routed = true;
+    }
     refresh_hw_status();
-    /* Connected. (Only a box with firmware is opened, find_sl3_service; refresh_hw_status has set
+    /* Connected. (Only a box with firmware is opened, find_sl3_service; hw_read_version has set
        boot mode if that firmware is Rane's loader.) */
     atomic_store(&g_hw_connected, true);
     return true;
 }
+static bool usb_ensure_hid(void) { return usb_open_hid(false, NULL); }
 
 /* Switch the deep schedule off and wait for any WriteMix still writing into it, after which its
    buffers can be released. */
@@ -2355,14 +2381,16 @@ static void connect_box(int attempt) {
     if (!atomic_load(&g_box_present)) return;   /* unplugged meanwhile */
     /* Open it; unless a stream is already running, set thru and the current rate. */
     pthread_mutex_lock(&g_mutex);
-    bool ok = usb_ensure_hid();
-    /* (Not on Rane's firmware loader: it has no audio, and the firmware tools are using it.) */
-    bool resuming = false;
+    bool resuming = false, routed = false;
     uint32_t window = 0;
     if (g_resume_pending && (double)(mach_absolute_time() - g_resume_since) > RESUME_MAX_GAP_S * 1000.0 * ticks_per_ms())
         g_resume_pending = false;   /* back long after the unplug: not the same session */
+    /* The routing goes as soon as the box is open and its version read, before the rest of its status
+       (usb_open_hid). */
+    bool ok = usb_open_hid(!atomic_load(&g_io_running), &routed);
+    /* (Not on Rane's firmware loader: it has no audio, and the firmware tools are using it.) */
     if (ok && !atomic_load(&g_io_running) && !atomic_load(&g_boot_mode)) {
-        set_idle_routing();   /* thru, or as before the unplug if a client was streaming */
+        if (!routed) { set_idle_routing(); g_box_routed = mach_absolute_time(); }   /* thru, or as before the unplug */
         resuming = g_resume_pending;
         /* A fallback of its own: one left from an earlier replug (the box unplugged again before the
            stream restarted) must not put the decks on thru early; on_usb_removed moves the window on too. */
@@ -2372,7 +2400,8 @@ static void connect_box(int attempt) {
     pthread_mutex_unlock(&g_mutex);
     /* Expecting a client back: if no stream has started after RESUME_WAIT_MS, thru after all. */
     if (resuming) {
-        LOG("Decks routed as before the unplug; waiting %d s for the stream to restart", RESUME_WAIT_MS / 1000);
+        LOG("Decks routed as before the unplug; waiting %d s for the stream to restart (routed %.0f ms after the box appeared)",
+            RESUME_WAIT_MS / 1000, (double)(g_box_routed - g_box_arrived) / ticks_per_ms());
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, RESUME_WAIT_MS * NSEC_PER_MSEC), g_hotplug_q, ^{
             pthread_mutex_lock(&g_mutex);
             if (g_resume_pending && g_resume_window == window && !atomic_load(&g_io_running)) {
@@ -2418,6 +2447,7 @@ static void on_usb_added(void *refcon, io_iterator_t iter) {
         atomic_store(&g_in_dropouts, 0);
         atomic_store(&g_boot_mode, false);
         atomic_store(&g_box_present, true);
+        g_box_arrived = mach_absolute_time();
         LOG("Rane SL 3 USB connected");
         connect_box(0);
     }
