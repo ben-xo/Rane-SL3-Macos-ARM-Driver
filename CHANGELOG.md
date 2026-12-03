@@ -4,6 +4,11 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
+### Changed
+- The SL 3 Control Panel app runs on macOS 12, as the driver does (it needed macOS 13). On macOS 12 its
+  rows and columns are laid out without macOS 13's form styles, and its window can be made larger than
+  the panel.
+
 ## [1.4.2] — 2026-12-03
 
 A fix release, recommended for everyone. The driver hands macOS a small list for each USB audio
