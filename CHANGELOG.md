@@ -29,6 +29,9 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
   passes it after its own question), writes only Rane's known images and bootstrap unless given
   `--force`, takes `--check` (`--dry-run` still works), doesn't write older firmware over a newer known
   build on a box on the bootstrap, and removes a backup it couldn't write, saying why (`sl3dump` too).
+- `sl3flash` writes the box only when told to by name: `--update` writes the firmware, and with no action
+  it prints its usage and does nothing. It takes exactly one action (`--update`, `--check` or
+  `--backup-only`), and `--force` and `--yes` go only with an action that can change the box.
 
 ## [1.4.2] — 2026-12-03
 
