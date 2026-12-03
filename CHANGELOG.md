@@ -18,6 +18,10 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - The SL 3 Control Panel app runs on macOS 12, as the driver does (it needed macOS 13). On macOS 12 its
   rows and columns are laid out without macOS 13's form styles, and its window can be made larger than
   the panel.
+- The installer and the scripts in the download speak English or Spanish, following the Mac's language
+  (System Settings → General → Language & Region), and the download carries the instructions in English
+  too (`README-INSTRUCTIONS.txt`, beside `LEEME-INSTRUCCIONES.txt`). The scripts keep their names.
+  `make package` checks both languages (`tools/check-package.sh`; `docs/LOCALISATION.md`).
 
 ## [1.4.2] — 2026-12-03
 

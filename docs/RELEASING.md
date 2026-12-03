@@ -36,7 +36,9 @@ make package        # build/RaneSL3-macOS-Universal.pkg and build/Rane-SL3-Insta
 ```
 
 `build-pkg.sh` builds everything from source (the release driver, no debug code), fills the version into
-the installer's pages, and draws the installer's background. Before committing the result, check it:
+the installer's pages, and draws the installer's background. `make package` then runs
+`tools/check-package.sh`, the language checks of `docs/LOCALISATION.md`, and fails if one does. Before
+committing the result, check it:
 
 ```
 pkgutil --expand-full build/RaneSL3-macOS-Universal.pkg /tmp/pkgcheck
@@ -51,7 +53,7 @@ find "$P" -type f -exec sh -c 'file -b "$1" | grep -q Mach-O || exit 0; printf "
     "$(lipo -archs "$1")" "$(vtool -show-build "$1" | awk "/minos/{print \$2}" | sort -u | tr "\n" " ")"' _ {} "$P" \;
 strings "$P/Library/Audio/Plug-Ins/HAL/SL3Device.driver/Contents/MacOS/SL3Device" | grep -c 'DBG '   # 0: a release build
 grep -h 'class="sub"' /tmp/pkgcheck/Resources/*/Welcome.html                            # X.Y.Z in English and Spanish
-unzip -l build/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip   # the Installer folder and tools/firmware only
+unzip -l build/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip   # the Installer folder (both instruction files) and tools/firmware only
 ```
 
 The zip takes `tools/firmware` from the files git tracks, so no extracted firmware (Rane's) can get into
