@@ -718,7 +718,7 @@ setting or early read (44), and the heartbeat below.
     - Test: `make plugin` runs `tools/check-txlists.sh` (`nm`: `g_dp_tx` and `g_cap_tx` aligned to 256
       bytes in every slice), and `make hwtest` runs it on the installed driver before any stream.
     - `c79ff96`.
-34. **A transfer could still be queued when a stream's endpoints were removed.**
+32. **A transfer could still be queued when a stream's endpoints were removed.**
     - Symptom: none seen. It is a narrow race in the stop path [read].
     - Cause: `cap_submit` and `dp_submit` run on the USB queue. Each checks `stream_live()` and then
       queues its transfer a few microseconds later. The stop moves the generation on and aborts both pipes

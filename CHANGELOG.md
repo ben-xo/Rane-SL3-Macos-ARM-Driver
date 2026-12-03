@@ -10,6 +10,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
   are released.
 
 ### Changed
+- The version is kept only in `VERSION`: `make install` stamps it into the installed driver's Info.plist, as the package and the control panel build already do, so a release changes only `VERSION` and the CHANGELOG.
 - Every buffer the driver and `sl3flash` hand to USB comes from IOUSBHost's `ioDataWithCapacity:`, as
   Apple recommends, instead of the heap: capture's per stream, the HID interface's for the connection,
   and `sl3flash`'s for loading Rane's bootstrap. `make check-kernel-buffers` (run by `make plugin`)
