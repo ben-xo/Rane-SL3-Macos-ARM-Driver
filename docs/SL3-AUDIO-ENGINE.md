@@ -370,9 +370,14 @@ keys would move only channels 1–2, the Aux deck.
   won't stream from it.
 - **Opening the box at connect**, as on the SL 2: open once and keep it; look again for the HID interface
   every 100 ms for up to a second; retry a refused first open.
-- **At connect, with nothing streaming,** the three decks are put on analogue thru (the box powers up with the
-  Aux deck on USB audio, and every deck on USB with external power), and the box is given the driver's rate.
-  The link speed is checked (`0x0a`): at full speed the log says so.
+- **At connect, with nothing streaming,** the three decks are put on analogue thru, or as before a replug
+  mid-stream (the box powers up with the Aux deck on USB audio, and every deck on USB with external power),
+  and the box is given the driver's rate. The routing goes as soon as the HID pipes are open and the
+  firmware version (`0x01`) shows the box isn't running Rane's firmware loader, before the rest of the
+  status: the loader enumerates exactly like the firmware, so only its version tells them apart. Then the
+  link speed is checked (`0x0a`): at full speed the log says so.
+- **Thru at stream stop** waits 1 s (`STOP_WAIT_MS`), and a stream starting within it cancels it, as a
+  replug mid-stream waits 5 s for the stream to restart (`RESUME_WAIT_MS`): entry 35.
 - **Status.** At open the driver enables the box's unsolicited reports (`0x36`; the box clears this at every
   enumeration and drops reports raised while it is off), then reads the control bytes (`0x32`) and the
   overload flags (`0x35`). The reports keep them current: `0x38` each deck's LINE/PHONO switch (one physical
@@ -733,6 +738,29 @@ setting or early read (44), and the heartbeat below.
       (`dbg_xf_queued`), and `tools/latency/restartcheck.sh` fails if one is left after the second.
       The race itself can't be produced on demand.
     - `9824bd6`.
+35. **After a replug mid-stream, or at a client's launch, the decks could pass thru for a few hundred ms.**
+    - Symptom: on the SL 4, an audible burst of the turntables' timecode at the mixer with Serato DJ Pro
+      2.5.5, after a replug mid-stream and at every launch [measured: SL 4, 2026-12-03]. Not yet seen on
+      an SL 3; its driver did the same at a stop.
+    - Cause, two parts:
+      - Serato DJ Pro 2.5.5 stops and restarts its stream at launch and around a reconnect. The driver put
+        the decks on thru as soon as the last stream stopped, so each of those stops passed thru until the
+        restart: 131 ms after a replug, 320 ms at a launch, 194 ms around a rate flip [measured: SL 4
+        driver log, 2026-12-03].
+      - A box that has just powered up keeps its power-up routing until the host routes it. The driver
+        routed it only after all its status queries.
+    - Fix: thru at a stop waits 1 s (`STOP_WAIT_MS`, `thru_restore_later`). A stream starting cancels it
+      where `usb_open_all` routes the decks to USB, past its failures, so a start that fails still leaves
+      the decks to go on thru; an unplug cancels it too. At connect the routing goes as soon as the HID
+      pipes are open and the version (`hw_read_version`) shows the box isn't running Rane's firmware
+      loader, before the rest of the status (`usb_open_hid`). The loader enumerates exactly like the
+      firmware and only `0x01` tells them apart, so the version goes first (as on the SL 2, its entry 46).
+    - Found: a booth test of the SL 4 driver 1.4.0 with Serato DJ Pro 2.5.5, and its log. Ported from the
+      SL 4 (its entry 12).
+    - Test: `make hwtest`, "thru held across a stream restart" (two streams back to back: no thru read in
+      between, and one restore logged, after the second). After a replug mid-stream, the driver logs how
+      long the routing took ("routed N ms after the box appeared").
+    - `efb7a44` (the stop wait), `bbe921e` (routing at connect), `28338a2` (the test).
 
 ## Testing
 
