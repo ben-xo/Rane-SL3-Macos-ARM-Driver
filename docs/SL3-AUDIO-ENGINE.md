@@ -304,10 +304,14 @@ here, which counts twice in the round trip; the input safety offset (counted onc
   completion and retry carries the generation it was queued in and does nothing once it has moved on, so
   work left over from a stopped stream never touches the next one.
 - `dp_stop` switches the schedule off and waits for any WriteMix still inside `dp_write`.
-- `usb_release_audio` aborts the pipes, then frees the buffers and pipes **on the USB queue**
-  (`dispatch_sync`), so no completion handler is still using them, then puts the interfaces back to
-  alternate setting 0 and destroys them. The buffers keep the playback interface claimed until they are
-  freed. Every failure path of `usb_open_all` uses the same function.
+- `usb_release_audio` aborts the pipes, waits for the USB queue (`dispatch_sync`), and aborts them again:
+  a handler that checked the generation just before the stop can queue one more transfer after the first
+  abort, and nothing can queue one after the wait. It then frees the buffers and pipes **on the USB
+  queue**, so no completion handler is still using them, then puts the interfaces back to alternate
+  setting 0 and destroys them. The playback and capture buffers come from their interfaces'
+  `ioDataWithCapacity:` (`dp_alloc`, `cap_alloc`) and keep them claimed until they are freed; the
+  capture buffers are freed only once the early read is out of them (`cap_release`). Every failure path
+  of `usb_open_all` uses the same function.
 
 ### 4. Reported properties
 
@@ -690,7 +694,46 @@ setting or early read (44), and the heartbeat below.
       ARGS="--loopback"`): "0 of 10". Debug build: any "odd capture packet" log lines say "discarded at
       stream start", and every stream's `DBG dp result` has sent − captured max 1 or 2 frames.
     - `47f3d6b`, `b6fd661`.
-31. **A second SL 3 in its bootloader stopped the working one streaming.**
+31. **A transaction list that crossed a memory page could panic the Mac.**
+    - Symptom: a kernel panic in Apple's XHCI driver (`AppleUSBXHCIIsochronousRequest::update`, a write
+      fault). It came a few seconds into a stream, three times in three runs, on macOS 27.0.1, with an
+      SL 2 driver built from this engine.
+    - Cause: the playback schedule's transaction lists (8 × 28 = 224 bytes each) were one static array,
+      whose position the build fixes.
+      - In that build, one list started 0x3f30 into a 16 KiB page, so its last transaction ran onto the
+        next page. The kernel faulted writing that transaction's `timeStamp`, at the first bytes of the
+        next page [read: the panic reports against the kernelcache, and `nm`].
+      - Lists that cross a page with less of the list before the boundary haven't panicked. One rule fits
+        every build checked: a list is fatal when 192 bytes or more lie before the boundary [inferred].
+      - Any change to the code or data moves the lists, so any build can land on the fatal side. The
+        SL 3's 1.4.0 and 1.4.1 builds have a list crossing a page: in the arm64 slice with 104 and 96
+        bytes before the boundary; in the x86_64 slice (4 KiB pages) with 208, on the fatal side [read:
+        `nm` on the packages committed at the tags].
+      - The capture lists were `calloc`'ed, so their placement varied from run to run.
+    - Fix: every transaction list, playback and capture, is a `TxList`: one 256-byte block, aligned to
+      256. 256 divides every page size, so no list crosses one.
+    - Found from the panic reports: the process lists showed an SL 2 stream starting at each panic. The
+      faulting address then matched that driver's list layout to the byte. Ported from the SL 4 (its
+      entry 11).
+    - Test: `make plugin` runs `tools/check-txlists.sh` (`nm`: `g_dp_tx` and `g_cap_tx` aligned to 256
+      bytes in every slice), and `make hwtest` runs it on the installed driver before any stream.
+    - `c79ff96`.
+32. **A transfer could still be queued when a stream's endpoints were removed.**
+    - Symptom: none seen. It is a narrow race in the stop path [read].
+    - Cause: `cap_submit` and `dp_submit` run on the USB queue. Each checks `stream_live()` and then
+      queues its transfer a few microseconds later. The stop moves the generation on and aborts both pipes
+      from the HAL's thread. A handler or retry that passed its check just before can therefore queue a
+      transfer after the abort has returned. That transfer is still queued when `usb_release_audio`
+      selects alternate setting 0 (no endpoints) and destroys the interface.
+    - Fix: `usb_release_audio` aborts both pipes, waits for the USB queue, and aborts them again before
+      it releases anything. After the wait nothing more is queued, and the second abort takes what was.
+    - Found reading the stop path for the analysis of the kernel panics in entry 31. The race can't explain
+      those panics, which had another cause.
+    - Test: a debug build logs, at each stop, the transfers still queued after each abort
+      (`dbg_xf_queued`), and `tools/latency/restartcheck.sh` fails if one is left after the second.
+      The race itself can't be produced on demand.
+    - `9824bd6`.
+33. **A second SL 3 in its bootloader stopped the working one streaming.**
     - Cause: streaming (`usb_open_all`), thru and the rate at connect (`connect_box`) and the settle check
       were gated on boot mode, which is set when any attached box needs its firmware, not only when the
       box the driver has open runs Rane's loader. [read]
