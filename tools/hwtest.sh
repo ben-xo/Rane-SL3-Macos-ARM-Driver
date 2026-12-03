@@ -242,10 +242,10 @@ wait $first
 kill $poll 2>/dev/null; wait $poll 2>/dev/null
 n=$(grep -c . "$samples"); on_thru=$(grep -vc '^0$' "$samples")
 WAIT_S=5 wait_until "every deck on thru after the wait" all_thru; back=$?
-restores=$(driver_log_since "$start" 'Streaming started|Streaming stopped|Analog Thru restored' | tail -n +1)
-nrest=$(echo "$restores" | grep -c 'Analog Thru restored')
+restores=$(driver_log_since "$start" 'Streaming started|Streaming stopped|Analogue thru restored' | tail -n +1)
+nrest=$(echo "$restores" | grep -c 'Analogue thru restored')
 lastline=$(echo "$restores" | tail -1)
-if [ "$n" -gt 0 ] && [ "$on_thru" = 0 ] && [ $back = 0 ] && [ "$nrest" = 1 ] && echo "$lastline" | grep -q 'Analog Thru restored'; then
+if [ "$n" -gt 0 ] && [ "$on_thru" = 0 ] && [ $back = 0 ] && [ "$nrest" = 1 ] && echo "$lastline" | grep -q 'Analogue thru restored'; then
     record PASS "thru held across a stream restart" "$n routing reads during the two streams, none on thru; thru restored once, after the second"
 else
     record FAIL "thru held across a stream restart" "$on_thru of $n routing reads on thru; thru restored $nrest time(s), last driver line: ${lastline:-none}; thru after the wait: $([ $back = 0 ] && echo yes || echo no)"

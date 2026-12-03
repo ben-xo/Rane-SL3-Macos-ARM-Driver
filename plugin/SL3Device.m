@@ -2327,7 +2327,7 @@ static void thru_restore_later(void) {
         pthread_mutex_lock(&g_mutex);
         if (gen == g_thru_restore_gen && !atomic_load(&g_io_running) && atomic_load(&g_box_present) && usb_ensure_hid()) {
             set_usb_switches(false);
-            LOG("Analog Thru restored");
+            LOG("Analogue thru restored");
         }
         pthread_mutex_unlock(&g_mutex);
     });
