@@ -9,6 +9,12 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
   so a transfer queued in the moment the stream stopped is never left behind when the audio interfaces
   are released.
 
+### Changed
+- Every buffer the driver and `sl3flash` hand to USB comes from IOUSBHost's `ioDataWithCapacity:`, as
+  Apple recommends, instead of the heap: capture's per stream, the HID interface's for the connection,
+  and `sl3flash`'s for loading Rane's bootstrap. `make check-kernel-buffers` (run by `make plugin`)
+  checks for heap IO buffers, as well as the transaction lists' alignment.
+
 ## [1.4.2] — 2026-12-03
 
 A fix release, recommended for everyone. The driver hands macOS a small list for each USB audio
