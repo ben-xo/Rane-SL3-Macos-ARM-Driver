@@ -15,7 +15,7 @@
   * Funciona nativamente con Serato DJ Pro 2.5.5 (ultima version de Serato
     compatible con Rane SL3; versiones posteriores eliminaron el soporte de
     la SL3).
-  * Incluye la app "SL 3 Control Panel" (en Aplicaciones, macOS 13 o
+  * Incluye la app "SL 3 Control Panel" (en Aplicaciones, macOS 12 o
     posterior), que sustituye al panel "SL 3" de Ajustes del Sistema.
   * Funciona como tarjeta de sonido de 6 entradas y 6 salidas (24-bit,
     44.1 / 48 kHz) en Ableton Live, Traktor, Mixxx, Logic Pro, Rekordbox y

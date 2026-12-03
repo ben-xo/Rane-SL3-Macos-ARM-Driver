@@ -15,6 +15,9 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
   Apple recommends, instead of the heap: capture's per stream, the HID interface's for the connection,
   and `sl3flash`'s for loading Rane's bootstrap. `make check-kernel-buffers` (run by `make plugin`)
   checks for heap IO buffers, as well as the transaction lists' alignment.
+- The SL 3 Control Panel app runs on macOS 12, as the driver does (it needed macOS 13). On macOS 12 its
+  rows and columns are laid out without macOS 13's form styles, and its window can be made larger than
+  the panel.
 
 ## [1.4.2] — 2026-12-03
 
