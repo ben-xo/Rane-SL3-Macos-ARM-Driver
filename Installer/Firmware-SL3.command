@@ -38,8 +38,29 @@ FLASH="$ROOT/sl3flash"
 [ -x "$FLASH" ] || FLASH=/usr/local/bin/sl3flash
 DRIVER="/Library/Audio/Plug-Ins/HAL/SL3Device.driver"
 
-command -v python3 >/dev/null || { echo "python3 is required (install the Xcode Command Line Tools)."; exit 1; }
-[ -d "$DRIVER" ] || { echo "The SL 3 audio driver is not installed; run Instalar-Rane-SL3.command first."; exit 1; }
+# >>> ui-lang: copied verbatim into every end-user script; tools/check-package.sh compares each copy with
+# tools/ui-lang.sh. UI_LANG is es when the first of the user's preferred languages (System Settings >
+# General > Language & Region) is Spanish (es, es-ES, es-419...), and en for any other language or none.
+# msg EN ES prints the message in that language, with a newline.
+ui_lang() {
+    local first
+    # defaults prints the list as "(", then one entry a line ('    "es-419",'): take the second line, bare.
+    first=$(defaults read -g AppleLanguages 2>/dev/null | sed -n '2{s/[[:space:]",]//g;p;}') || first=
+    case "$first" in
+        es | es-* | es_*) echo es ;;
+        *) echo en ;;
+    esac
+}
+UI_LANG=$(ui_lang)
+msg() {
+    if [ "$UI_LANG" = es ]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi
+}
+# <<< ui-lang
+
+command -v python3 >/dev/null || { msg "python3 is required (install the Xcode Command Line Tools)." \
+    "Hace falta python3 (instala las Xcode Command Line Tools)."; exit 1; }
+[ -d "$DRIVER" ] || { msg "The SL 3 audio driver is not installed; run Instalar-Rane-SL3.command (install) first." \
+    "El driver de audio de la SL 3 no esta instalado; ejecuta primero Instalar-Rane-SL3.command."; exit 1; }
 
 # Everything unpacked or extracted goes in WORK, which is deleted on exit; only the download
 # itself is left in ~/Downloads.
@@ -52,52 +73,71 @@ rane_ok() { [ "$(shasum -a 256 "$1" | cut -d' ' -f1)" = "$RANE_SHA" ]; }
 ZIP=""
 while IFS= read -r z; do
     if rane_ok "$z"; then ZIP="$z"; break; fi
-    echo "Ignoring $(basename "$z"): it is not Rane's original file."
+    name=$(basename "$z")
+    msg "Ignoring $name: it is not Rane's original file." \
+        "Se ignora $name: no es el archivo original de Rane."
 done < <(find "$DL" -maxdepth 1 -iname "Sl3-2.0.1f2*.zip" 2>/dev/null)
 if [ -z "$ZIP" ]; then
-    echo "Downloading Rane's SL 3 driver 2.0.1f2 (firmware 2.50) from the Internet Archive ..."
+    msg "Downloading Rane's SL 3 driver 2.0.1f2 (firmware 2.50) from the Internet Archive ..." \
+        "Descargando el driver SL 3 2.0.1f2 de Rane (firmware 2.50) del Internet Archive ..."
     if curl -fsSL --max-time 120 -o "$WORK/Sl3-2.0.1f2.zip" "$RANE_URL" && rane_ok "$WORK/Sl3-2.0.1f2.zip"; then
         ZIP="$WORK/Sl3-2.0.1f2.zip"
     else
         # The Internet Archive refuses some addresses (VPNs, rate limits): a browser usually gets it.
-        echo "The download failed or was not Rane's original file."
+        msg "The download failed or was not Rane's original file." \
+            "La descarga ha fallado o no era el archivo original de Rane."
         echo
-        echo "Download Rane's Sl3-2.0.1f2.zip into your Downloads folder, then run this again:"
-        echo "    $RANE_URL"
+        msg "Download Rane's Sl3-2.0.1f2.zip into your Downloads folder, then run this again:" \
+            "Descarga Sl3-2.0.1f2.zip de Rane en tu carpeta Descargas y vuelve a ejecutar esto:"
+        msg "    $RANE_URL" \
+            "    $RANE_URL"
         open "$RANE_URL" 2>/dev/null || true
         exit 1
     fi
 fi
-echo "Using $(basename "$ZIP")"
+name=$(basename "$ZIP")
+msg "Using $name" \
+    "Usando $name"
 unzip -q -o "$ZIP" -d "$WORK/rane"
 PKG="$WORK/rane/Sl3.pkg"
-[ -f "$PKG" ] || { echo "The zip has no Sl3.pkg."; exit 1; }
+[ -f "$PKG" ] || { msg "The zip has no Sl3.pkg." "El zip no contiene Sl3.pkg."; exit 1; }
 
-echo "Extracting firmware from $(basename "$PKG") ..."
+msg "Extracting firmware from Sl3.pkg ..." \
+    "Extrayendo el firmware de Sl3.pkg ..."
 python3 "$EXTRACT" "$PKG" "$WORK/out"
 BOOT="$WORK/out/sl3_bootstrap_firmware.bin"
 FINAL="$WORK/out/sl3_final_firmware.bin"
-[ -f "$BOOT" ] && [ -f "$FINAL" ] || { echo "extraction did not produce the expected firmware images."; exit 1; }
+[ -f "$BOOT" ] && [ -f "$FINAL" ] || { msg "extraction did not produce the expected firmware images." \
+    "la extraccion no ha producido las imagenes de firmware esperadas."; exit 1; }
 
 echo
-echo "Installing the firmware next to the driver (administrator password needed) ..."
+msg "Installing the firmware next to the driver (administrator password needed) ..." \
+    "Instalando el firmware junto al driver (hace falta la contrasena de administrador) ..."
 sudo "$INSTALL" "$BOOT" "$FINAL"
 
 echo
 if [ ! -x "$FLASH" ]; then
-    echo "sl3flash, which writes the firmware over USB, is missing: install the driver package, or"
-    echo "build it with 'make flash', and run this again."
+    msg "sl3flash, which writes the firmware over USB, is missing: install the driver package, or" \
+        "Falta sl3flash, que escribe el firmware por USB: instala el paquete del driver, o"
+    msg "build it with 'make flash', and run this again." \
+        "compilalo con 'make flash', y vuelve a ejecutar esto."
     exit 0
 fi
-echo "Checking the SL 3 ..."
+msg "Checking the SL 3 ..." \
+    "Comprobando la SL 3 ..."
 rc=0; "$FLASH" --dry-run || rc=$?
 case $rc in
     0)  ;;   # already holds this firmware, or runs newer
     3)  echo
-        echo "Stop any audio on the SL 3 and quit Serato and sl3panel before continuing. The SL 3"
-        echo "Control Panel can stay open; change nothing in it until this has finished."
-        read -r -p "Write the firmware to the SL 3 now? [y/N] " answer
-        if [[ "$answer" =~ ^[Yy] ]]; then "$FLASH"; else echo "Nothing written."; fi ;;
-    *)  echo "sl3flash could not check the box (see above); connect it and run this again."; exit 1 ;;
+        msg "Stop any audio on the SL 3 and quit Serato and sl3panel before continuing. The SL 3" \
+            "Para el audio de la SL 3 y cierra Serato y sl3panel antes de seguir. El SL 3"
+        msg "Control Panel can stay open; change nothing in it until this has finished." \
+            "Control Panel puede quedar abierto; no cambies nada en el hasta que esto termine."
+        # Yes is y in English and s (si) in Spanish: either is accepted in both.
+        read -r -p "$(msg "Write the firmware to the SL 3 now? [y/N] " "Escribir el firmware en la SL 3 ahora? [s/N] ")" answer
+        if [[ "$answer" =~ ^[YySs] ]]; then "$FLASH"; else msg "Nothing written." "No se ha escrito nada."; fi ;;
+    *)  msg "sl3flash could not check the box (see above); connect it and run this again." \
+            "sl3flash no ha podido comprobar la SL 3 (ver arriba); conectala y vuelve a ejecutar esto."; exit 1 ;;
 esac
-echo "Done."
+msg "Done." \
+    "Hecho."

@@ -4,6 +4,12 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
+### Changed
+- The installer and the scripts in the download speak English or Spanish, following the Mac's language
+  (System Settings → General → Language & Region), and the download carries the instructions in English
+  too (`README-INSTRUCTIONS.txt`, beside `LEEME-INSTRUCCIONES.txt`). The scripts keep their names.
+  `make package` checks both languages (`tools/check-package.sh`; `docs/LOCALISATION.md`).
+
 ## [1.4.2] — 2026-12-03
 
 A fix release, recommended for everyone. The driver hands macOS a small list for each USB audio
