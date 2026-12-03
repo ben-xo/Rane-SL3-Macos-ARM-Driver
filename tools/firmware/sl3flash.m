@@ -9,17 +9,18 @@
  *     --update        write the firmware into the box's EEPROM if it doesn't already hold it
  *     --check         check the images and the box (and compare its EEPROM with the image) and
  *                     say what --update would do, without changing anything; --dry-run is the same
- *     --backup-only   save the EEPROM to sl3-eeprom-backup-<date>.bin and change nothing (a box with
- *                     no firmware first has the bootstrap loaded into its RAM to read it, and runs it
- *                     until it is power-cycled); needs no final image
+ *     --backup-only   save the EEPROM to sl3-eeprom-backup-<date>.bin. It never writes the EEPROM. A
+ *                     running box is only read; a box with no firmware first has Rane's bootstrap loaded
+ *                     into its RAM, after a typed "yes", to read the EEPROM, and runs it until it is
+ *                     power-cycled. Needs no final image
  *   Options, with any action:
  *     --firmware DIR  directory holding the firmware images (*.bin, recognised by content);
  *                     default: /Library/Audio/Plug-Ins/HAL/SL3Device.firmware
  *     --wait SECONDS  wait up to this long for a box to be connected
  *     --blank-fx2     also take a Cypress FX2 with a blank EEPROM (04b4:8613) as the SL 3: any
  *                     other device built on a blank FX2 (a logic analyser, say) shows up the same
- *   Options for the actions that can change the box (--update, and --backup-only, which loads the
- *   bootstrap into a box with no firmware):
+ *   Options for the actions that can change the box's state: --update, and --backup-only, which loads
+ *   the bootstrap into the RAM of a box with no firmware (and writes nothing to its EEPROM):
  *     --force         rewrite the EEPROM even if it already holds the image, or holds newer
  *                     firmware than the image; and write a final image, or load a bootstrap, that is
  *                     not one of Rane's known builds (it must still pass every other check)
@@ -470,9 +471,11 @@ static int usage(const char *argv0, const char *why) {
         "                  (saves the EEPROM first, and asks before writing)\n"
         "  --check         check the images and the box, and say what --update would do; changes nothing\n"
         "                  (--dry-run is the same)\n"
-        "  --backup-only   save the EEPROM to sl3-eeprom-backup-<date>.bin; changes nothing on a running box\n"
+        "  --backup-only   save the EEPROM to sl3-eeprom-backup-<date>.bin; never writes the EEPROM. A running\n"
+        "                  box is only read; a box with no firmware first has Rane's bootstrap loaded into\n"
+        "                  its RAM to read it (asks first)\n"
         "options, with any action: --firmware DIR, --wait SECONDS, --blank-fx2\n"
-        "options with --update or --backup-only: --force, --yes\n", argv0);
+        "options with --update or --backup-only (the actions that can change the box's state): --force, --yes\n", argv0);
     return 2;
 }
 
