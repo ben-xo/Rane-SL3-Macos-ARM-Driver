@@ -25,6 +25,7 @@ PANEL="$ROOT/sl3panel"
 APITEST="$ROOT/sl3apitest"
 DEV="SL 3"
 SUBSYS=com.rane.sl3
+DRIVER_BUNDLE=SL3Device.driver      # its host process is "Core Audio Driver (SL3Device.driver)"
 LOOP=${SL_LOOP_CH:-3}               # the looped-back channel: 3 = Left Deck L (the latency scripts read it too)
 OTHER=$(( LOOP % 2 ? LOOP + 1 : LOOP - 1 ))   # the other side of the same deck, which nothing plays to
 DECKS=("Aux" "Left Deck" "Right Deck")
@@ -119,6 +120,7 @@ restore_volume() {
     return 1
 }
 
+host_pid() { "$ROOT/tools/latency/driver-host.sh" "$DRIVER_BUNDLE" 2>/dev/null; }   # the driver host's pid, or nothing
 all_thru() { [ "$(status | grep -c 'Mode: ANALOG THRU')" = 3 ]; }
 deck_input_is() { field "$1" | grep -q "^$2"; }   # <Aux|Left Deck|Right Deck> <LINE|PHONO>
 input_is() { deck_input_is "$LOOP_DECK" "$1"; }   # the looped-back deck
@@ -145,6 +147,12 @@ fi
 # A debug build accepts the driver's debug commands; errpkts 0 changes nothing.
 if "$B/sl3dbg" errpkts 0 >/dev/null 2>&1; then BUILD=debug; else BUILD=release; fi
 echo "driver: $BUILD build; firmware $(field 'Firmware Ver')"
+# The driver's host process, which the survival checks watch (a crash in the driver restarts it).
+if [ -n "$(host_pid)" ]; then
+    echo "driver host: \"Core Audio Driver ($DRIVER_BUNDLE)\", pid $(host_pid)"
+else
+    echo "driver host: no \"Core Audio Driver ($DRIVER_BUNDLE)\" process found: the survival checks will fail"
+fi
 [ $BUILD = release ] && echo "(the debug-only tests will be skipped: make install DEBUG=1 installs a debug build)"
 echo
 
@@ -572,11 +580,13 @@ else
     fi
     [ $have_volume = 1 ] && restore_volume
 
-    # Unplug while a stream runs (a silent, input-only one) and replug: coreaudiod survives, the
-    # driver ends the stream cleanly, routes the decks as they were during the stream (USB audio) while
+    # Unplug while a stream runs (a silent, input-only one) and replug: the driver's host process and
+    # coreaudiod survive (the host is the one a crash in the driver restarts: tools/latency/driver-host.sh),
+    # the driver ends the stream cleanly, routes the decks as they were during the stream (USB audio) while
     # it waits for the client to come back, puts them back on thru when none does within 5 s, and a new
     # stream starts after the replug.
     caud=$(pgrep -x coreaudiod)
+    host=$(host_pid)
     start=$(now)
     "$B/chrec" "$DEV" 60 "${TMPDIR:-/tmp}/sl3-hwtest-chrec.wav" >/dev/null 2>&1 &
     rec=$!
@@ -593,11 +603,12 @@ else
         started=$(driver_log_since "$start" 'Streaming started' | wc -l | tr -d ' ')
         kept=$(driver_log_since "$start" 'Decks routed as before the unplug' | head -1)
         fell=$(driver_log_since "$start" 'No stream restarted within' | head -1)
-        if [ $back = 0 ] && [ "$(pgrep -x coreaudiod)" = "$caud" ] && [ -n "$ended" ] && [ "$started" -ge 2 ] &&
-           [ -n "$kept" ] && [ -n "$fell" ]; then
-            record PASS "unplug and replug, mid-stream" "routing kept, then thru with no client back"
+        host2=$(host_pid)
+        if [ $back = 0 ] && [ -n "$host" ] && [ "$host2" = "$host" ] && [ "$(pgrep -x coreaudiod)" = "$caud" ] &&
+           [ -n "$ended" ] && [ "$started" -ge 2 ] && [ -n "$kept" ] && [ -n "$fell" ]; then
+            record PASS "unplug and replug, mid-stream" "routing kept, then thru with no client back; driver host pid $host kept"
         else
-            record FAIL "unplug and replug, mid-stream" "returned $([ $back = 0 ] && echo yes || echo no), coreaudiod pid $caud -> $(pgrep -x coreaudiod), stream end logged: ${ended:-no}, streams started $started, routing kept: ${kept:+yes}, thru after 5 s: ${fell:+yes}"
+            record FAIL "unplug and replug, mid-stream" "returned $([ $back = 0 ] && echo yes || echo no), driver host pid ${host:-not found} -> ${host2:-not found}, coreaudiod pid $caud -> $(pgrep -x coreaudiod), stream end logged: ${ended:-no}, streams started $started, routing kept: ${kept:+yes}, thru after 5 s: ${fell:+yes}"
         fi
     else
         kill $rec 2>/dev/null; wait $rec 2>/dev/null
