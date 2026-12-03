@@ -89,6 +89,14 @@ through the same driver channel.
   `sl3flash`) and `eeprom-image-sl3.bin` (for `sl3dump --verify`, or the chip).
 - `sl3flash.m` — the over-USB flasher.
 - `sl3-firmware-install.sh` — install firmware images next to the HAL driver for `sl3flash`.
+- `test-sl3flash-args.sh` — `sl3flash`'s argument rules, on a build that stops after parsing them, so it
+  reads no image and touches no device (`make flashargstest`).
+- `rane-attached.sh` — the check that no Rane USB device is attached, failing closed (it also stops when
+  the USB device tree can't be read), for any script that runs `sl3flash` or `sl3dump` for test rather
+  than on a box: such a script sources it before building or running anything (review lens 40: no flasher
+  binary runs while a box is attached, outside an approved run plan). `Firmware-SL3.command` doesn't: it's
+  the tool for updating an attached box. `test-rane-attached.sh` tests the check against a stand-in `ioreg`
+  (`make flashargstest`).
 
 Outside this folder: `tools/sl3dump.m` reads the EEPROM of a running box over USB (backup and
 verify), and `tools/SL3Passthrough.{h,m}`, shared by both tools, sends commands to the box through

@@ -43,6 +43,13 @@ dump:
 flash:
 	$(CC) $(ARCH) $(CFLAGS) -Itools -framework Foundation -framework CoreAudio -framework IOKit -framework IOUSBHost tools/firmware/sl3flash.m tools/SL3Passthrough.m -o sl3flash
 
+# flashargstest: sl3flash's argument rules (exactly one action, and the options that go with it), on a
+# build that stops after parsing them: reads no image and touches no device (tools/firmware/test-sl3flash-args.sh);
+# and the lens-40 guard against an attached Rane device, against a stand-in ioreg (tools/firmware/test-rane-attached.sh)
+flashargstest:
+	tools/firmware/test-sl3flash-args.sh
+	tools/firmware/test-rane-attached.sh
+
 # SL 3 Control Panel.app (SwiftUI, universal, macOS 12+), in the repository root
 controlpanel:
 	tools/controlpanel/build-app.sh
@@ -78,4 +85,4 @@ clean:
 	rm -f SL3Device Sl3Api sl3panel sl3apitest sl3dump sl3flash
 	rm -rf tools/latency/bin "SL 3 Control Panel.app" build
 
-.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash controlpanel package apitest latency hwtest clean
+.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash flashargstest controlpanel package apitest latency hwtest clean
