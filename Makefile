@@ -50,6 +50,12 @@ flashargstest:
 	tools/firmware/test-sl3flash-args.sh
 	tools/firmware/test-rane-attached.sh
 
+# flashimagetest: sl3flash refuses an image that isn't Rane's known build, with a copy of the installed image
+# changed here (tools/firmware/test-sl3flash-unknown-image.sh). It runs the real sl3flash, so only with no
+# Rane device attached: the lens-40 guard stops it otherwise.
+flashimagetest:
+	tools/firmware/test-sl3flash-unknown-image.sh
+
 # SL 3 Control Panel.app (SwiftUI, universal, macOS 12+), in the repository root
 controlpanel:
 	tools/controlpanel/build-app.sh
@@ -85,4 +91,4 @@ clean:
 	rm -f SL3Device Sl3Api sl3panel sl3apitest sl3dump sl3flash
 	rm -rf tools/latency/bin "SL 3 Control Panel.app" build
 
-.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash flashargstest controlpanel package apitest latency hwtest clean
+.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash flashargstest flashimagetest controlpanel package apitest latency hwtest clean
