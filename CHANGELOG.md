@@ -4,7 +4,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
-## [1.4.2] — 2026-12-02
+## [1.4.2] — 2026-12-03
 
 A fix release, recommended for everyone. The driver hands macOS a small list for each USB audio
 transfer. If one of those lists happened to straddle a boundary between two pages of memory, macOS could
