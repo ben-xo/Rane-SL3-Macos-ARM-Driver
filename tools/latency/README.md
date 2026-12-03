@@ -56,8 +56,15 @@ fewest physical steps:
    under a 20 ms stall and the `sl3dbg` fault hooks (a USB stall, errored capture packets);
 3. steps for someone at the box: flipping each deck's LINE/PHONO switch, sleeping and waking the Mac
    (thru and the rate set again afterwards), and unplugging and replugging while idle and while a
-   (silent) stream runs. The script prints each step and waits until it sees the change, so nothing needs
-   typing. `ARGS="--no-physical"` skips them.
+   (silent) stream runs. They all come last, behind one gate. The run prints the whole list of steps at
+   the start and again at the gate, then waits there until someone is at the box: press Enter, or `touch`
+   the ready file it names. `HWTEST_AT_BOX=1` skips the gate, and `HWTEST_GATE_WAIT` (default 900 s) is
+   how long it waits there. After the gate, each step waits (`HWTEST_WAIT`, default 120 s) until it sees
+   the change. The loopback cable can stay in. `ARGS="--no-physical"` skips the steps at the box.
+   Each instruction is one line, `>>> [PROMPT <id> wait=<n>s] <text>`, with its hint (how to answer, or
+   that nothing needs typing) always on the next line. It's the format the SL and Sixty test scripts
+   share, so a watcher can grep for it. The prompts name the LINE/PHONO switches as the box labels them:
+   AUX (1-2), LEFT (3-4), RIGHT (5-6).
 
 Run it in a Terminal window, so the steps show as they come up. A release build skips the tests that
 need the debug build's counters and hooks; run it again with a debug build to cover those.
