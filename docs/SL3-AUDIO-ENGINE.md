@@ -864,7 +864,7 @@ What has been confirmed on the hardware is under "Results".
   and the box's overload light came on; switching the deck to USB broke the loop and cleared it).
 - **The firmware tools on a box with no firmware.** `sl3flash` has updated a running box (2.31 to 2.50,
   `tools/firmware/README.md`), but has not been run on a box with no firmware (Rane's loader path, which
-  only an interrupted update produces). `Installer/Firmware-SL3.command` and the SL 3 Control Panel's
+  only an interrupted update produces). `Installer/Update-Firmware.command` and the SL 3 Control Panel's
   "Update Firmware…" and "Restore Firmware…" have not written a box end to end.
 - **One missed millisecond of capture with Serato** (see §8), cause unknown. Not HID traffic: 60 s glitch
   tests with 100 and then 500 harmless HID queries a second through the driver (`0x0a`, `0x35`; far more

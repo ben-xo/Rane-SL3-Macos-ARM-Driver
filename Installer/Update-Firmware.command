@@ -1,5 +1,6 @@
 #!/bin/bash
-# Firmware-SL3.command — update (or restore) the firmware of a Rane SL 3 over USB.
+# Update-Firmware.command — update (or restore) the firmware of a Rane SL 3 over USB. Its Spanish twin,
+# Español/Actualizar-Firmware.command, runs it in Spanish.
 #
 # The SL 3 keeps its firmware in an EEPROM on the box. Boxes in the field run different versions
 # (2.31 on some); the newest, 2.50, is in Rane's last SL 3 driver for Mac, Sl3-2.0.1f2.zip. If the
@@ -17,46 +18,44 @@
 #      firmware, asks before writing it. sl3flash saves the EEPROM first, and never writes older
 #      firmware than the box runs.
 # Nothing else from the download is installed or kept, and a zip found in ~/Downloads is left
-# untouched. Desinstalar-Rane-SL3.command removes the installed firmware with the driver.
+# untouched. Uninstall.command removes the installed firmware with the driver.
 #
-# It needs the SL 3 audio driver installed (Instalar-Rane-SL3.command). It runs from the installer
-# folder or a checkout of this repository (tools from tools/firmware), or from the control panel
-# app, which carries it with those tools ("Update Firmware…"). It uses the sl3flash next to the
-# repository (`make flash`) if there is one, else the one the driver package installs.
+# It needs the SL 3 audio driver installed (Install.command). It runs from the download (tools from
+# its tools/firmware), from the control panel app, which carries it with those tools ("Update
+# Firmware…"), or from Installer/ in a checkout of this repository (tools from tools/firmware). It
+# uses the checkout's own sl3flash (`make flash`) when run from a checkout, else the one the driver
+# package installs.
 set -e
 # Rane's zip as the Internet Archive captured it in 2017 ("id_": the file exactly as served).
 RANE_URL="https://web.archive.org/web/20170721213635id_/http://dj.rane.com/files/product-downloads/Sl3-2.0.1f2.zip"
 RANE_SHA="e6558b7d8c95148a9629a0c2a70dfb8e4dd0351fb03c43b158304a08f1617264"
 DL="$HOME/Downloads"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-ROOT="$(cd "$HERE/.." && pwd)"
-# The tools: beside this script in the control panel app, else in the repository.
-if [ -f "$HERE/extract-sl3-firmware.py" ]; then FW="$HERE"; else FW="$ROOT/tools/firmware"; fi
+# The tools: beside this script in the control panel app, in tools/firmware beside it in the download, else in
+# the checkout whose Installer/ holds it.
+CHECKOUT=""
+if [ -f "$HERE/extract-sl3-firmware.py" ]; then
+    FW="$HERE"
+elif [ -f "$HERE/tools/firmware/extract-sl3-firmware.py" ]; then
+    FW="$HERE/tools/firmware"
+else
+    CHECKOUT="$(cd "$HERE/.." && pwd)"
+    FW="$CHECKOUT/tools/firmware"
+fi
 EXTRACT="$FW/extract-sl3-firmware.py"
 INSTALL="$FW/sl3-firmware-install.sh"
-FLASH="$ROOT/sl3flash"
-[ -x "$FLASH" ] || FLASH=/usr/local/bin/sl3flash
+# sl3flash: the checkout's own build (`make flash`) when run from a checkout, else the installed one; never one
+# beside the download, whose parent folder is the user's (Downloads, say).
+FLASH=/usr/local/bin/sl3flash
+if [ -n "$CHECKOUT" ] && [ -x "$CHECKOUT/sl3flash" ]; then FLASH="$CHECKOUT/sl3flash"; fi
 DRIVER="/Library/Audio/Plug-Ins/HAL/SL3Device.driver"
 
-# >>> ui-lang: copied verbatim into every end-user script; tools/check-package.sh compares each copy with
-# tools/ui-lang.sh. UI_LANG is the first of the user's preferred languages (System Settings > General >
-# Language & Region) that the installer has pages in: es for Spanish (es, es-ES, es-419...), en for English,
-# and en if neither is in the list. Installer.app chooses the package's pages the same way, so the scripts
-# and the installer always agree (docs/LOCALISATION.md, section 1).
-# msg EN ES prints the message in that language, with a newline.
-ui_lang() {
-    local lang
-    # defaults prints the list as "(", then one entry a line ('    "es-419",'), then ")": the entries in order.
-    while read -r lang; do
-        lang=${lang//[\",]/}
-        case "$lang" in
-            es | es-* | es_*) echo es; return ;;
-            en | en-* | en_*) echo en; return ;;
-        esac
-    done < <(defaults read -g AppleLanguages 2>/dev/null | sed '1d;$d')
-    echo en
-}
-UI_LANG=$(ui_lang)
+# >>> ui-lang: the same in every end-user script that speaks Spanish; tools/check-package.sh (check 8) checks the
+# copies are identical. UI_LANG comes from the environment: es when one of the download's Español/ commands runs
+# this one, en otherwise, whatever the Mac's language (docs/LOCALISATION.md). msg EN ES prints the message in
+# that language, with a newline.
+[ "${UI_LANG:-}" = es ] || UI_LANG=en
+export UI_LANG
 msg() {
     if [ "$UI_LANG" = es ]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi
 }
@@ -64,8 +63,8 @@ msg() {
 
 command -v python3 >/dev/null || { msg "python3 is required (install the Xcode Command Line Tools)." \
     "Hace falta python3 (instala las Xcode Command Line Tools)."; exit 1; }
-[ -d "$DRIVER" ] || { msg "The SL 3 audio driver is not installed; run Instalar-Rane-SL3.command (install) first." \
-    "El driver de audio de la SL 3 no está instalado; ejecuta primero Instalar-Rane-SL3.command."; exit 1; }
+[ -d "$DRIVER" ] || { msg "The SL 3 audio driver is not installed; run Install.command first." \
+    "El driver de audio de la SL 3 no está instalado; ejecuta primero Instalar.command."; exit 1; }
 
 # Everything unpacked or extracted goes in WORK, which is deleted on exit; only the download
 # itself is left in ~/Downloads.

@@ -38,14 +38,15 @@ When Apple transitioned to **Apple Silicon (M1 / M2 / M3 / M4)** and modern macO
 1. [**Download `Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip`**](https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/releases/latest/download/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip) and unzip it on your Mac.
 2. Open Terminal and clear macOS Gatekeeper quarantine on the downloaded folder (type `xattr -cr ` with a space at the end, drag the unzipped folder into Terminal, and press **Enter**):
    ```bash
-   xattr -cr ~/Downloads/Installer
+   xattr -cr ~/Downloads/Rane-SL3-Installer
    ```
-3. Double-click **`Instalar-Rane-SL3.command`** (or right-click -> **Open** on **`RaneSL3-macOS-Universal.pkg`**).
+3. Open the **`Rane-SL3-Installer`** folder: `README.txt` says which command to run. Double-click **`Install.command`** (or right-click -> **Open** on **`RaneSL3-macOS-Universal.pkg`**).
 4. Enter your Mac password when prompted.
 5. **Done!** `coreaudiod` reloads automatically (no reboot needed). Plug in your Rane SL3 via USB!
 
 > ℹ️ **Tested on one SL 3** (firmware 2.31, then 2.50, on an Apple Silicon Mac). If you have an SL 3, the test kit in
-> the download (`Pruebas-Rane-SL3.command`) checks it in about 10 minutes: see `docs/COMMUNITY-TESTING.md`.
+> the download (`Test-Kit.command`) checks it in about 10 minutes: see `docs/COMMUNITY-TESTING.md`. If something's
+> wrong, `Diagnostic-Capture.command` writes one file to attach to a Bug report.
 
 #### Using with Serato DJ Pro 2.5.5
 1. Download and install **Serato DJ Pro 2.5.5** from Serato's official archive (the final version with Rane SL3 support).
@@ -71,7 +72,7 @@ Con la llegada de los procesadores **Apple Silicon (M1 / M2 / M3 / M4)** y los n
 
 * ✅ **Funciona nativamente con Serato DJ Pro 2.5.5** (la última versión de Serato compatible con Rane SL3; activa los modos DVS `ABS` / `REL` / `INT` y `THRU`).
 * ✅ **SIN desactivar la seguridad del Mac (SIP) y SIN reiniciar:** Todo funciona en espacio de usuario mediante un plugin HAL de CoreAudio (`SL3Device.driver` sobre `IOUSBHost`) junto con un puente nativo Universal (`Sl3Api.framework`).
-* ✅ **Incluye la app SL 3 Control Panel** (en Aplicaciones, macOS 12+) y la utilidad de control (`Panel-Control-SL3.command` / `sl3panel`) para ver el selector **Phono / Line** de cada plato, activar/desactivar **Thru** por plato, ajustar la **sensibilidad phono** y elegir entre **44.1 kHz y 48 kHz** (48 kHz por defecto).
+* ✅ **Incluye la app SL 3 Control Panel** (en Aplicaciones, macOS 12+) y la utilidad de control (`Español/Panel-de-Control.command` / `sl3panel`) para ver el selector **Phono / Line** de cada plato, activar/desactivar **Thru** por plato, ajustar la **sensibilidad phono** y elegir entre **44.1 kHz y 48 kHz** (48 kHz por defecto).
 * ✅ **Funciona como tarjeta de sonido de 6 Entradas y 6 Salidas (24-bit)** en **Ableton Live, Traktor, Mixxx, Rekordbox, Logic Pro** y el audio general de macOS.
 * ✅ **Motor de audio de baja latencia, compartido con el driver de la Rane SL 2** (escritura tardía y lectura anticipada de la captura; en la SL 3 mide 8.5 ms de ida y vuelta DVS con el búfer de Serato de 48 frames a 48 kHz).
 * ✅ **Volumen y silencio de salida** desde la barra de menús y las teclas de volumen, y por canal en Configuración de Audio MIDI. Afecta a todo lo que suena por la SL 3, **incluidos los platos de Serato**: si suenan bajos en Serato, revisa el volumen de la SL 3.
@@ -85,17 +86,18 @@ Tienes dos formas de instalarlo (ambas instalan exactamente lo mismo y **NO requ
 1. [**Descarga `Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip`**](https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/releases/latest/download/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip) y descomprímelo.
 2. Si macOS bloquea los archivos descargados de Internet, abre la app **Terminal**, escribe `xattr -cr ` (con un espacio al final), arrastra la carpeta descomprimida dentro de la Terminal y pulsa **ENTER**:
    ```bash
-   xattr -cr ~/Downloads/Installer
+   xattr -cr ~/Downloads/Rane-SL3-Installer
    ```
-3. **Opción A (Automática en 1 clic):** Haz doble clic en **`Instalar-Rane-SL3.command`** (o clic derecho -> Abrir), introduce la contraseña de tu Mac y pulsa ENTER.
-4. **Opción B (Asistente gráfico `.pkg`):** Haz clic derecho sobre **`RaneSL3-macOS-Universal.pkg`** -> **Abrir** (si macOS avisa que no está firmado por Apple, ve a *Ajustes del Sistema -> Privacidad y seguridad -> Abrir igualmente*).
+3. Abre la carpeta **`Español`**, dentro de **`Rane-SL3-Installer`**: `LEEME.txt` dice qué comando ejecutar.
+   **Opción A (Automática en 1 clic):** Haz doble clic en **`Instalar.command`** (o clic derecho -> Abrir), introduce la contraseña de tu Mac y pulsa ENTER.
+4. **Opción B (Asistente gráfico `.pkg`):** Haz clic derecho sobre **`RaneSL3-macOS-Universal.pkg`**, en la carpeta de arriba, -> **Abrir** (si macOS avisa que no está firmado por Apple, ve a *Ajustes del Sistema -> Privacidad y seguridad -> Abrir igualmente*).
 
 #### Uso con Serato DJ Pro 2.5.5
 * Instala **Serato DJ Pro 2.5.5** (última versión con soporte para Rane SL3).
 * Conecta tu Rane SL3 por USB y abre Serato DJ Pro 2.5.5: detectará la tarjeta al instante y activará los dos platos con control por vinilo/CDJ (DVS).
 
 > ℹ️ **Probado con una sola SL 3** (firmware 2.31 y después 2.50, en un Mac Apple Silicon). Si tienes una SL 3, el kit
-> de pruebas de la descarga (`Pruebas-Rane-SL3.command`) la comprueba en unos 10 minutos: mira `docs/COMMUNITY-TESTING.md`.
+> de pruebas de la descarga (`Español/Pruebas.command`) la comprueba en unos 10 minutos: mira `docs/COMMUNITY-TESTING.md`.
 
 #### Canales de Audio (6 Entradas / 6 Salidas a 24-bit, 44.1 / 48 kHz)
 * **Canales 1–2:** Aux (Entrada / Salida Auxiliar)
@@ -122,7 +124,7 @@ make hwtest ARGS="--loopback"   # the hardware tests (see tools/latency/README.m
 * `plugin/SL3Device.m`: the CoreAudio HAL AudioServerPlugIn (`SL3Device.driver`), driving the box over IOUSBHost.
 * `tools/Sl3Api.m`: replacement `Sl3Api.framework`, matching Rane's 2.0.1f2, for Serato DJ Pro 2.5.5.
 * `tools/sl3panel.m`, `tools/controlpanel/`: status and control, in Terminal and as an app.
-* `tools/firmware/`, `tools/sl3dump.m`: firmware extraction from Rane's driver, over-USB flashing (tested updating an SL 3 from 2.31 to 2.50), EEPROM backup; `Installer/Firmware-SL3.command` downloads Rane's driver and does the whole update.
+* `tools/firmware/`, `tools/sl3dump.m`: firmware extraction from Rane's driver, over-USB flashing (tested updating an SL 3 from 2.31 to 2.50), EEPROM backup; `Installer/Update-Firmware.command` downloads Rane's driver and does the whole update.
 * `tools/latency/`, `tools/hwtest.sh`: latency, glitch and hardware tests.
 * Docs: `docs/SL3-AUDIO-ENGINE.md` (design and bug catalogue), `docs/SL3-COMMANDS.md` (the box's protocol), `AGENTS.md` (for contributors).
 

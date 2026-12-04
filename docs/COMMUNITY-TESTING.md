@@ -31,15 +31,15 @@ What we don't ask of testers, and why:
 
 You need:
 - the SL 3, connected to the Mac by USB, with its decks cabled to your DJ mixer as you use them;
-- the driver installed from the download (`Instalar-Rane-SL3.command`), version 1.4.4 or later;
+- the driver installed from the download (`Install.command`, or `Español/Instalar.command`), version 1.4.4 or later;
 - headphones or speakers on the mixer, turned down;
 - Serato DJ Pro 2.5.5, only if you use it. The kit never opens or closes it.
 
 ## 3. Running the test kit
 
-1. Open the download's `Installer` folder and double-click **`Pruebas-Rane-SL3.command`** ("tests"). If
-   macOS asks whether to open it, right-click it and choose Open.
-2. A Terminal window opens. The kit speaks English or Spanish, following your Mac's language.
+1. Open the download's `Rane-SL3-Installer` folder and double-click **`Test-Kit.command`** (in Spanish,
+   **`Español/Pruebas.command`**). If macOS asks whether to open it, right-click it and choose Open.
+2. A Terminal window opens. The kit speaks English, or Spanish when run from `Español/Pruebas.command`.
 3. First it checks things by itself, for less than a minute. You don't need to do anything yet.
 4. Then it asks you short questions, one at a time. Each starts with `>>>`, and the line under it says how
    long it waits. Type your answer and press Enter. **To skip a question, just press Enter.** A question you
@@ -65,11 +65,11 @@ open the SL 3 Control Panel: the kit doesn't ask.
 ## 5. Sending the results
 
 1. Open a new issue on GitHub: <https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/issues/new/choose>
-   and choose **SL 3 test results**. (You need a free GitHub account.)
+   and choose **SL 3 test report**. (You need a free GitHub account.)
 2. Fill in the short form: your setup, and anything you noticed.
 3. Drag the zip from your Desktop into the form's box for it, and submit.
 
-Something wrong outside the kit? Double-click **`Diagnostico-Rane-SL3.command`** ("diagnostic"). It writes one
+Something wrong outside the kit? Double-click **`Diagnostic-Capture.command`** (English only). It writes one
 text file on your Desktop, `rane-sl3-diagnostic-<date>.txt`, and opens it. Open a **Bug report** issue, say
 what happened, and attach that file.
 

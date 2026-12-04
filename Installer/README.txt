@@ -4,18 +4,24 @@
             Instagram: @pepeleedj (instagram.com/pepeleedj/)
 ========================================================================
 
-The files in this folder have Spanish names. In English:
+En español: la carpeta Español tiene estas instrucciones (LEEME.txt) y
+los comandos en español.
 
-  Instalar-Rane-SL3.command     -> Install
-  Desinstalar-Rane-SL3.command  -> Uninstall
-  Panel-Control-SL3.command     -> Control panel
-  Firmware-SL3.command          -> Firmware update
-  Diagnostico-Rane-SL3.command  -> Diagnostic
-  Pruebas-Rane-SL3.command      -> Tests (the test kit)
-  LEEME-INSTRUCCIONES.txt       -> these instructions, in Spanish
 
-The commands and the installer speak English or Spanish, following your
-Mac's language (System Settings -> General -> Language & Region).
+WHICH ONE DO I RUN?
+-------------------
+- Install.command installs the driver; Uninstall.command removes it.
+- Test-Kit.command: to help test the driver with your SL3. Guided,
+  about 10 minutes: automatic checks, a quiet tone and a few short
+  questions. It writes a zip on your Desktop that already holds the
+  diagnostic: attach the zip to the "SL 3 test report" form on GitHub.
+- Diagnostic-Capture.command: for when something's wrong. A few
+  seconds, no questions, one text file on your Desktop: attach it to a
+  Bug report on GitHub. It works before installing too.
+- Control-Panel.command opens the SL 3 Control Panel app.
+- Update-Firmware.command updates the SL3's firmware to 2.50, or
+  recovers an SL3 left with no firmware (section 2).
+GitHub issues: https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/issues
 
 
 1. COMPATIBILITY
@@ -50,29 +56,38 @@ Mac's language (System Settings -> General -> Language & Region).
                                   Sl3Api.framework library for Serato DJ
                                   Pro 2.5.5, the SL 3 Control Panel app and
                                   the sl3panel, sl3dump and sl3flash tools.
-- Instalar-Rane-SL3.command    -> (Install) A one-click installer: it lifts
-                                  the Gatekeeper quarantine and installs
+- Install.command              -> One-click installer: removes the
+                                  Gatekeeper quarantine and installs
                                   everything.
-- Panel-Control-SL3.command    -> (Control panel) Opens the SL 3 Control
-                                  Panel app (or shows the Rane SL3's status
-                                  in Terminal).
-- Firmware-SL3.command         -> (Firmware update) Updates the Rane SL3's
-                                  firmware to version 2.50 (Rane's last),
-                                  or recovers an SL3 left with no firmware.
-                                  It downloads Rane's 2.0.1f2 driver from
-                                  the Internet Archive, checks it is the
-                                  original file, saves a copy of the
-                                  current firmware and asks before writing.
-                                  It never installs firmware older than the
-                                  box's.
-- Desinstalar-Rane-SL3.command -> (Uninstall) The uninstaller: removes the
-                                  driver and its components, if you want to
-                                  uninstall it.
-- Diagnostico-Rane-SL3.command -> (Diagnostic) Writes one text file on your
-                                  Desktop, to attach to a bug report.
-- Pruebas-Rane-SL3.command     -> (Tests) The test kit (section 6).
-- LEEME-INSTRUCCIONES.txt      -> These instructions, in Spanish.
-- README-INSTRUCTIONS.txt      -> These instructions, in English.
+- Uninstall.command            -> Removes the driver and its parts, if you
+                                  want to uninstall it.
+- Control-Panel.command        -> Opens the SL 3 Control Panel app (or, if
+                                  it isn't there, shows the Rane SL3's
+                                  status in Terminal).
+- Update-Firmware.command      -> Updates the Rane SL3's firmware to version
+                                  2.50 (Rane's last), or recovers an SL3
+                                  left with no firmware. It downloads Rane's
+                                  2.0.1f2 driver from the Internet Archive,
+                                  checks it is the original file, saves a
+                                  copy of the current firmware and asks
+                                  before writing. It never installs
+                                  firmware older than the box's.
+- Test-Kit.command             -> The test kit (section 6).
+- Diagnostic-Capture.command   -> Writes one text file on your Desktop with
+                                  what the Mac, the driver and the SL3
+                                  report, for a Bug report. It works before
+                                  installing too. English only.
+- README.txt                   -> These instructions.
+- Español                      -> These instructions in Spanish
+                                  (Español/LEEME.txt), and the install,
+                                  uninstall, control-panel, firmware and
+                                  test-kit commands in Spanish.
+- tools/firmware               -> The firmware tools Update-Firmware.command
+                                  runs, and their README. Rane's firmware
+                                  isn't included.
+- tools/kit                    -> The test kit and the diagnostic that
+                                  Test-Kit.command and
+                                  Diagnostic-Capture.command run.
 
 
 3. HOW TO INSTALL IT ON ANY MAC
@@ -81,8 +96,8 @@ There are two ways to install it (both install exactly the same, and
 NEITHER needs the Mac restarting):
 
 OPTION A (recommended, and quicker):
-1. Double-click "Instalar-Rane-SL3.command".
-   (If macOS asks whether you want to open it, right-click -> Open.)
+1. Double-click "Install.command".
+   (If macOS asks whether to open it, right-click it -> Open.)
 2. Type your Mac's password when the window asks for it, and press ENTER.
 3. Done! The audio engine restarts by itself, and the Rane SL3 works at
    once in Serato DJ Pro 2.5.5, in the SL 3 Control Panel app, and in any
@@ -101,11 +116,11 @@ OPTION B (with the graphical installer, RaneSL3-macOS-Universal.pkg):
   If Apple's security warning appears after you copy the folder to another
   Mac, open the Terminal app, type:
     xattr -cr
-  (with a space at the end), drag this folder into the Terminal window and
-  press ENTER. Then open "Instalar-Rane-SL3.command" or the ".pkg".
+  (with a space at the end), drag the Rane-SL3-Installer folder into the
+  Terminal window and press ENTER. Then open "Install.command" or the
+  ".pkg".
 
-To uninstall: double-click "Desinstalar-Rane-SL3.command" (the
-uninstaller), in this folder.
+To uninstall: double-click "Uninstall.command", in this folder.
 
 
 4. USE WITH SERATO DJ PRO 2.5.5
@@ -143,16 +158,16 @@ The driver has been tested on one SL3. You can help by running the test
 kit on yours (never before a gig):
 1. Install the driver (section 3), connect the SL3, and keep your mixer's
    levels low.
-2. Double-click "Pruebas-Rane-SL3.command" (tests). It checks the driver
-   by itself, then asks a few short questions (press ENTER alone to skip
-   one). It takes about 10 minutes.
+2. Double-click "Test-Kit.command". It checks the driver by itself, then
+   asks a few short questions (press ENTER alone to skip one). It takes
+   about 10 minutes.
 3. At the end, a zip of results appears on your Desktop, and a Finder
    window opens with it selected. Open a new issue with the "SL 3 test
-   results" form, attach the zip, and send it:
+   report" form, attach the zip, and send it:
    https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/issues/new/choose
-For a problem, "Diagnostico-Rane-SL3.command" (diagnostic) writes one text
-file on your Desktop: attach it to a "Bug report" issue. Neither keeps
-names, serial numbers or personal files.
+For a problem, "Diagnostic-Capture.command" writes one text file on your
+Desktop: attach it to a "Bug report" issue. Neither keeps names, serial
+numbers or personal files.
 
 ========================================================================
   Credits: original idea and project by pepelee (PPLEE)

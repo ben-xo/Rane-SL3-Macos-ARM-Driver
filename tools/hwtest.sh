@@ -214,7 +214,7 @@ fi
 # firmware is restored.
 if boot_mode; then
     echo "The SL 3 has no firmware running, or is running Rane's firmware loader: it has no audio until its"
-    echo "firmware is restored (Installer/Firmware-SL3.command, or tools/firmware). Not running the tests."
+    echo "firmware is restored (Installer/Update-Firmware.command, or tools/firmware). Not running the tests."
     "$PANEL" status
     exit 2
 fi

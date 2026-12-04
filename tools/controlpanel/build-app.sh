@@ -33,7 +33,7 @@ plutil -replace CFBundleVersion -string "$VERSION" "$APP/Contents/Info.plist"
 cp "$TMP/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 # The firmware update the app offers: the installer's script and the tools it runs.
 mkdir -p "$APP/Contents/Resources/Firmware"
-cp "$ROOT/Installer/Firmware-SL3.command" "$ROOT/tools/firmware/extract-sl3-firmware.py" \
+cp "$ROOT/Installer/Update-Firmware.command" "$ROOT/tools/firmware/extract-sl3-firmware.py" \
     "$ROOT/tools/firmware/sl3-firmware-install.sh" "$APP/Contents/Resources/Firmware/"
 codesign --force --sign - "$APP"
 echo "built $APP"
