@@ -7,6 +7,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 ## [1.4.3] — 2026-12-04
 
 ### Added
+- `make validate` (`tools/validate.sh`): a whole validation pass in one terminal window with one sudo prompt. It captures the driver's log itself, installs the debug build and then the release package, runs hwtest at both rates and the extra checks (`restartcheck.sh`, `stopstress.sh`, `ratechange-thru.sh`, `sl3flash --check`), checks the installed package against its payload, ends with the steps at the box, and prints one summary to paste. hwtest also checks 1000 status reads after a replug, and runs `sl3flash --check` while the box is unplugged.
 - `make flashargstest` checks `sl3flash`'s argument rules on a build that reads no image and touches no device, and `make flashimagetest` checks that `sl3flash --update` refuses an image that isn't Rane's known build. A script that runs `sl3flash` or `sl3dump` for test first checks that no Rane device is attached (`tools/firmware/rane-attached.sh`), and stops if it can't tell.
 
 ### Changed

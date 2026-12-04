@@ -178,6 +178,12 @@ the design:
   that lead with the instruction, a step nobody does reported as SKIP, and a summary to paste.
 - Build both `make plugin` and `make plugin DEBUG=1`; build every tool you touched.
 - Install with `tools/install-sl3.sh` (needs `sudo`).
+- **A validation run is one command:** `make validate` (`tools/validate.sh`), with the loopback cable in and
+  the package installed once before. It captures the driver's log with a periodic sync itself, installs the
+  debug build and then the release package (one sudo prompt), runs hwtest at both rates, the extra checks
+  (`restartcheck.sh`, `stopstress.sh`, `ratechange-thru.sh`, `sl3flash --check`) and the package checks,
+  ends with the steps at the box, and prints one summary to paste. `--package <pkg>` tests a given package;
+  `--serato` adds a Serato DJ Pro 2.5.5 step; `SL3_EEPROM_IMAGE=<image>` first checks the EEPROM against it.
 - **During hardware runs, stream the driver's log to a file on disk.** A kernel panic loses the log
   held in memory, and with it the last seconds before the panic. For example, in one terminal:
   `script -q -F sl3.log /usr/bin/log stream --level debug --predicate 'subsystem == "com.rane.sl3"'`,
