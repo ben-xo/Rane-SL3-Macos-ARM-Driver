@@ -29,8 +29,16 @@ echo "$log"
 echo "$log" | grep -qE 'Failed to claim|enqueue refused for frame' && { echo "FAIL: a stream did not start cleanly"; fail=1; }
 # A debug build logs, at each stop, the transfers still queued after the second abort: there must be none
 # (the bug catalogue's entry on a transfer queued after the abort). A release build logs nothing here.
-left=$(/usr/bin/log show --start "$start" --style compact --predicate "subsystem == \"$SUBSYS\"" 2>/dev/null \
-    | grep -cE 'DBG stop: [1-9][0-9]* transfer\(s\) queued and not completed after the second abort')
+# A stop whose box is gone ("Streaming stopped (box disconnected)") is the exception: its aborted
+# transfers' completions reach the driver late, after the stop, so it can count them here without any
+# being left behind [measured: an SL 3 unplugged mid-stream counted 114, and its next stream started
+# with the count back to 0].
+counts=$(/usr/bin/log show --start "$start" --style compact --predicate "subsystem == \"$SUBSYS\"" 2>/dev/null \
+    | awk '/DBG stop: [1-9][0-9]* transfer\(s\) queued and not completed after the second abort/ { pending = 1; next }
+           /Streaming stopped/ { if (pending) { if (/\(box disconnected\)/) gone++; else left++ } pending = 0 }
+           END { print left + 0, gone + 0 }')
+left=${counts% *}; gone=${counts#* }
+[ "$gone" = 0 ] || echo "($gone stop(s) with the box gone counted late completions after the second abort: expected)"
 [ "$left" = 0 ] || { echo "FAIL: $left stop(s) left a transfer queued after the second abort"; fail=1; }
 [ $fail = 0 ] && echo "PASS" || echo "FAIL"
 exit $fail

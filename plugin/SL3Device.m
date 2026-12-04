@@ -169,6 +169,11 @@ static uint32_t dbg_dp_enq_fail, dbg_dp_resync, dbg_dp_retry_later, dbg_dp_n;   
 /* Isochronous transfers queued and not yet completed, capture and playback, across streams (not reset
    with the rest: one left queued by a stream shows at the next stop) */
 static _Atomic int32_t dbg_xf_queued;
+/* When each pipe last queued a transfer, and when a stop's first abort of it returned (mach time). At
+   the stop, a transfer queued after its pipe's abort returned is the late enqueue the second abort is
+   for; a transfer still counted above with none queued after the aborts is an aborted one whose
+   completion hasn't reached g_q yet (usb_release_audio's log tells the two apart). */
+static _Atomic uint64_t dbg_cap_enq_t, dbg_play_enq_t, dbg_cap_abort_t, dbg_play_abort_t;
 static double   dbg_dp_err_max;
 /* Test hooks */
 static _Atomic uint32_t dbg_stall_ms;      /* 0xF3: hold the USB queue (g_q) this many ms, once */
@@ -1059,7 +1064,7 @@ static void dp_submit(int slot, uint32_t gen) {
             if (stream_live(gen) && st != kIOReturnAborted && !dp_gone(st)) dp_submit(slot, gen);
         }];
         if (ok) {
-            DBG_DO(atomic_fetch_add(&dbg_xf_queued, 1));
+            DBG_DO(atomic_fetch_add(&dbg_xf_queued, 1); atomic_store(&dbg_play_enq_t, mach_absolute_time()));
             /* Queued: advance the positions and sent count, then publish the entry for WriteMix. */
             g_dp_next_pos += off;
             g_dp_sent_cum += off;
@@ -1815,7 +1820,7 @@ static void cap_submit(int idx, uint32_t gen) {
             cap_complete(idx, f, done, gen);
         }];
         if (ok) {
-            DBG_DO(atomic_fetch_add(&dbg_xf_queued, 1));
+            DBG_DO(atomic_fetch_add(&dbg_xf_queued, 1); atomic_store(&dbg_cap_enq_t, mach_absolute_time()));
             /* Queued: let the early reader find it (its completion, on this queue, can't run first). */
             atomic_store_explicit(&g_cap_idx_of[f & (CAP_MAP_N - 1)], idx, memory_order_relaxed);
             atomic_store_explicit(&g_cap_tag[idx], f, memory_order_release);
@@ -2078,14 +2083,21 @@ static void cap_release(void) {
 static void usb_release_audio(void) {
     /* Abort the pipes: their queued transfers complete with kIOReturnAborted. */
     if (g_cpipe) [g_cpipe abortWithError:nil];
+    DBG_DO(atomic_store(&dbg_cap_abort_t, mach_absolute_time()));
     if (g_ppipe) [g_ppipe abortWithError:nil];
+    DBG_DO(atomic_store(&dbg_play_abort_t, mach_absolute_time()));
     /* Wait for g_q. A completion handler or retry that checked stream_live before the caller moved
        the stream generation on can still be running there, and queue one more transfer after the
        abort returned. Once g_q has run this block, every handler and retry sees the new generation,
        so nothing more is queued. */
     if (g_q) dispatch_sync(g_q, ^{
-        DBG_LOG("DBG stop: %d transfer(s) queued and not completed after the abort",
-                atomic_load(&dbg_xf_queued));
+        /* Debug build: the transfers still counted, and whether either pipe queued one after its abort
+           returned (late enqueues, which the second abort takes) or not (aborted completions still on
+           their way to g_q). */
+        DBG_LOG("DBG stop: %d transfer(s) queued and not completed after the abort; queued after it "
+                "returned: capture %{public}s, playback %{public}s", atomic_load(&dbg_xf_queued),
+                atomic_load(&dbg_cap_enq_t) > atomic_load(&dbg_cap_abort_t) ? "yes" : "no",
+                atomic_load(&dbg_play_enq_t) > atomic_load(&dbg_play_abort_t) ? "yes" : "no");
     });
     /* Abort again, for a transfer queued in that window, so none is left when the endpoints are
        removed (alternate setting 0, below). An abort of an idle pipe returns at once. */
