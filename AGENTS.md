@@ -75,8 +75,10 @@ still to be confirmed on the hardware.
   every box. (Firmware; the no-firmware case is inferred.)
 - The box doesn't check the `0x37` heartbeat. (Firmware 2.31 and 2.50, Rane's kext; confirmed on a 2.31
   box: 30 s of USB audio with none.)
-- The box powers up at 44.1 kHz with the control bytes at their defaults; only the phono sensitivities are
-  kept. (Firmware; contradicts earlier probing notes.)
+- The box powers up with the control bytes at their defaults; only the phono sensitivities are kept.
+  (Firmware; contradicts earlier probing notes.) The firmware also resets the rate to 44.1 kHz, but one
+  box on firmware 2.50 read 48 kHz before any `0x31` [reported by an SL 3 user, #2]: still open. Nothing
+  depends on it, as the driver sets the rate at every connect.
 - Rane's own `Sl3Api.framework` and control panel are the reference for what clients expect: match their
   function signatures and behaviour (from their disassembly), not what seems reasonable.
 

@@ -353,8 +353,9 @@ keys would move only channels 1–2, the Aux deck.
   from Perform, so the HAL's rate and the box's change together.
 - The zero-timestamp seed is bumped, so the HAL resyncs.
 - **48 kHz by default**, as Rane's driver set it, and the rate Serato DJ Pro 2.5.5's description of the SL 3
-  asks for. The chosen rate is kept in the plug-in's storage. The box powers up at 44.1 kHz whatever was set
-  before, so the driver sets the rate at every connect.
+  asks for. The chosen rate is kept in the plug-in's storage. The firmware resets the box to 44.1 kHz at
+  power-up, though one box on 2.50 read 48 kHz before any `0x31` ("Still open"), so the driver sets the rate
+  at every connect, whatever the box comes up at.
 
 ### 6. Connect, disconnect and status
 
@@ -371,7 +372,9 @@ keys would move only channels 1–2, the Aux deck.
 - **Opening the box at connect**, as on the SL 2: open once and keep it; look again for the HID interface
   every 100 ms for up to a second; retry a refused first open.
 - **At connect, with nothing streaming,** the three decks are put on analogue thru, or as before a replug
-  mid-stream (the box powers up with the Aux deck on USB audio, and every deck on USB with external power),
+  mid-stream (the box powers up with the Aux deck on USB audio, and every deck on USB with external power;
+  one box powered up with Aux on USB and the Left and Right decks on thru [reported by an SL 3 user, #2],
+  its power source not stated),
   and the box is given the driver's rate. The routing goes as soon as the HID pipes are open and the
   firmware version (`0x01`) shows the box isn't running Rane's firmware loader, before the rest of the
   status: the loader enumerates exactly like the firmware, so only its version tells them apart. Then the
@@ -848,6 +851,11 @@ What has been confirmed on the hardware is under "Results".
 - **Two glitchy runs** (see Results), cause unknown, not reproduced.
 - **Still to confirm on the hardware:** the settle check after a slow DSP boot at connect; the right-hand
   channels (2, 4, 6) carrying audio; how a box with no firmware enumerates.
+- **The rate at power-up.** The firmware resets it to 44.1 kHz (`0x2259`, docs/SL3-COMMANDS.md), but one box
+  on firmware 2.50 read 48000 from `0x30` after a plug-in, before anything sent `0x31` [reported by an SL 3
+  user, #2]; a 1 kHz tone also read 919 Hz with the stream declared at 44.1 kHz. Perhaps the box keeps the
+  last rate, or that firmware differs from the image read. No behaviour depends on it: the driver sets the
+  rate at every connect.
 - **Control bytes 4–7 of each deck's block** are passed to the DSP with unknown meaning (two 0–127 values at
   96, two flags at 0). One of them may be a level.
 - **The overload flags**: probably the six inputs in channel order. Seen: flag 3 set by the Left deck's

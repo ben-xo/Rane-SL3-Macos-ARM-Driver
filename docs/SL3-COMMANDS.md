@@ -92,7 +92,7 @@ bootstrap does not implement it (replies `0xFF`).
 | ⚠ `0x1a` | `04D1` | — | — | reply, (if control byte 21 = 0: DSP "D1" := 0, PD1 low), PD0 low, disconnect, wait 1.5 s, reconnect with the device descriptor at `0x1112`: **PID `0x0003`**. Not stored; a power cycle or `0x1b` restores PID `0x0001` |
 | ⚠ `0x1b` | `04D1` | — | — | the same, reconnecting as PID `0x0001` (the normal identity, descriptor `0x1100`) |
 | `0x30` | `01AB` | `08A9` | — | sample rate in `[5..6]`, big-endian |
-| `0x31` | `01BE` | `08BC` | `[5..6]` rate, big-endian | set the sample rate: only `AC 44` (44100) and `BB 80` (48000); anything else → `0xFF`. The DSP is told from the main loop (`0x228B`). Reset to 44100 at every power-up (`0x2259`) |
+| `0x31` | `01BE` | `08BC` | `[5..6]` rate, big-endian | set the sample rate: only `AC 44` (44100) and `BB 80` (48000); anything else → `0xFF`. The DSP is told from the main loop (`0x228B`). Reset to 44100 at every power-up (`0x2259`); one box on 2.50 read 48000 before any `0x31` [reported by an SL 3 user, #2]: open |
 | `0x32` | `020C` | `090A` | — | the 22 control bytes in `[5..26]` (indices 0–20 from IRAM `0x08–0x1C`, index 21 from IRAM `0x1F`); clears a pending `0x38` report |
 | `0x33` | `023B` | `0940` | `[5]` first index, `[6]` count, `[7..]` values | write control bytes; see "Control bytes". Reply `0x33` + tag, no status. Then sends indices 0–20 to the DSP (`0x249F`) and saves indices 3/9/15 to the EEPROM if changed (`0x102C`) ⚠ |
 | `0x35` | `02DA` | `09B1` | — | six overload flags in `[5..10]` (each 0 or 1); clears a pending `0x34` report |
@@ -175,13 +175,15 @@ says what was skipped. After the loop **all of indices 0–20 are resent to the 
 `0x102C` compares bytes 3/9/15 with EEPROM `0x3FC0–0x3FC2` and rewrites any that differ. So
 indices 3, 9 and 15 survive a power cycle; **every other control byte, and the sample rate, are
 reset at power-up** (`0x2259`). (Earlier probing notes said the control bytes and the rate survive
-a power cycle; the firmware does not do that. To check on the hardware.)
+a power cycle; the firmware does not do that. To check on the hardware. One box on 2.50 read 48000 from
+`0x30` after a plug-in, before anything sent `0x31` [reported by an SL 3 user, #2], so the rate's reset is open.)
 
 The 6-byte blocks 3–8, 9–14 and 15–20 are the **Aux, Left deck and Right deck** blocks (Rane's prefPane,
 `readDeviceSettings`; the panel never touches bytes 4–7 of a block, whose meaning stays unknown).
 So the firmware's special cases read naturally: with external power (PD4 low = byte 21 "extPower")
 the power-up routing is Aux = USB, Left/Right = Analog, and when USB goes away on external power the
 Left and Right decks (bytes 14, 20) are switched back to Analog while Aux keeps its setting.
+One box powered up with Aux = USB, Left/Right = Analog [reported by an SL 3 user, #2], its power source not stated.
 The DSP receives index *i* at DSP address *i* + 1 (block header `00 00 01` for the full block,
 `00 00 0F` for index 14 alone, `00 00 15` for index 20 alone; `0x1823`). What the DSP does with
 them is in the DSP program in the EEPROM (`0x2800` onwards), which was not disassembled.
