@@ -146,8 +146,9 @@ kit on yours (never before a gig):
 2. Double-click "Pruebas-Rane-SL3.command" (tests). It checks the driver
    by itself, then asks a few short questions (press ENTER alone to skip
    one). It takes about 10 minutes.
-3. At the end, a zip of results appears on your Desktop. Open a new issue
-   with the "SL 3 test results" form, attach the zip, and send it:
+3. At the end, a zip of results appears on your Desktop, and a Finder
+   window opens with it selected. Open a new issue with the "SL 3 test
+   results" form, attach the zip, and send it:
    https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/issues/new/choose
 For a problem, "Diagnostico-Rane-SL3.command" (diagnostic) writes one text
 file on your Desktop: attach it to a "Bug report" issue. Neither keeps
