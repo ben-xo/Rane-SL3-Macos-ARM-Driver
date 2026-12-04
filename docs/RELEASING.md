@@ -38,16 +38,17 @@ make package        # build/RaneSL3-macOS-Universal.pkg and build/Rane-SL3-Insta
 `build-pkg.sh` builds everything from source (the release driver, no debug code), fills the version into
 the installer's pages, and draws the installer's background. On macOS 27, `pkgbuild` prints "write:
 Permission denied" four times on every build, even for a one-file payload; it exits 0 and the package
-checks out, so the lines are harmless. `make package` then runs `tools/check-package.sh` (checks 3, 6, 7,
-8, 9, 11, 12, 13 and 14 of the list the four drivers share: every binary's architectures, macOS and
-signature in every slice; the tools and the zip's contents; the language checks of `docs/LOCALISATION.md`;
-hwtest's and the kit's prompts; the one-line CHANGELOG; the commands' screen clear; the download's layout),
-and fails if one does. Among the language checks: that the English commands' ui-lang snippet speaks Spanish
-only when an `Español/` command runs it, that every copy is the same and prints each message in both
-languages, and that `Diagnostic-Capture.command` is English only (check 8); that `README.txt` and
-`Español/LEEME.txt` each name the other and every command in its language (check 9); and that the zip is
-the download layout exactly (one folder, `Rane-SL3-Installer`), with each `Español/` command only setting
-the language and running its English twin (check 14). Before committing the result, check it:
+checks out, so the lines are harmless. `make package` then runs `tools/check-package.sh` (checks 3, 5, 6,
+7, 8, 9, 11, 12, 13 and 14 of the list the four drivers share: every binary's architectures, macOS and
+signature in every slice; every script parsing in macOS's own `/bin/bash`; the tools and the zip's
+contents; the language checks of `docs/LOCALISATION.md`; hwtest's and the kit's prompts; the one-line
+CHANGELOG; the commands' screen clear; the download's layout), and fails if one does. Among the language
+checks: that the English commands' ui-lang snippet speaks Spanish only when an `Español/` command runs it,
+that every copy is the same and prints each message in both languages, and that
+`Diagnostic-Capture.command` is English only (check 8); that `README.txt` and `Español/LEEME.txt` each
+name the other and every command in its language (check 9); and that the zip is the download layout
+exactly (one folder, `Rane-SL3-Installer`), with each `Español/` command only setting the language and
+running its English twin (check 14). Before committing the result, check it:
 
 ```
 pkgutil --expand-full build/RaneSL3-macOS-Universal.pkg /tmp/pkgcheck

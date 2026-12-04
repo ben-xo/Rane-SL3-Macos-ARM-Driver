@@ -3,13 +3,17 @@
 # (default: Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip beside the package), run by `make package`. Nothing is
 # installed or run: the package is only expanded, and the zip unpacked, into a temporary folder.
 # The checks are numbered as in the list the SL 2, SL 3, SL 4 and Sixty-series drivers share
-# (docs/LOCALISATION.md, section 6); the package's contents and versions (checks 1, 2, 4 and 5 of that list)
-# are docs/RELEASING.md step 3's. Check 3 is here since a release shipped tools with an unsigned x86_64 slice,
-# and 6 and 11 since the download carries the community test kit.
+# (docs/LOCALISATION.md, section 6); the package's contents and versions (checks 1, 2 and 4 of that list) are
+# docs/RELEASING.md step 3's. Check 3 is here since a release shipped tools with an unsigned x86_64 slice, 5
+# since a newer bash passed a script macOS's own can't parse, and 6 and 11 since the download carries the
+# community test kit.
 #   3. Every Mach-O file in the payload has an arm64 and an x86_64 slice, each built for macOS 12.0, and a
 #      valid signature, each slice signed (the linker signs only arm64, so a tool left unsigned by build-pkg.sh
 #      fails here, naming the slice); the driver is a release build (no debug log lines); the driver, Sl3Api
 #      and the control panel app each have a valid bundle signature.
+#   5. /bin/bash -n passes on every script in Installer/, tools/ and the package (and sh -n on /bin/sh ones):
+#      macOS's own bash, 3.2, which a tester's Terminal runs, whatever bash is first on this Mac's PATH. (A
+#      newer bash parses a case pattern without its opening parenthesis inside $(...); 3.2 doesn't.)
 #   6. The tools: sl3panel, sl3dump and sl3flash are in /usr/local/bin; the zip holds the commands, the
 #      instructions and the package, tools/firmware's extractor, README and install script, and the test kit
 #      and the diagnostic (tools/kit), with their version stamped in and no firmware tool or command in them
@@ -97,6 +101,21 @@ check_binaries() {
     if [ "$FAILS" = "$mark" ]; then pass "$n Mach-O files: arm64 and x86_64, macOS 12.0, both slices signed; the driver is a release build"; fi
 }
 check_binaries
+
+# 5. Every script parses, in macOS's own bash.
+check_scripts_parse() {
+    local mark=$FAILS nscripts=0 s
+    while IFS= read -r -d '' s; do
+        head -n 1 "$s" | grep -q '^#!.*sh' || continue
+        nscripts=$((nscripts + 1))
+        /bin/bash -n "$s" 2>"$WORK/err" || fail "/bin/bash -n ${s#"$ROOT"/}: $(cat "$WORK/err")"
+        if head -n 1 "$s" | grep -q '^#! */bin/sh'; then
+            sh -n "$s" 2>"$WORK/err" || fail "sh -n ${s#"$ROOT"/}: $(cat "$WORK/err")"
+        fi
+    done < <(find "$ROOT/Installer" "$ROOT/tools" "$COMP/Scripts" -type f -print0)
+    if [ "$FAILS" = "$mark" ]; then pass "$nscripts scripts parse (/bin/bash -n, macOS's bash $(/bin/bash -c 'echo ${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}'), and sh -n for /bin/sh ones)"; fi
+}
+check_scripts_parse
 
 # 6. The tools, the zip, and no firmware image anywhere.
 check_tools_zip() {
