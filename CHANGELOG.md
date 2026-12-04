@@ -10,6 +10,8 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
   are released.
 - A second SL 3 attached with no firmware (in its bootloader) no longer stops the working one from
   streaming, or its thru and rate being set when it connects.
+- The driver sends Rane's firmware loader nothing but the two queries that identify it, when the box
+  is running the loader (during a firmware recovery).
 
 ### Changed
 - The version is kept only in `VERSION`: `make install` stamps it into the installed driver's Info.plist, as the package and the control panel build already do, so a release changes only `VERSION` and the CHANGELOG.

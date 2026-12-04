@@ -707,11 +707,14 @@ static void refresh_hw_status(void) {
     }
     /* Enable the box's unsolicited reports (0x36; the box clears this at every enumeration, and drops
        reports raised while it is off), then read the state they report changes to: the control bytes
-       (LINE/PHONO switches, each deck's output source) and the overload flags. */
-    uint8_t enable[1] = { 1 };
-    hid_cmd(SL3_CMD_REPORTS, enable, 1, NULL, NULL);
-    if (hid_cmd(SL3_CMD_GET_CONTROLS, NULL, 0, r, NULL)) note_controls(r + 5);
-    if (hid_cmd(SL3_CMD_GET_OVERLOAD, NULL, 0, r, NULL)) { ST_LOCK(); memcpy(g_st.overload, r + 5, sizeof g_st.overload); ST_UNLOCK(); }
+       (LINE/PHONO switches, each deck's output source) and the overload flags. Not on Rane's loader:
+       it holds the DSP in reset, so there is nothing to report, and the firmware tools are using it. */
+    if (!loader) {
+        uint8_t enable[1] = { 1 };
+        hid_cmd(SL3_CMD_REPORTS, enable, 1, NULL, NULL);
+        if (hid_cmd(SL3_CMD_GET_CONTROLS, NULL, 0, r, NULL)) note_controls(r + 5);
+        if (hid_cmd(SL3_CMD_GET_OVERLOAD, NULL, 0, r, NULL)) { ST_LOCK(); memcpy(g_st.overload, r + 5, sizeof g_st.overload); ST_UNLOCK(); }
+    }
 }
 
 static void send_hw_samplerate(int sr) {
