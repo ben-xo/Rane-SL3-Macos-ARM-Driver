@@ -12,6 +12,10 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
   streaming, or its thru and rate being set when it connects.
 - The driver sends Rane's firmware loader nothing but the two queries that identify it, when the box
   is running the loader (during a firmware recovery).
+- The decks no longer pass thru for a few hundred ms when a client stops and restarts its stream (Serato
+  DJ Pro 2.5.5 does at launch and after a replug): thru at a stop waits 1 s, and a stream starting in
+  that time cancels it. After a replug, the decks' routing goes to the box as soon as it is open and its
+  firmware version read, before the rest of its status.
 
 ### Changed
 - The version is kept only in `VERSION`: `make install` stamps it into the installed driver's Info.plist, as the package and the control panel build already do, so a release changes only `VERSION` and the CHANGELOG.
