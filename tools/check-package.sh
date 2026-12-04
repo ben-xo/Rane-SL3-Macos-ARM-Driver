@@ -4,9 +4,10 @@
 # installed or run: the package is only expanded, and the zip unpacked, into a temporary folder.
 # The checks are numbered as in docs/LOCALISATION.md, which is the same in the SL 2, SL 3, SL 4 and
 # Sixty-series repositories; the other checks of a release are docs/RELEASING.md step 3.
-#   3. Every Mach-O file in the payload: arm64 and x86_64, macOS 12.0, and a valid signature in every slice
-#      (the linker signs only arm64, so a tool left unsigned by build-pkg.sh fails here); the driver a release
-#      build; the driver, framework and app bundles' signatures valid.
+#   3. Every Mach-O file in the payload has an arm64 and an x86_64 slice, each built for macOS 12.0, and a
+#      valid signature, each slice signed (the linker signs only arm64, so a tool left unsigned by build-pkg.sh
+#      fails here, naming the slice); the driver is a release build (no debug log lines); the driver, Sl3Api
+#      and the control panel app each have a valid bundle signature.
 #   7. The installer's languages: Resources/en.lproj and es.lproj hold the same files, and each gives the
 #      title (DISTRIBUTION_TITLE in Localizable.strings).
 #   8. The end-user scripts' language: tools/ui-lang.sh, run with a stub for defaults, picks the first of the
@@ -33,10 +34,12 @@ pkgutil --expand-full "$PKG" "$WORK/x"
 mkdir -p "$WORK/zip"
 unzip -q "$ZIP" -d "$WORK/zip"
 
-# 3. Every Mach-O file: both architectures, macOS 12.0, a valid signature (every slice: codesign verifies
-# each architecture of a universal file). The driver is a release build, and the bundles' signatures hold.
+COMP=$(find "$WORK/x" -maxdepth 1 -name '*.pkg' -type d)
+[ "$(printf '%s\n' "$COMP" | wc -l | tr -d ' ')" = 1 ] && [ -n "$COMP" ] || { fail "the package holds one component package (found: ${COMP:-none})"; exit 1; }
+P="$COMP/Payload"
+# 3. Every Mach-O file: both architectures, macOS 12.0, a valid signature.
 check_binaries() {
-    local mark=$FAILS n=0 P="$WORK/x/RaneSL3-Core.pkg/Payload" f rel archs a minos b
+    local mark=$FAILS n=0 f rel archs a minos b
     while IFS= read -r -d '' f; do
         file -b "$f" | grep -q 'Mach-O' || continue
         n=$((n + 1))
@@ -47,15 +50,18 @@ check_binaries() {
         done
         minos=$(vtool -show-build "$f" 2>/dev/null | awk '/minos/{print $2}' | sort -u | tr '\n' ' ')
         [ "$minos" = "12.0 " ] || fail "$rel: built for macOS ${minos:-unknown}, not 12.0"
-        codesign --verify --strict "$f" 2>/dev/null || fail "$rel: no valid signature (in every slice)"
+        codesign --verify --strict "$f" 2>/dev/null || fail "$rel: no valid signature"
+        for a in arm64 x86_64; do
+            codesign -dv --arch "$a" "$f" >/dev/null 2>&1 || fail "$rel: its $a slice isn't signed"
+        done
     done < <(find "$P" -type f -print0)
-    f="$P/Library/Audio/Plug-Ins/HAL/SL3Device.driver/Contents/MacOS/SL3Device"
-    [ -f "$f" ] && [ "$(strings "$f" | grep -c 'DBG ' || true)" = 0 ] || fail "the driver isn't a release build (debug log lines in it)"
+    local DRV_BIN="$P/Library/Audio/Plug-Ins/HAL/SL3Device.driver/Contents/MacOS/SL3Device"
+    [ -f "$DRV_BIN" ] && [ "$(strings "$DRV_BIN" | grep -c 'DBG ' || true)" = 0 ] || fail "the driver isn't a release build (debug log lines in it)"
     for b in "Library/Audio/Plug-Ins/HAL/SL3Device.driver" "Library/Frameworks/Sl3Api.framework" "Applications/SL 3 Control Panel.app"; do
         codesign --verify --deep --strict "$P/$b" 2>/dev/null || fail "$b: the bundle's signature isn't valid"
     done
     [ "$n" -gt 0 ] || fail "no Mach-O files in the payload"
-    if [ "$FAILS" = "$mark" ]; then pass "$n Mach-O files: arm64 and x86_64, macOS 12.0, signed in every slice; the driver is a release build"; fi
+    if [ "$FAILS" = "$mark" ]; then pass "$n Mach-O files: arm64 and x86_64, macOS 12.0, both slices signed; the driver is a release build"; fi
 }
 check_binaries
 
@@ -115,14 +121,14 @@ EOF
         n=$((n + 1))
         name=${f##*/}
         sed -n '/^# >>> ui-lang/,/^# <<< ui-lang/p' "$f" | cmp -s - "$SNIP" || fail "$name doesn't hold tools/ui-lang.sh verbatim"
-        sed '/^# >>> ui-lang/,/^# <<< ui-lang/d' "$f" | grep -v '^[[:space:]]*#' \
+        sed '/^# >>> ui-lang/,/^# <<< ui-lang/d' "$f" | { grep -v '^[[:space:]]*#' || true; } \
             | awk '{ line = line $0 } /\\$/ { sub(/\\$/, "", line); next } { print line; line = "" }' > "$WORK/logical"
         bad=$(grep -nE '^[[:space:]]*(echo|printf)([[:space:]]|$)' "$WORK/logical" \
               | grep -vE '^[0-9]+:[[:space:]]*echo([[:space:]]+"[=[:space:]]*")?[[:space:]]*$' || true)
         bad+=$(grep -nE '(^|[[:space:]])read[[:space:]].*-p[[:space:]]' "$WORK/logical" | grep -v '"\$(msg ' || true)
         [ -z "$bad" ] || fail "$name prints text not through msg: $(printf '%s' "$bad" | tr '\n' ' ')"
-        calls=$(grep -oE '(^|[^[:alnum:]_])msg([[:space:]]|$)' "$WORK/logical" | wc -l | tr -d ' ')
-        ok=$(grep -oE '(^|[^[:alnum:]_])msg[[:space:]]+"([^"\\]|\\.)+"[[:space:]]+"([^"\\]|\\.)+"' "$WORK/logical" | wc -l | tr -d ' ')
+        calls=$({ grep -oE '(^|[^[:alnum:]_])msg([[:space:]]|$)' "$WORK/logical" || true; } | wc -l | tr -d ' ')
+        ok=$({ grep -oE '(^|[^[:alnum:]_])msg[[:space:]]+"([^"\\]|\\.)+"[[:space:]]+"([^"\\]|\\.)+"' "$WORK/logical" || true; } | wc -l | tr -d ' ')
         [ "$calls" = "$ok" ] || fail "$name: $((calls - ok)) of its $calls msg calls don't give an English and a Spanish string"
     done
     [ "$n" -gt 0 ] || fail "no .command in the zip's Installer folder"
