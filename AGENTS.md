@@ -173,6 +173,9 @@ the design:
 
 ## Testing
 
+- Every test that needs the box or a person at it follows `docs/TEST-DESIGN.md` (the same file in the SL 2,
+  SL 3, SL 4 and Sixty-series drivers): automatic parts first, the first step at the box as the gate, prompts
+  that lead with the instruction, a step nobody does reported as SKIP, and a summary to paste.
 - Build both `make plugin` and `make plugin DEBUG=1`; build every tool you touched.
 - Install with `tools/install-sl3.sh` (needs `sudo`).
 - **During hardware runs, stream the driver's log to a file on disk.** A kernel panic loses the log
