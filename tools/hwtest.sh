@@ -72,7 +72,7 @@ running() { echo "      ... $1"; }   # before a test that takes a while, so the 
 driver_log_since() {   # <start time> <grep pattern>: the driver's log lines since then
     sleep 1
     /usr/bin/log show --start "$1" --style compact --predicate "subsystem == \"$SUBSYS\"" 2>/dev/null \
-        | grep -E "$2" | sed -E 's/.*\] \[SL3\] //'
+        | grep -E "$2" | sed -E 's/.*\] \[SL[0-9]\] //'
 }
 now() { date '+%Y-%m-%d %H:%M:%S'; }
 
