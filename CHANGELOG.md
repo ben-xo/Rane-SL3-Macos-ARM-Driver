@@ -4,12 +4,10 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
-### Fixed
-- When a stream stops, the driver aborts its USB transfers a second time once its own work has finished, so a transfer queued in the moment the stream stopped is never left behind when the audio interfaces are released.
-- A second SL 3 attached with no firmware (in its bootloader) no longer stops the working one from streaming, or its thru and rate being set when it connects.
-- The driver sends Rane's firmware loader nothing but the two queries that identify it, when the box is running the loader (during a firmware recovery).
-- The decks no longer pass thru for a few hundred ms when a client stops and restarts its stream (Serato DJ Pro 2.5.5 does at launch and after a replug): thru at a stop waits 1 s, and a stream starting in that time cancels it. After a replug, the decks' routing goes to the box as soon as it is open and its firmware version read, before the rest of its status.
-- `sl3flash` doesn't load Rane's bootstrap into a box with no firmware when the driver isn't there to talk to it (the box was left on the bootstrap until power-cycled), and says whether there is no box, no driver or no answer.
+## [1.4.3] — 2026-12-04
+
+### Added
+- `make flashargstest` checks `sl3flash`'s argument rules on a build that reads no image and touches no device, and `make flashimagetest` checks that `sl3flash --update` refuses an image that isn't Rane's known build. A script that runs `sl3flash` or `sl3dump` for test first checks that no Rane device is attached (`tools/firmware/rane-attached.sh`), and stops if it can't tell.
 
 ### Changed
 - The version is kept only in `VERSION`: `make install` stamps it into the installed driver's Info.plist, as the package and the control panel build already do, so a release changes only `VERSION` and the CHANGELOG.
@@ -18,6 +16,18 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - The installer and the scripts in the download speak English or Spanish, following the Mac's language (System Settings → General → Language & Region), and the download carries the instructions in English too (`README-INSTRUCTIONS.txt`, beside `LEEME-INSTRUCCIONES.txt`). The scripts keep their names. `make package` checks both languages (`tools/check-package.sh`; `docs/LOCALISATION.md`).
 - `sl3flash` asks for a typed "yes" before changing the box (`--yes` skips it; `Firmware-SL3.command` passes it after its own question), writes only Rane's known images and bootstrap unless given `--force`, takes `--check` (`--dry-run` still works), doesn't write older firmware over a newer known build on a box on the bootstrap, and removes a backup it couldn't write, saying why (`sl3dump` too).
 - `sl3flash` writes the box only when told to by name: `--update` writes the firmware, and with no action it prints its usage and does nothing. It takes exactly one action (`--update`, `--check` or `--backup-only`), and `--force` and `--yes` go only with an action that can change the box.
+- `make hwtest`: the steps at the box come last with no separate gate (the first switch waits up to 15 minutes for someone to come), each prompt leads with its instruction, and a step nobody does is reported as not tested rather than failed. A new test checks that the decks stay on USB audio across a stream stopped and restarted. It stops early for a box with no firmware or running Rane's loader, watches the driver's own host process, and ends with each failure's reason, what wasn't tested and why, and the test configuration. `restartcheck.sh` says "not run" with no box.
+- `meters` takes the channel count from the driver's meter data and reports data it can't read as an error instead of silence, and `chrec` keeps up to 32 channels (it kept 8).
+- A debug build logs, at each stream stop, whether a transfer still queued after the first abort was queued late or completed late.
+- `make package` checks that every CHANGELOG entry is one line.
+
+### Fixed
+- When a stream stops, the driver aborts its USB transfers a second time once its own work has finished, so a transfer queued in the moment the stream stopped is never left behind when the audio interfaces are released.
+- A second SL 3 attached with no firmware (in its bootloader) no longer stops the working one from streaming, or its thru and rate being set when it connects.
+- The driver sends Rane's firmware loader nothing but the two queries that identify it, when the box is running the loader (during a firmware recovery).
+- The decks no longer pass thru for a few hundred ms when a client stops and restarts its stream (Serato DJ Pro 2.5.5 does at launch and after a replug): thru at a stop waits 1 s, and a stream starting in that time cancels it. After a replug, the decks' routing goes to the box as soon as it is open and its firmware version read, before the rest of its status.
+- `sl3flash` doesn't load Rane's bootstrap into a box with no firmware when the driver isn't there to talk to it (the box was left on the bootstrap until power-cycled), and says whether there is no box, no driver or no answer.
+- The docs give the box's power-up routing by power source (every deck on USB audio on USB power alone; Aux on USB and the Left and Right decks on thru on external power), which the engine doc had reversed, and record the rate at power-up as an open question (the firmware sets 44.1 kHz; one user's box read 48 kHz). The driver sets both at connect either way.
 
 ## [1.4.2] — 2026-12-03
 
