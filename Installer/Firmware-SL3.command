@@ -65,7 +65,7 @@ msg() {
 command -v python3 >/dev/null || { msg "python3 is required (install the Xcode Command Line Tools)." \
     "Hace falta python3 (instala las Xcode Command Line Tools)."; exit 1; }
 [ -d "$DRIVER" ] || { msg "The SL 3 audio driver is not installed; run Instalar-Rane-SL3.command (install) first." \
-    "El driver de audio de la SL 3 no esta instalado; ejecuta primero Instalar-Rane-SL3.command."; exit 1; }
+    "El driver de audio de la SL 3 no está instalado; ejecuta primero Instalar-Rane-SL3.command."; exit 1; }
 
 # Everything unpacked or extracted goes in WORK, which is deleted on exit; only the download
 # itself is left in ~/Downloads.
@@ -113,11 +113,11 @@ python3 "$EXTRACT" "$PKG" "$WORK/out"
 BOOT="$WORK/out/sl3_bootstrap_firmware.bin"
 FINAL="$WORK/out/sl3_final_firmware.bin"
 [ -f "$BOOT" ] && [ -f "$FINAL" ] || { msg "extraction did not produce the expected firmware images." \
-    "la extraccion no ha producido las imagenes de firmware esperadas."; exit 1; }
+    "la extracción no ha producido las imágenes de firmware esperadas."; exit 1; }
 
 echo
 msg "Installing the firmware next to the driver (administrator password needed) ..." \
-    "Instalando el firmware junto al driver (hace falta la contrasena de administrador) ..."
+    "Instalando el firmware junto al driver (hace falta la contraseña de administrador) ..."
 sudo "$INSTALL" "$BOOT" "$FINAL"
 
 echo
@@ -125,7 +125,7 @@ if [ ! -x "$FLASH" ]; then
     msg "sl3flash, which writes the firmware over USB, is missing: install the driver package, or" \
         "Falta sl3flash, que escribe el firmware por USB: instala el paquete del driver, o"
     msg "build it with 'make flash', and run this again." \
-        "compilalo con 'make flash', y vuelve a ejecutar esto."
+        "compílalo con 'make flash', y vuelve a ejecutar esto."
     exit 0
 fi
 msg "Checking the SL 3 ..." \
@@ -137,12 +137,12 @@ case $rc in
         msg "Stop any audio on the SL 3 and quit Serato and sl3panel before continuing. The SL 3" \
             "Para el audio de la SL 3 y cierra Serato y sl3panel antes de seguir. El SL 3"
         msg "Control Panel can stay open; change nothing in it until this has finished." \
-            "Control Panel puede quedar abierto; no cambies nada en el hasta que esto termine."
+            "Control Panel puede quedar abierto; no cambies nada en él hasta que esto termine."
         # Yes is y in English and s (si) in Spanish: either is accepted in both.
-        read -r -p "$(msg "Write the firmware to the SL 3 now? [y/N] " "Escribir el firmware en la SL 3 ahora? [s/N] ")" answer
+        read -r -p "$(msg "Write the firmware to the SL 3 now? [y/N] " "¿Escribir el firmware en la SL 3 ahora? [s/N] ")" answer
         if [[ "$answer" =~ ^[YySs] ]]; then "$FLASH" --update --yes; else msg "Nothing written." "No se ha escrito nada."; fi ;;
     *)  msg "sl3flash could not check the box (see above); connect it and run this again." \
-            "sl3flash no ha podido comprobar la SL 3 (ver arriba); conectala y vuelve a ejecutar esto."; exit 1 ;;
+            "sl3flash no ha podido comprobar la SL 3 (ver arriba); conéctala y vuelve a ejecutar esto."; exit 1 ;;
 esac
 msg "Done." \
     "Hecho."

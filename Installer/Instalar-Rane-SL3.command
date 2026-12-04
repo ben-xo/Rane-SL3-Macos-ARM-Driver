@@ -52,21 +52,21 @@ xattr -cr "$DIR" 2>/dev/null || true
 msg "Installing the Rane SL3 CoreAudio Driver, Sl3Api (Serato DJ) and the Control Panel..." \
     "Instalando Rane SL3 CoreAudio Driver, Sl3Api (Serato DJ) y Panel de Control..."
 msg "(It will ask for your Mac's login password)" \
-    "(Te pedira la contrasena de inicio de sesion de tu Mac)"
+    "(Te pedirá la contraseña de inicio de sesión de tu Mac)"
 echo ""
 sudo installer -pkg "$PKG" -target /
 
 echo ""
 echo "=========================================================="
 msg "   INSTALLATION COMPLETE — by pepelee                     " \
-    "   INSTALACION COMPLETADA CON EXITO — by pepelee          "
+    "   INSTALACIÓN COMPLETADA CON ÉXITO — by pepelee          "
 msg "   Instagram: @pepeleedj (instagram.com/pepeleedj/)       " \
     "   Instagram: @pepeleedj (instagram.com/pepeleedj/)       "
 echo "=========================================================="
 msg " - CoreAudio driver: /Library/Audio/Plug-Ins/HAL/SL3Device.driver" \
     " - Driver CoreAudio: /Library/Audio/Plug-Ins/HAL/SL3Device.driver"
 msg " - Serato DJ (2.5.5) library: /Library/Frameworks/Sl3Api.framework" \
-    " - Libreria Serato DJ (2.5.5): /Library/Frameworks/Sl3Api.framework"
+    " - Librería Serato DJ (2.5.5): /Library/Frameworks/Sl3Api.framework"
 msg " - Control app: /Applications/SL 3 Control Panel.app" \
     " - App de control: /Applications/SL 3 Control Panel.app"
 msg " - Command-line tools: /usr/local/bin/sl3panel, sl3dump, sl3flash" \

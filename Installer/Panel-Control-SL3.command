@@ -40,7 +40,7 @@ elif [ -x "/usr/local/bin/sl3panel" ]; then
     /usr/local/bin/sl3panel status
 else
     msg "The sl3panel tool isn't installed yet at /usr/local/bin/sl3panel." \
-        "La herramienta sl3panel aun no esta instalada en /usr/local/bin/sl3panel."
+        "La herramienta sl3panel aún no está instalada en /usr/local/bin/sl3panel."
     msg "Run Instalar-Rane-SL3.command (install) or RaneSL3-macOS-Universal.pkg first." \
         "Ejecuta primero Instalar-Rane-SL3.command o RaneSL3-macOS-Universal.pkg"
 fi

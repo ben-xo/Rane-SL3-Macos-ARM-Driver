@@ -9,6 +9,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `sl3panel stream [seconds] [aux|left|right]` plays silence or a quiet tone through the driver, showing each input's level every second.
 
 ### Fixed
+- The Spanish instructions (`LEEME-INSTRUCCIONES.txt`) and the Spanish messages of the install, uninstall, firmware and control panel commands are written with their accents and ¿.
 - Installing and uninstalling restart the Mac's audio with AirPlay's helper, which can otherwise keep it busy and the Mac slow (every app that uses audio, the keyboard and mouse with them) after the audio restarts.
 - `Instalar-Rane-SL3.command` and `Desinstalar-Rane-SL3.command` no longer stop silently, having done nothing, when run with no terminal type (TERM unset or `dumb`, as under sudo from a script or over ssh): clearing the screen there failed, and the scripts stop at any failure. Every command now carries on if the screen can't be cleared.
 

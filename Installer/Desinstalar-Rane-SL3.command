@@ -32,11 +32,11 @@ msg "   RANE SL3 DRIVER UNINSTALLER                            " \
 echo "=========================================================="
 echo ""
 msg "This removes the SL3Device.driver driver, the installed firmware, Sl3Api.framework," \
-    "Se eliminaran el driver SL3Device.driver, el firmware instalado, Sl3Api.framework,"
+    "Se eliminarán el driver SL3Device.driver, el firmware instalado, Sl3Api.framework,"
 msg "the SL 3 Control Panel app and the Terminal tools." \
     "la app SL 3 Control Panel y las utilidades de Terminal."
 msg "(It will ask for your Mac's login password)" \
-    "(Te pedira la contrasena de inicio de sesion de tu Mac)"
+    "(Te pedirá la contraseña de inicio de sesión de tu Mac)"
 echo ""
 
 sudo rm -rf "/Library/Audio/Plug-Ins/HAL/SL3Device.driver"
