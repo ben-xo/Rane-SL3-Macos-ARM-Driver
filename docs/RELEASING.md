@@ -38,9 +38,10 @@ make package        # build/RaneSL3-macOS-Universal.pkg and build/Rane-SL3-Insta
 `build-pkg.sh` builds everything from source (the release driver, no debug code), fills the version into
 the installer's pages, and draws the installer's background. On macOS 27, `pkgbuild` prints "write:
 Permission denied" four times on every build, even for a one-file payload; it exits 0 and the package
-checks out, so the lines are harmless. `make package` then runs
-`tools/check-package.sh`, the language checks of `docs/LOCALISATION.md`, and fails if one does. Before
-committing the result, check it:
+checks out, so the lines are harmless. `make package` then runs `tools/check-package.sh` (checks 3, 7, 8,
+9 and 12 of the list the four drivers share: every binary's architectures, macOS and signature in every
+slice; the language checks of `docs/LOCALISATION.md`; the one-line CHANGELOG), and fails if one does.
+Before committing the result, check it:
 
 ```
 pkgutil --expand-full build/RaneSL3-macOS-Universal.pkg /tmp/pkgcheck

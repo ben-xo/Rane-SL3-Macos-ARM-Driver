@@ -58,6 +58,8 @@ cp -X "$PKGSRC/metadata/Sl3Driver-kext-Info.plist" "$STAGE/Library/Extensions/Sl
 mkdir -p "$STAGE/Applications" "$STAGE/usr/local/bin"
 ditto --noextattr --noqtn "$WORK/SL 3 Control Panel.app" "$STAGE/Applications/SL 3 Control Panel.app"
 cp -X sl3panel sl3dump sl3flash "$STAGE/usr/local/bin/"
+# Signed like the driver: the linker signs only their arm64 slices, which leaves the x86_64 ones unsigned.
+for t in sl3panel sl3dump sl3flash; do codesign --force --sign - "$STAGE/usr/local/bin/$t"; done
 
 # The component package. Bundles install where listed: not relocated to a copy found elsewhere.
 pkgbuild --analyze --root "$STAGE" "$WORK/components.plist" >/dev/null

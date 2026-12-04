@@ -19,9 +19,10 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `make hwtest`: the steps at the box come last with no separate gate (the first switch waits up to 15 minutes for someone to come), each prompt leads with its instruction, and a step nobody does is reported as not tested rather than failed. A new test checks that the decks stay on USB audio across a stream stopped and restarted. It stops early for a box with no firmware or running Rane's loader, watches the driver's own host process, and ends with each failure's reason, what wasn't tested and why, and the test configuration. `restartcheck.sh` says "not run" with no box.
 - `meters` takes the channel count from the driver's meter data and reports data it can't read as an error instead of silence, and `chrec` keeps up to 32 channels (it kept 8).
 - A debug build logs, at each stream stop, whether a transfer still queued after the first abort was queued late or completed late.
-- `make package` checks that every CHANGELOG entry is one line.
+- `make package` checks that every CHANGELOG entry is one line, and that every binary in the package is built for both architectures and macOS 12.0 and signed in every slice.
 
 ### Fixed
+- The Terminal tools in `/usr/local/bin` (`sl3panel`, `sl3dump`, `sl3flash`) are signed in both slices: their x86_64 slice was unsigned (the linker signs only arm64), as in 1.4.2 and earlier.
 - When a stream stops, the driver aborts its USB transfers a second time once its own work has finished, so a transfer queued in the moment the stream stopped is never left behind when the audio interfaces are released.
 - A second SL 3 attached with no firmware (in its bootloader) no longer stops the working one from streaming, or its thru and rate being set when it connects.
 - The driver sends Rane's firmware loader nothing but the two queries that identify it, when the box is running the loader (during a firmware recovery).
