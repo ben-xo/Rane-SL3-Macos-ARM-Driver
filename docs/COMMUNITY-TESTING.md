@@ -38,7 +38,8 @@ You need:
 ## 3. Running the test kit
 
 1. Open the download's `Rane-SL3-Installer` folder and double-click **`Test-Kit.command`** (in Spanish,
-   **`Español/Pruebas.command`**). If macOS asks whether to open it, right-click it and choose Open.
+   **`Español/Pruebas.command`**). If macOS blocks it, `README.txt`'s "IF MACOS BLOCKS IT" (in Spanish,
+   `LEEME.txt`'s "SI MACOS LO BLOQUEA") gives the steps.
 2. A Terminal window opens. The kit speaks English, or Spanish when run from `Español/Pruebas.command`.
 3. First it checks things by itself, for less than a minute. You don't need to do anything yet.
 4. Then it asks you short questions, one at a time. Each starts with `>>>`, and the line under it says how
@@ -99,6 +100,21 @@ names, or network details. Read the files before you attach them: they are plain
   played. A box on firmware 2.31 shows in `auto.status`: its own log lines are in the diagnostic.
 - The stream and the tone need the driver and `sl3panel` of 1.4.4 or later (`sl3panel stream`): with an older
   one installed, the kit skips them and says so.
+- **macOS blocks the first command a tester opens**, because the download isn't notarized. Unzipping a
+  downloaded zip passes its quarantine to every file in it, and Gatekeeper rejects each command ("no usable
+  signature") and the pkg [measured on the Sixty-series driver's download, the same layout and commands: a
+  quarantined copy of the zip, `ditto -x -k`, `spctl -a`, macOS 27.0.1]. On macOS 15 and later the right-click →
+  Open override is gone [read: Apple's Mac User Guide for macOS 15, "Open a Mac app from an unknown developer"].
+  What the tester sees [measured: a quarantined copy of the Sixty-series download's `Diagnostic-Capture.command`,
+  macOS 27, British English, 2026-12-04]: a dialog, "“…command” Not Opened", with "Done" and "Move to Bin"
+  ("Move to Trash" in US English); then, in System Settings → Privacy & Security, "Open Anyway"; then a second
+  dialog, "Open “…command”?", with "Move to Bin", "Open Anyway" and "Done"; "Open Anyway" runs it in Terminal. No
+  password was asked that time, so the steps say "if asked". Only the first command needs it: `Install.command`
+  clears the quarantine from the whole folder (`xattr -cr`), leaving none [measured: the same copy], and a
+  Spanish twin runs its English command through `/bin/bash`, which Gatekeeper doesn't check [inferred]. The
+  Spanish names ("Ajustes del Sistema", "Privacidad y seguridad", "Abrir igualmente") are [inferred] until a
+  person has seen them, so `LEEME.txt` names no dialog button but "Abrir igualmente". `README.txt` ("IF MACOS
+  BLOCKS IT"), `LEEME.txt` ("SI MACOS LO BLOQUEA") and the release notes give the steps.
 - The kit's design is `docs/TEST-DESIGN.md`'s: automatic checks first, prompts that lead with the instruction,
   generous waits, SKIP for a step nobody did, results printed as they come, and one zip.
 - The kit's shared parts are the same in every SL driver's (`tools/kit/sl3kit.sh` and `sl3diag.sh`): the SL

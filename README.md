@@ -40,7 +40,7 @@ When Apple transitioned to **Apple Silicon (M1 / M2 / M3 / M4)** and modern macO
    ```bash
    xattr -cr ~/Downloads/Rane-SL3-Installer
    ```
-3. Open the **`Rane-SL3-Installer`** folder: `README.txt` says which command to run. Double-click **`Install.command`** (or right-click -> **Open** on **`RaneSL3-macOS-Universal.pkg`**).
+3. Open the **`Rane-SL3-Installer`** folder: `README.txt` says which command to run. Double-click **`Install.command`** (or **`RaneSL3-macOS-Universal.pkg`**). If macOS blocks it, `README.txt`'s "IF MACOS BLOCKS IT" gives the steps.
 4. Enter your Mac password when prompted.
 5. **Done!** `coreaudiod` reloads automatically (no reboot needed). Plug in your Rane SL3 via USB!
 
@@ -89,8 +89,8 @@ Tienes dos formas de instalarlo (ambas instalan exactamente lo mismo y **NO requ
    xattr -cr ~/Downloads/Rane-SL3-Installer
    ```
 3. Abre la carpeta **`Español`**, dentro de **`Rane-SL3-Installer`**: `LEEME.txt` dice qué comando ejecutar.
-   **Opción A (Automática en 1 clic):** Haz doble clic en **`Instalar.command`** (o clic derecho -> Abrir), introduce la contraseña de tu Mac y pulsa ENTER.
-4. **Opción B (Asistente gráfico `.pkg`):** Haz clic derecho sobre **`RaneSL3-macOS-Universal.pkg`**, en la carpeta de arriba, -> **Abrir** (si macOS avisa que no está firmado por Apple, ve a *Ajustes del Sistema -> Privacidad y seguridad -> Abrir igualmente*).
+   **Opción A (Automática en 1 clic):** Haz doble clic en **`Instalar.command`** (si macOS lo bloquea, `LEEME.txt`, en "SI MACOS LO BLOQUEA", dice qué hacer), introduce la contraseña de tu Mac y pulsa ENTER.
+4. **Opción B (Asistente gráfico `.pkg`):** Haz doble clic en **`RaneSL3-macOS-Universal.pkg`**, en la carpeta de arriba (si macOS lo bloquea, porque no está firmado por Apple: los mismos pasos de "SI MACOS LO BLOQUEA").
 
 #### Uso con Serato DJ Pro 2.5.5
 * Instala **Serato DJ Pro 2.5.5** (última versión con soporte para Rane SL3).

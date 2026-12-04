@@ -11,6 +11,9 @@ los comandos en español.
 WHICH ONE DO I RUN?
 -------------------
 - Install.command installs the driver; Uninstall.command removes it.
+  The first time, macOS blocks it, because the download isn't signed by
+  Apple: see "IF MACOS BLOCKS IT" below. Install.command then unblocks
+  the rest of this folder.
 - Test-Kit.command: to help test the driver with your SL3. Guided,
   about 10 minutes: automatic checks, a quiet tone and a few short
   questions. It writes a zip on your Desktop that already holds the
@@ -22,6 +25,20 @@ WHICH ONE DO I RUN?
 - Update-Firmware.command updates the SL3's firmware to 2.50, or
   recovers an SL3 left with no firmware (section 2).
 GitHub issues: https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/issues
+
+
+IF MACOS BLOCKS IT
+------------------
+macOS 15 (Sequoia) and later, the first time you open a command (or
+the .pkg):
+1. macOS says the command was not opened. Click "Done".
+2. Open System Settings -> Privacy & Security, and scroll down to
+   Security. Beside the message that "Install.command" was blocked,
+   click "Open Anyway". If macOS asks for your password or Touch ID,
+   give it.
+3. macOS asks once more whether to open it, with three buttons: click
+   "Open Anyway". The command opens in Terminal.
+macOS 12 to 14: right-click the command -> Open, then Open.
 
 
 1. COMPATIBILITY
@@ -97,19 +114,17 @@ NEITHER needs the Mac restarting):
 
 OPTION A (recommended, and quicker):
 1. Double-click "Install.command".
-   (If macOS asks whether to open it, right-click it -> Open.)
+   (If macOS blocks it, see "IF MACOS BLOCKS IT", at the top.)
 2. Type your Mac's password when the window asks for it, and press ENTER.
 3. Done! The audio engine restarts by itself, and the Rane SL3 works at
    once in Serato DJ Pro 2.5.5, in the SL 3 Control Panel app, and in any
    audio software (Ableton Live, Traktor, Logic Pro, etc.).
 
 OPTION B (with the graphical installer, RaneSL3-macOS-Universal.pkg):
-1. Right-click "RaneSL3-macOS-Universal.pkg" and choose "Open" to see the
-   installer with PPLEE's (@pepeleedj) logo.
-2. If macOS warns that the package isn't signed by Apple:
-   - Go to "System Settings" -> "Privacy & Security".
-   - Scroll to the bottom and click "Open Anyway" next to the warning
-     about RaneSL3-macOS-Universal.pkg.
+1. Double-click "RaneSL3-macOS-Universal.pkg" to see the installer with
+   PPLEE's (@pepeleedj) logo.
+2. If macOS blocks it, because the package isn't signed by Apple, see
+   "IF MACOS BLOCKS IT", at the top: the same steps, for the .pkg.
 3. Follow the installer's steps and enter your password.
 
 * IF THE OTHER MAC BLOCKS FILES COPIED FROM A USB STICK OR A DOWNLOAD:

@@ -104,6 +104,8 @@ git show $C:Installer/RaneSL3-macOS-Universal.pkg > $D/RaneSL3-macOS-Universal.p
 git show $C:Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip > $D/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip
 { echo '**Install:** download `Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip`, unzip it and open the `Rane-SL3-Installer` folder: `README.txt` says which command to run (`Install.command`, then `Test-Kit.command` to help test, or `Diagnostic-Capture.command` if something is wrong). En español: la carpeta `Español` (`LEEME.txt`). Universal (Apple Silicon and Intel).'
   echo
+  echo '**If macOS blocks it** (macOS 15 and later): click "Done", then open System Settings → Privacy & Security, scroll down to Security, and click "Open Anyway" beside the message about the command (with your password or Touch ID, if asked). macOS asks once more, with three buttons: click "Open Anyway". macOS 12 to 14: right-click the command → Open, then Open.'
+  echo
   git show $C:CHANGELOG.md | awk '/^## \[X\.Y\.Z\]/{f=1;next} /^## \[/{if(f)exit} f'
   echo; echo '**SHA-256**'; echo '```'
   (cd $D && shasum -a 256 RaneSL3-macOS-Universal.pkg Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip)

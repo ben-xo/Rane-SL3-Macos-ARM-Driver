@@ -10,11 +10,13 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ### Changed
 - The download is one folder, `Rane-SL3-Installer`, English first: `README.txt` and the commands `Install`, `Uninstall`, `Control-Panel`, `Update-Firmware`, `Test-Kit` and `Diagnostic-Capture.command` at the top, and in `Español/` the Spanish instructions (`LEEME.txt`) and the Spanish commands (`Instalar`, `Desinstalar`, `Panel-de-Control`, `Actualizar-Firmware`, `Pruebas`), each of which runs its English twin in Spanish. Each set of instructions opens with which one to run. The commands speak the language of their folder, not the Mac's; the installer still follows the Mac's language. `check-package.sh` checks the layout exactly (check 14).
+- `README.txt` ("IF MACOS BLOCKS IT"), `LEEME.txt` ("SI MACOS LO BLOQUEA") and the release notes give macOS 15's steps for the first command macOS blocks, as the download isn't signed by Apple: "Done", then "Open Anyway" in System Settings → Privacy & Security, then "Open Anyway" again. macOS 15 dropped right-click → Open, which the instructions gave; it still works on macOS 12 to 14.
 
 ### Fixed
 - The Spanish instructions (`Español/LEEME.txt`) and the Spanish messages of the install, uninstall, firmware and control panel commands are written with their accents and ¿.
 - Installing and uninstalling restart the Mac's audio with AirPlay's helper, which can otherwise keep it busy and the Mac slow (every app that uses audio, the keyboard and mouse with them) after the audio restarts.
 - `Install.command` and `Uninstall.command` no longer stop silently, having done nothing, when run with no terminal type (TERM unset or `dumb`, as under sudo from a script or over ssh): clearing the screen there failed, and the scripts stop at any failure. Every command now carries on if the screen can't be cleared.
+- The download's commands and the test kit run macOS's own bash (`/bin/bash`), never the first bash on PATH (Homebrew's bash 5, on some Macs), which `check-package.sh` never parsed or ran them with; and each command's closing "Press ENTER" ends with exit status 0 when there's no input, as when run from a script. Check 13 checks both.
 
 ## [1.4.3] — 2026-12-04
 
