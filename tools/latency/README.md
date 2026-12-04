@@ -31,9 +31,9 @@ adapting for another driver.
 3. Set the Left deck's LINE/PHONO switch to **LINE**. A line-level signal into the phono preamp clips,
    and the glitch test then reports a glitch at its first analysed sample.
 
-   Unplug the cable when the tests are done. With nothing streaming the deck is on analogue thru, which
-   connects its input to its output inside the box: with the cable in, that is a feedback loop, and the
-   box's overload light comes on (overload flag 3, the Left deck's left input).
+   The cable can stay in after the tests. With nothing streaming the deck is on analogue thru, which
+   makes a loop through the cable; that is harmless, though the box's overload light comes on (overload
+   flag 3, the Left deck's left input).
 4. Install the driver build under test: `make install` (add `DEBUG=1` for the driver's counters and
    `sl3dbg`), which builds it and runs `sudo tools/install-sl3.sh`. The script replaces the binary inside
    the installed driver, so the release package (`Installer/RaneSL3-macOS-Universal.pkg`) must be
@@ -57,15 +57,16 @@ fewest physical steps:
    under a 20 ms stall and the `sl3dbg` fault hooks (a USB stall, errored capture packets);
 3. steps for someone at the box: flipping each deck's LINE/PHONO switch, sleeping and waking the Mac
    (thru and the rate set again afterwards), and unplugging and replugging while idle and while a
-   (silent) stream runs. They all come last, behind one gate. The run prints the whole list of steps at
-   the start and again at the gate, then waits there until someone is at the box: press Enter, or `touch`
-   the ready file it names. `HWTEST_AT_BOX=1` skips the gate, and `HWTEST_GATE_WAIT` (default 900 s) is
-   how long it waits there. After the gate, each step waits (`HWTEST_WAIT`, default 120 s) until it sees
-   the change. The loopback cable can stay in. `ARGS="--no-physical"` skips the steps at the box.
-   Each instruction is one line, `>>> [PROMPT <id> wait=<n>s] <text>`, with its hint (how to answer, or
-   that nothing needs typing) always on the next line. It's the format the SL and Sixty test scripts
-   share, so a watcher can grep for it. The prompts name the LINE/PHONO switches as the box labels them:
-   AUX (1-2), LEFT (3-4), RIGHT (5-6).
+   (silent) stream runs. They all come last, and the loopback cable can stay in. There is no separate
+   gate: the first step, the AUX (1-2) switch, waits up to `HWTEST_GATE_WAIT` (default 900 s) for someone
+   to walk to the box, and if nobody flips it, every step at the box is skipped. Each later step waits up
+   to `HWTEST_WAIT` (default 300 s) until it sees the change, so nothing needs typing. A step nobody does
+   is reported as SKIP with the reason, not as a failure. `ARGS="--no-physical"` skips the steps at the box.
+   Each instruction is two lines: the instruction first, `>>> <text>`, then
+   `    (waits up to <n> s for the change; <id>)`. It's the format the SL and Sixty test scripts share, so a
+   watcher can grep for `>>>`. The prompts name the LINE/PHONO switches as the box labels them: AUX (1-2),
+   LEFT (3-4), RIGHT (5-6). The summary at the end gives the counts, each failure with its reason, what
+   wasn't tested and why, and the test configuration (box, firmware, rate, link, hubs, build, macOS).
 
 Run it in a Terminal window, so the steps show as they come up. A release build skips the tests that
 need the debug build's counters and hooks; run it again with a debug build to cover those.
@@ -78,7 +79,7 @@ need the debug build's counters and hooks; run it again with a debug build to co
 | `bin/sinetest <device> <out-ch> <in-ch> <seconds> [buffer]` | Glitch test. Plays a continuous 997 Hz sine and checks every captured sample against the sine recurrence: any dropout, repeat, skip or click breaks it. Analysis starts after the first second | "0 glitches, 0 level drops" |
 | `dptest.sh <seconds>` | `sinetest` idle, then under `memload`, plus the driver's counters from its log (debug build) and the load `memload` applied | prints PASS |
 | `bin/memload [-t threads] [-m MB-per-thread] [-s seconds]` | A memory-bandwidth load: one thread per core, each copying over buffers far larger than the cache, so the memory system is loaded, not only the cores. At most a quarter of the Mac's memory, and 8 GB, so it never swaps. Runs until stopped (or for the seconds given) and prints the load it applied: "memload: N threads x M MB: X GB/s for S s" | — |
-| `restartcheck.sh` | Three streams in a row: each must start cleanly and find all its clicks, and the driver's host process must survive them (`SL_DRIVER_BUNDLE`, default `SL3Device.driver`) | prints PASS |
+| `restartcheck.sh` | Three streams in a row: each must start cleanly and find all its clicks, and the driver's host process must survive them (`SL_DRIVER_BUNDLE`, default `SL3Device.driver`). It reads the rate once, at the start. With no device or no driver host it says "not run" (exit 2) | prints PASS |
 | `driver-host.sh <bundle>` | Prints the pid of the process CoreAudio runs a HAL driver in, "Core Audio Driver (<bundle>)", e.g. `driver-host.sh SL3Device.driver`. A crash in the driver restarts that process, not coreaudiod, so the survival checks (`hwtest.sh`, `restartcheck.sh`) watch it. On a macOS that runs no such processes at all, it prints coreaudiod's pid (the driver is hosted there) and says so on stderr. Exits 1 if the driver has no host (it isn't loaded) | a pid |
 | `bin/startcheck <device> <ch> [runs]` | Stale audio at stream start: a stream that plays a tone, then a silent one recorded through the loopback; any signal in the silent one is the earlier stream's audio sent again when capture restarted. It fails, saying why, if the channel isn't an input, IO doesn't start, the silent stream records too little, or the tone doesn't reach the input (no loopback on that channel) | "0 of N" |
 | `bin/sl3dbg stall <ms> \| errpkts <n>` | Debug build only: test hooks that stall the driver's USB queue or error capture packets on demand. (The input safety offset is a setting in every build: `sl3panel safety <ms>`.) | — |
