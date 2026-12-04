@@ -372,10 +372,11 @@ keys would move only channels 1–2, the Aux deck.
 - **Opening the box at connect**, as on the SL 2: open once and keep it; look again for the HID interface
   every 100 ms for up to a second; retry a refused first open.
 - **At connect, with nothing streaming,** the three decks are put on analogue thru, or as before a replug
-  mid-stream (the box powers up with the Aux deck on USB audio, and every deck on USB with external power;
-  one box powered up with Aux on USB and the Left and Right decks on thru [reported by an SL 3 user, #2],
-  its power source not stated),
-  and the box is given the driver's rate. The routing goes as soon as the HID pipes are open and the
+  mid-stream, and the box is given the driver's rate. (The box powers up with every deck on USB audio on USB
+  power alone (input PD4 high), and with the Aux deck on USB audio and the Left and Right decks on thru on
+  external power (PD4 low) [read: `0x2274`, table `0x242C`; docs/SL3-COMMANDS.md, "Control bytes"]. One box
+  powered up the second way [reported by an SL 3 user, #2]; its power source wasn't stated, but the
+  firmware gives that routing only on external power.) The routing goes as soon as the HID pipes are open and the
   firmware version (`0x01`) shows the box isn't running Rane's firmware loader, before the rest of the
   status: the loader enumerates exactly like the firmware, so only its version tells them apart. Then the
   link speed is checked (`0x0a`): at full speed the log says so.

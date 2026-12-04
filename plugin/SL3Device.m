@@ -2418,10 +2418,10 @@ static void settle_check(const char *why) {
     pthread_mutex_unlock(&g_mutex);
 }
 
-/* Open a newly attached box and, with no stream running, put its decks on analogue thru (the box
-   powers up with the Aux deck on USB audio, and every deck on USB audio when on external power), as
-   at stream stop, so turntables
-   reach the mixer until an app streams. The first open can be refused ("exclusive open of usb
+/* Open a newly attached box and, with no stream running, put its decks on analogue thru, as at stream
+   stop, so turntables reach the mixer until an app streams. (The box powers up with every deck on USB
+   audio on USB power alone (input PD4 high), and with the Aux deck on USB audio and the Left and Right
+   decks on thru on external power (PD4 low): docs/SL3-COMMANDS.md, "Control bytes".) The first open can be refused ("exclusive open of usb
    object failed") while macOS is still setting the box up, about 1 connect in 30: retry for
    about a second. */
 #define CONNECT_TRIES    10
