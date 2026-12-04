@@ -115,3 +115,6 @@ Install the released package on a Mac with a box (`open Installer/RaneSL3-macOS-
 that it took: `pkgutil --pkg-info com.pepelee.ranesl3.driver` shows the version, the installed binaries are
 the package's, and the log shows `SL3Device X.Y.Z (release) AudioServerPlugIn Initialized` with the box
 connected.
+
+Installing and uninstalling restart `coreaudiod`, with `AirPlayXPCHelper` (one left running can keep the new
+`coreaudiod` busy: `tools/restart-audio.sh`).

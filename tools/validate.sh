@@ -46,8 +46,9 @@ EXTRA_CHECKS=("tools/latency/restartcheck.sh" "tools/latency/stopstress.sh" "too
               "./sl3flash --check | grep '^nothing to do'")
 UNPLUGGED_HOOK="./sl3flash --check --wait 5 | grep 'no SL 3 found'"   # run by hwtest while the box is unplugged
 SERATO="Serato DJ Pro"                       # the client's process name, for --serato ("" = no Serato step)
-RESTORE="curl -fLo /tmp/$PKG_FILE https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/releases/latest/download/$PKG_FILE && sudo installer -pkg /tmp/$PKG_FILE -target /"
+RESTORE="curl -fLo /tmp/$PKG_FILE https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/releases/latest/download/$PKG_FILE && sudo installer -pkg /tmp/$PKG_FILE -target / && { sudo killall -9 AirPlayXPCHelper 2>/dev/null || true; }"
                                              # printed (never run) if anything fails: puts the released driver back
+                                             # (its postinstall, up to 1.4.3, restarts coreaudiod but not AirPlayXPCHelper)
 # ============================================================================================================
 
 PACKAGE=""; SERATO_STEP=0; PHYSICAL=1
