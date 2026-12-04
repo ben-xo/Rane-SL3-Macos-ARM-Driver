@@ -353,8 +353,9 @@ keys would move only channels 1–2, the Aux deck.
   from Perform, so the HAL's rate and the box's change together.
 - The zero-timestamp seed is bumped, so the HAL resyncs.
 - **48 kHz by default**, as Rane's driver set it, and the rate Serato DJ Pro 2.5.5's description of the SL 3
-  asks for. The chosen rate is kept in the plug-in's storage. The box powers up at 44.1 kHz whatever was set
-  before, so the driver sets the rate at every connect.
+  asks for. The chosen rate is kept in the plug-in's storage. The firmware resets the box to 44.1 kHz at
+  power-up, though one box on 2.50 read 48 kHz before any `0x31` ("Still open"), so the driver sets the rate
+  at every connect, whatever the box comes up at.
 
 ### 6. Connect, disconnect and status
 
@@ -370,9 +371,17 @@ keys would move only channels 1–2, the Aux deck.
   won't stream from it.
 - **Opening the box at connect**, as on the SL 2: open once and keep it; look again for the HID interface
   every 100 ms for up to a second; retry a refused first open.
-- **At connect, with nothing streaming,** the three decks are put on analogue thru (the box powers up with the
-  Aux deck on USB audio, and every deck on USB with external power), and the box is given the driver's rate.
-  The link speed is checked (`0x0a`): at full speed the log says so.
+- **At connect, with nothing streaming,** the three decks are put on analogue thru, or as before a replug
+  mid-stream, and the box is given the driver's rate. (The box powers up with every deck on USB audio on USB
+  power alone (input PD4 high), and with the Aux deck on USB audio and the Left and Right decks on thru on
+  external power (PD4 low) [read: `0x2274`, table `0x242C`; docs/SL3-COMMANDS.md, "Control bytes"]. One box
+  powered up the second way [reported by an SL 3 user, #2]; its power source wasn't stated, but the
+  firmware gives that routing only on external power.) The routing goes as soon as the HID pipes are open and the
+  firmware version (`0x01`) shows the box isn't running Rane's firmware loader, before the rest of the
+  status: the loader enumerates exactly like the firmware, so only its version tells them apart. Then the
+  link speed is checked (`0x0a`): at full speed the log says so.
+- **Thru at stream stop** waits 1 s (`STOP_WAIT_MS`), and a stream starting within it cancels it, as a
+  replug mid-stream waits 5 s for the stream to restart (`RESUME_WAIT_MS`): entry 35.
 - **Status.** At open the driver enables the box's unsolicited reports (`0x36`; the box clears this at every
   enumeration and drops reports raised while it is off), then reads the control bytes (`0x32`) and the
   overload flags (`0x35`). The reports keep them current: `0x38` each deck's LINE/PHONO switch (one physical
@@ -733,6 +742,50 @@ setting or early read (44), and the heartbeat below.
       (`dbg_xf_queued`), and `tools/latency/restartcheck.sh` fails if one is left after the second.
       The race itself can't be produced on demand.
     - `9824bd6`.
+33. **A second SL 3 in its bootloader stopped the working one streaming.**
+    - Cause: streaming (`usb_open_all`), thru and the rate at connect (`connect_box`) and the settle check
+      were gated on boot mode, which is set when any attached box needs its firmware, not only when the
+      box the driver has open runs Rane's loader. [read]
+    - Fix: the three gates test the open box (`g_bootstrap_open`, from its `0x01` version); boot mode
+      stays for the status and the device list.
+    - Found in the alignment audit of the three drivers (the SL 2 had the same gates).
+    - Test: two SL 3s attached, one with no firmware (or a device enumerating as `1CC5:0001` with no
+      strings): the working one streams, and thru and the rate are set at connect. Not run: it needs a
+      second box. With one box, `make hwtest` as before.
+    - `2a8c8c9`.
+34. **Rane's firmware loader was sent the reports enable and two state reads at connect** (`0x36`,
+    `0x32`, `0x35`), though entry 7 says nothing is sent to it.
+    - Cause: those three commands came after the loader check, outside it. [read]
+    - Fix: only when the open box isn't the loader, as the SL 2 guards its state request. The two queries
+      that identify the box (`0x01`, `0x0a`) stay. The loader accepts the three (`docs/SL3-COMMANDS.md`),
+      so nothing was known to go wrong.
+    - Found in the alignment audit of the three drivers.
+    - Test: a box running Rane's loader, watched with a USB analyser or a temporary log line in
+      `hid_cmd`: only `0x01` and `0x0a` at connect. Not run: it needs a box with no firmware.
+    - `7eb7228`.
+35. **After a replug mid-stream, or at a client's launch, the decks could pass thru for a few hundred ms.**
+    - Symptom: on the SL 4, an audible burst of the turntables' timecode at the mixer with Serato DJ Pro
+      2.5.5, after a replug mid-stream and at every launch [measured: SL 4, 2026-12-03]. Not yet seen on
+      an SL 3; its driver did the same at a stop.
+    - Cause, two parts:
+      - Serato DJ Pro 2.5.5 stops and restarts its stream at launch and around a reconnect. The driver put
+        the decks on thru as soon as the last stream stopped, so each of those stops passed thru until the
+        restart: 131 ms after a replug, 320 ms at a launch, 194 ms around a rate flip [measured: SL 4
+        driver log, 2026-12-03].
+      - A box that has just powered up keeps its power-up routing until the host routes it. The driver
+        routed it only after all its status queries.
+    - Fix: thru at a stop waits 1 s (`STOP_WAIT_MS`, `thru_restore_later`). A stream starting cancels it
+      where `usb_open_all` routes the decks to USB, past its failures, so a start that fails still leaves
+      the decks to go on thru; an unplug cancels it too. At connect the routing goes as soon as the HID
+      pipes are open and the version (`hw_read_version`) shows the box isn't running Rane's firmware
+      loader, before the rest of the status (`usb_open_hid`). The loader enumerates exactly like the
+      firmware and only `0x01` tells them apart, so the version goes first (as on the SL 2, its entry 46).
+    - Found: a booth test of the SL 4 driver 1.4.0 with Serato DJ Pro 2.5.5, and its log. Ported from the
+      SL 4 (its entry 12).
+    - Test: `make hwtest`, "thru held across a stream restart" (two streams back to back: no thru read in
+      between, and one restore logged, after the second). After a replug mid-stream, the driver logs how
+      long the routing took ("routed N ms after the box appeared").
+    - `efb7a44` (the stop wait), `bbe921e` (routing at connect), `28338a2` (the test).
 
 ## Testing
 
@@ -799,6 +852,11 @@ What has been confirmed on the hardware is under "Results".
 - **Two glitchy runs** (see Results), cause unknown, not reproduced.
 - **Still to confirm on the hardware:** the settle check after a slow DSP boot at connect; the right-hand
   channels (2, 4, 6) carrying audio; how a box with no firmware enumerates.
+- **The rate at power-up.** The firmware resets it to 44.1 kHz (`0x2259`, docs/SL3-COMMANDS.md), but one box
+  on firmware 2.50 read 48000 from `0x30` after a plug-in, before anything sent `0x31` [reported by an SL 3
+  user, #2]; a 1 kHz tone also read 919 Hz with the stream declared at 44.1 kHz. Perhaps the box keeps the
+  last rate, or that firmware differs from the image read. No behaviour depends on it: the driver sets the
+  rate at every connect.
 - **Control bytes 4–7 of each deck's block** are passed to the DSP with unknown meaning (two 0–127 values at
   96, two flags at 0). One of them may be a level.
 - **The overload flags**: probably the six inputs in channel order. Seen: flag 3 set by the Left deck's

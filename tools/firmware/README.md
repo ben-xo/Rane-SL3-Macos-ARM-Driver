@@ -21,7 +21,7 @@ but the Internet Archive keeps it:
 The script in the installer folder does the whole job: it finds `Sl3-2.0.1f2.zip` in `~/Downloads`
 or downloads it from the Internet Archive (using only a zip with the SHA-256 above; if the download
 fails, it opens the link for a browser to fetch), extracts the firmware, installs it for `sl3flash`
-(asks for your password), checks the box with `sl3flash --dry-run` and asks before writing. It runs
+(asks for your password), checks the box with `sl3flash --check` and asks before writing. It runs
 from the installer folder (the download zip carries `tools/firmware`) or a checkout, with the
 package's `/usr/local/bin/sl3flash` or a `make flash` build. The SL 3 Control Panel carries it too,
 with the extractor and the install helper: its "Update Firmware…" button (beside firmware older than
@@ -41,9 +41,18 @@ image's 0x38C0 bytes are written; the phono sensitivities the box keeps at 0x3FC
 alone. Before writing, `sl3flash` saves the whole EEPROM to `sl3-eeprom-backup-<date>.bin` in the
 current directory. It verifies every block as it writes and the whole image afterwards, and only
 then marks the EEPROM bootable (`0x16`); if anything fails before that, the box keeps running until
-it is power-cycled, and running `sl3flash` again finishes the job. It doesn't write firmware older
-than the box is running (boxes in the field run 2.31; Rane's 2.0.1f2 driver carries 2.50) unless
-given `--force`.
+it is power-cycled, and running `sl3flash --update` again finishes the job. It doesn't write firmware older
+than the box is running, or, for a box on the bootstrap, older than the build of Rane's its EEPROM
+still holds (boxes in the field run 2.31; Rane's 2.0.1f2 driver carries 2.50), unless given
+`--force`. It writes only Rane's known images, and loads only Rane's bootstrap, unless given
+`--force`, and asks before it changes anything unless given `--yes`.
+
+It does only what it's told to by name, one action per run: `--update` writes the firmware; `--check`
+says what `--update` would do and changes nothing; `--backup-only` saves the EEPROM to a file and never
+writes it. (On a box with no firmware, `--backup-only` first loads Rane's bootstrap into the box's RAM to
+read the EEPROM, asking first: that changes the box's state until it is power-cycled, but not its EEPROM.
+So `--yes` and `--force` go with `--update` or `--backup-only`, never `--check`.) With no action,
+`sl3flash` prints its usage and does nothing.
 
 The protocol is in `docs/SL3-COMMANDS.md` ("Firmware storage and boot", and the ⚠ commands).
 
@@ -62,9 +71,9 @@ tools/firmware/extract-sl3-firmware.py RaneSL3_2.0.1f2.pkg          # into sl3-f
 sudo tools/firmware/sl3-firmware-install.sh sl3-fw-out/sl3_*_firmware.bin
 make flash dump
 ./sl3dump sl3-eeprom-before.bin     # a backup of a running box's EEPROM
-./sl3flash --dry-run                # check the images and the box; change nothing
-./sl3flash --backup-only            # save the EEPROM to sl3-eeprom-backup-<date>.bin; change nothing
-./sl3flash                          # write the firmware if the EEPROM doesn't already hold it
+./sl3flash --check                  # check the images and the box; change nothing
+./sl3flash --backup-only            # save the EEPROM to sl3-eeprom-backup-<date>.bin; never writes it
+./sl3flash --update                 # write the firmware if the EEPROM doesn't already hold it (asks first)
 ./sl3dump --verify sl3-fw-out/eeprom-image-sl3.bin   # independent check of a running box's EEPROM
 ```
 
@@ -80,6 +89,18 @@ through the same driver channel.
   `sl3flash`) and `eeprom-image-sl3.bin` (for `sl3dump --verify`, or the chip).
 - `sl3flash.m` — the over-USB flasher.
 - `sl3-firmware-install.sh` — install firmware images next to the HAL driver for `sl3flash`.
+- `test-sl3flash-args.sh` — `sl3flash`'s argument rules, on a build that stops after parsing them, so it
+  reads no image and touches no device (`make flashargstest`).
+- `rane-attached.sh` — the check that no Rane USB device is attached, failing closed (it also stops when
+  the USB device tree can't be read), for any script that runs `sl3flash` or `sl3dump` for test rather
+  than on a box: such a script sources it before building or running anything (review lens 40: no flasher
+  binary runs while a box is attached, outside an approved run plan). `Firmware-SL3.command` doesn't: it's
+  the tool for updating an attached box. `test-rane-attached.sh` tests the check against a stand-in `ioreg`
+  (`make flashargstest`).
+- `test-sl3flash-unknown-image.sh` — `sl3flash --update` refuses an image that isn't Rane's known build
+  without `--force`, before it looks for a box, tested with a copy of the installed image changed on the
+  fly (nothing of Rane's is committed). It runs the real `sl3flash`, so it sources `rane-attached.sh` first
+  and runs only with no Rane device attached (`make flashimagetest`).
 
 Outside this folder: `tools/sl3dump.m` reads the EEPROM of a running box over USB (backup and
 verify), and `tools/SL3Passthrough.{h,m}`, shared by both tools, sends commands to the box through

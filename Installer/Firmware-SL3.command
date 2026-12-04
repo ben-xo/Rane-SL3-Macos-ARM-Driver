@@ -130,7 +130,7 @@ if [ ! -x "$FLASH" ]; then
 fi
 msg "Checking the SL 3 ..." \
     "Comprobando la SL 3 ..."
-rc=0; "$FLASH" --dry-run || rc=$?
+rc=0; "$FLASH" --check || rc=$?
 case $rc in
     0)  ;;   # already holds this firmware, or runs newer
     3)  echo
@@ -140,7 +140,7 @@ case $rc in
             "Control Panel puede quedar abierto; no cambies nada en el hasta que esto termine."
         # Yes is y in English and s (si) in Spanish: either is accepted in both.
         read -r -p "$(msg "Write the firmware to the SL 3 now? [y/N] " "Escribir el firmware en la SL 3 ahora? [s/N] ")" answer
-        if [[ "$answer" =~ ^[YySs] ]]; then "$FLASH"; else msg "Nothing written." "No se ha escrito nada."; fi ;;
+        if [[ "$answer" =~ ^[YySs] ]]; then "$FLASH" --update --yes; else msg "Nothing written." "No se ha escrito nada."; fi ;;
     *)  msg "sl3flash could not check the box (see above); connect it and run this again." \
             "sl3flash no ha podido comprobar la SL 3 (ver arriba); conectala y vuelve a ejecutar esto."; exit 1 ;;
 esac

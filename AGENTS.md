@@ -36,8 +36,12 @@ diagnostics and debug commands.
   happens". A box left after `0x17` without a `0x16` comes up with no firmware at its next power-up.
   Earlier notes on this box called `0x17` "probably firmware version": it is not.
 - **A wrong flash can brick the box beyond USB recovery.** The recovery then is writing the EEPROM chip
-  directly with a SOIC-8 clip and a programmer. `sl3flash` saves the EEPROM first and verifies the whole
-  image before it sends `0x16`; keep those guarantees in any change to it. It has updated an SL 3 from
+  directly with a SOIC-8 clip and a programmer. `sl3flash` writes only when told to by name
+  (`--update`; with no action it prints its usage and does nothing), saves the EEPROM first and verifies
+  the whole image before it sends `0x16`; keep those guarantees in any change to it. Never run it, even
+  to see its version, with a box attached unless that run is part of the plan: a script that runs
+  `sl3flash` or `sl3dump` for test sources `tools/firmware/rane-attached.sh` first, which refuses while
+  any Rane device is attached or the USB tree can't be read. It has updated an SL 3 from
   firmware 2.31 to 2.50; it has not yet been run on a box with no firmware (Rane's loader path).
 - **Don't add gates the official software doesn't have.** The passthrough forwards these commands as
   Rane's driver does; protection belongs in documentation and in the tools, not in a driver-side filter.
@@ -71,8 +75,10 @@ still to be confirmed on the hardware.
   every box. (Firmware; the no-firmware case is inferred.)
 - The box doesn't check the `0x37` heartbeat. (Firmware 2.31 and 2.50, Rane's kext; confirmed on a 2.31
   box: 30 s of USB audio with none.)
-- The box powers up at 44.1 kHz with the control bytes at their defaults; only the phono sensitivities are
-  kept. (Firmware; contradicts earlier probing notes.)
+- The box powers up with the control bytes at their defaults; only the phono sensitivities are kept.
+  (Firmware; contradicts earlier probing notes.) The firmware also resets the rate to 44.1 kHz, but one
+  box on firmware 2.50 read 48 kHz before any `0x31` [reported by an SL 3 user, #2]: still open. Nothing
+  depends on it, as the driver sets the rate at every connect.
 - Rane's own `Sl3Api.framework` and control panel are the reference for what clients expect: match their
   function signatures and behaviour (from their disassembly), not what seems reasonable.
 
@@ -143,6 +149,7 @@ the design:
   the client interfaces adds an entry to its bug catalogue (symptom → cause → fix → test → commit). A fix to
   the engine the SL 2 driver shares belongs in that driver too.
 - When moving content between documents, move it verbatim and check nothing was lost.
+- Each CHANGELOG entry is one line, never hard-wrapped, including one ported from another driver; sub-bullets are one line each too. `grep -n '^  [^ -]' CHANGELOG.md` must print nothing.
 
 **Tools**
 - Test scripts print a clear PASS or FAIL. Match log lines on text that can't also appear in a counter
@@ -166,8 +173,17 @@ the design:
 
 ## Testing
 
+- Every test that needs the box or a person at it follows `docs/TEST-DESIGN.md` (the same file in the SL 2,
+  SL 3, SL 4 and Sixty-series drivers): automatic parts first, the first step at the box as the gate, prompts
+  that lead with the instruction, a step nobody does reported as SKIP, and a summary to paste.
 - Build both `make plugin` and `make plugin DEBUG=1`; build every tool you touched.
 - Install with `tools/install-sl3.sh` (needs `sudo`).
+- **A validation run is one command:** `make validate` (`tools/validate.sh`), with the loopback cable in and
+  the package installed once before. It captures the driver's log with a periodic sync itself, installs the
+  debug build and then the release package (one sudo prompt), runs hwtest at both rates, the extra checks
+  (`restartcheck.sh`, `stopstress.sh`, `ratechange-thru.sh`, `sl3flash --check`) and the package checks,
+  ends with the steps at the box, and prints one summary to paste. `--package <pkg>` tests a given package;
+  `--serato` adds a Serato DJ Pro 2.5.5 step; `SL3_EEPROM_IMAGE=<image>` first checks the EEPROM against it.
 - **During hardware runs, stream the driver's log to a file on disk.** A kernel panic loses the log
   held in memory, and with it the last seconds before the panic. For example, in one terminal:
   `script -q -F sl3.log /usr/bin/log stream --level debug --predicate 'subsystem == "com.rane.sl3"'`,

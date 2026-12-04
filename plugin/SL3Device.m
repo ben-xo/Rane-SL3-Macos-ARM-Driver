@@ -169,6 +169,11 @@ static uint32_t dbg_dp_enq_fail, dbg_dp_resync, dbg_dp_retry_later, dbg_dp_n;   
 /* Isochronous transfers queued and not yet completed, capture and playback, across streams (not reset
    with the rest: one left queued by a stream shows at the next stop) */
 static _Atomic int32_t dbg_xf_queued;
+/* When each pipe last queued a transfer, and when a stop's first abort of it returned (mach time). At
+   the stop, a transfer queued after its pipe's abort returned is the late enqueue the second abort is
+   for; a transfer still counted above with none queued after the aborts is an aborted one whose
+   completion hasn't reached g_q yet (usb_release_audio's log tells the two apart). */
+static _Atomic uint64_t dbg_cap_enq_t, dbg_play_enq_t, dbg_cap_abort_t, dbg_play_abort_t;
 static double   dbg_dp_err_max;
 /* Test hooks */
 static _Atomic uint32_t dbg_stall_ms;      /* 0xF3: hold the USB queue (g_q) this many ms, once */
@@ -224,7 +229,9 @@ static bool stream_live(uint32_t gen) {
     return atomic_load(&g_io_running) && atomic_load(&g_stream_gen) == gen;
 }
 static _Atomic bool g_hw_connected = false;
-static _Atomic bool g_boot_mode = false;     /* a bootloader-mode box (no firmware) is attached */
+static _Atomic bool g_boot_mode = false;     /* a box needing its firmware is attached (one with none, or the open
+                                                box running Rane's loader): for the status and the device list;
+                                                what the open box can do follows g_bootstrap_open */
 static _Atomic bool g_box_present = false;   /* a box with running firmware is attached */
 static _Atomic uint64_t g_dev_regid;         /* registry entry ID of the device g_dev opened, 0 if none */
 static _Atomic bool g_bootstrap_open = false;   /* the box the driver has open is running Rane's bootstrap */
@@ -661,10 +668,11 @@ static bool hid_cmd(uint8_t cmd, const uint8_t *pl, size_t plen, uint8_t *reply_
     return accepted;
 }
 
-static void refresh_hw_status(void) {
-    /* Firmware version via HID command 0x01, as Rane's Sl3Api reads it: reply[5] = major, reply[6] =
-       minor (02 32 = 2.50), a 32-bit build stamp at reply[7..10]. Rane's RAM-loaded EEPROM writer
-       enumerates exactly like the running firmware and answers 02 19 (2.25): that box has no audio. */
+/* Firmware version via HID command 0x01, as Rane's Sl3Api reads it: reply[5] = major, reply[6] =
+   minor (02 32 = 2.50), a 32-bit build stamp at reply[7..10]. Rane's RAM-loaded EEPROM writer
+   enumerates exactly like the running firmware and answers 02 19 (2.25): that box has no audio, and
+   boot mode is set for it. The first query after the HID pipes open (usb_open_hid). */
+static void hw_read_version(void) {
     uint8_t r[64];
     uint8_t maj = 0, min = 0;   /* 0.00, not the previous box's, if this one doesn't answer */
     for (int attempt = 0; attempt < 2; attempt++) {   /* the box may still be booting its DSP */
@@ -685,6 +693,12 @@ static void refresh_hw_status(void) {
         LOG("Rane SL 3 is running Rane's firmware loader (2.25), not its firmware: no audio until the "
             "firmware is written and the box restarted.");
     }
+}
+
+/* The box's status after its version (hw_read_version): the USB link, the serial, and the state its
+   reports change. */
+static void refresh_hw_status(void) {
+    uint8_t r[64];
     /* USB state (0x0a: 1 = full-speed configuration, 2 = high speed). At full speed the box offers
        only its HID interface, so there is no audio: say so, as the only other sign is a failed
        stream start. */
@@ -705,11 +719,15 @@ static void refresh_hw_status(void) {
     }
     /* Enable the box's unsolicited reports (0x36; the box clears this at every enumeration, and drops
        reports raised while it is off), then read the state they report changes to: the control bytes
-       (LINE/PHONO switches, each deck's output source) and the overload flags. */
-    uint8_t enable[1] = { 1 };
-    hid_cmd(SL3_CMD_REPORTS, enable, 1, NULL, NULL);
-    if (hid_cmd(SL3_CMD_GET_CONTROLS, NULL, 0, r, NULL)) note_controls(r + 5);
-    if (hid_cmd(SL3_CMD_GET_OVERLOAD, NULL, 0, r, NULL)) { ST_LOCK(); memcpy(g_st.overload, r + 5, sizeof g_st.overload); ST_UNLOCK(); }
+       (LINE/PHONO switches, each deck's output source) and the overload flags. Not on Rane's loader:
+       it holds the DSP in reset, so there is nothing to report, and the firmware tools are using it
+       (g_bootstrap_open, from hw_read_version). */
+    if (!atomic_load(&g_bootstrap_open)) {
+        uint8_t enable[1] = { 1 };
+        hid_cmd(SL3_CMD_REPORTS, enable, 1, NULL, NULL);
+        if (hid_cmd(SL3_CMD_GET_CONTROLS, NULL, 0, r, NULL)) note_controls(r + 5);
+        if (hid_cmd(SL3_CMD_GET_OVERLOAD, NULL, 0, r, NULL)) { ST_LOCK(); memcpy(g_st.overload, r + 5, sizeof g_st.overload); ST_UNLOCK(); }
+    }
 }
 
 static void send_hw_samplerate(int sr) {
@@ -739,13 +757,20 @@ static void set_usb_switches(bool usb_mode) {
     set_sources(source);
 }
 
-/* The decks' routing across an unplug while a client streams. The box loses it with its power, and the
-   client restarts its stream after the replug (Serato DJ Pro does, by itself) and reads each deck's
-   output source first to decide its own deck modes: putting every deck on thru at connect would put
-   them all in THRU there, and send the turntables' timecode straight to the mixer. So the routing at
-   the unplug is remembered and restored at connect and at the next stream start; if no stream starts
-   within RESUME_WAIT_MS (the app was quit meanwhile), the decks go back on thru. Only for a box back
-   within RESUME_MAX_GAP_S of the unplug (a replug, not a box plugged in again later). All under g_mutex. */
+/* The decks' routing while a client is expected back. With nothing streaming the decks are on analogue
+   thru, so the turntables reach the mixer; while a client streams they are on USB audio. But a client
+   doesn't always stream without a break: Serato DJ Pro 2.5.5 stops and restarts its stream at launch and
+   around a reconnect, and after a replug restarts it by itself, reading each deck's output source first
+   to decide its own deck modes. Putting the decks on thru in those gaps sends the turntables' timecode
+   to the mixer, and after a replug puts Serato's decks in THRU (the box loses the routing with its
+   power). So the decks go on thru only once no client has come back within a wait:
+   - after the last stream stops, STOP_WAIT_MS (thru_restore_later). A stream starting, or an unplug,
+     cancels it (g_thru_restore_gen).
+   - after a replug mid-stream, RESUME_WAIT_MS (connect_box). The routing at the unplug is remembered and
+     restored at connect and at the next stream start (g_resume_*), for a box back within
+     RESUME_MAX_GAP_S of the unplug (a replug, not a box plugged in again later).
+   All under g_mutex. */
+#define STOP_WAIT_MS     1000
 #define RESUME_WAIT_MS   5000
 #define RESUME_MAX_GAP_S 30
 static uint64_t g_resume_since;                /* host time of the unplug */
@@ -753,6 +778,8 @@ static bool     g_resume_pending;
 static uint8_t  g_resume_source[SL3_NDECKS];   /* each deck's output source at the unplug: 1 = USB */
 static uint32_t g_resume_window;               /* the latest fallback scheduled: an older one, or one whose box has
                                                   gone again, does nothing */
+static uint32_t g_thru_restore_gen;            /* the latest stop's thru restore: a stream starting or an
+                                                  unplug moves it on, so a restore still waiting does nothing */
 /* The routing with nothing streaming: the remembered one while a client is expected back, else thru. */
 static void set_idle_routing(void) {
     if (g_resume_pending) set_sources(g_resume_source);
@@ -1037,7 +1064,7 @@ static void dp_submit(int slot, uint32_t gen) {
             if (stream_live(gen) && st != kIOReturnAborted && !dp_gone(st)) dp_submit(slot, gen);
         }];
         if (ok) {
-            DBG_DO(atomic_fetch_add(&dbg_xf_queued, 1));
+            DBG_DO(atomic_fetch_add(&dbg_xf_queued, 1); atomic_store(&dbg_play_enq_t, mach_absolute_time()));
             /* Queued: advance the positions and sent count, then publish the entry for WriteMix. */
             g_dp_next_pos += off;
             g_dp_sent_cum += off;
@@ -1793,7 +1820,7 @@ static void cap_submit(int idx, uint32_t gen) {
             cap_complete(idx, f, done, gen);
         }];
         if (ok) {
-            DBG_DO(atomic_fetch_add(&dbg_xf_queued, 1));
+            DBG_DO(atomic_fetch_add(&dbg_xf_queued, 1); atomic_store(&dbg_cap_enq_t, mach_absolute_time()));
             /* Queued: let the early reader find it (its completion, on this queue, can't run first). */
             atomic_store_explicit(&g_cap_idx_of[f & (CAP_MAP_N - 1)], idx, memory_order_relaxed);
             atomic_store_explicit(&g_cap_tag[idx], f, memory_order_release);
@@ -1910,8 +1937,15 @@ static IOUSBHostInterface *usb_open_interface(int ifnum, bool *there, NSString *
 
 /* Open the box's HID side (device, HID interface, its two pipes), if not already open. The device
    is opened once and kept: if its HID interface isn't registered yet (interfaces appear
-   asynchronously after the device is configured), a later call only looks for it again. */
-static bool usb_ensure_hid(void) {
+   asynchronously after the device is configured), a later call only looks for it again.
+   With idle_routing, a box opened here gets its decks' routing for when nothing streams
+   (set_idle_routing) as soon as its version shows it runs the firmware, before the other status
+   queries: a box that has just powered up keeps its power-up routing until then (see connect_box)
+   (*routed says whether it was sent here). */
+static uint64_t g_box_arrived;   /* host time the box last appeared (on_usb_added) */
+static uint64_t g_box_routed;    /* host time its routing was sent at open */
+static bool usb_open_hid(bool idle_routing, bool *routed) {
+    if (routed) *routed = false;
     if (g_dev && g_hid && g_hpipe_in && g_hpipe_out) return true;
     NSError *e = nil;
     /* The USB queue and hid_cmd's reply semaphore, created once and kept. */
@@ -1978,12 +2012,25 @@ static bool usb_ensure_hid(void) {
     g_hbuf_out = out;
     pthread_mutex_unlock(&g_hout_mtx);
     hid_read();
+    /* The version first: Rane's firmware loader enumerates exactly like the running firmware
+       (docs/SL3-COMMANDS.md, "Firmware storage and boot"), so only its 0x01 reply tells them apart, and
+       the routing's 0x33 writes mustn't go to the loader, which the firmware tools are using (as on the
+       SL 2, its bug catalogue entry 46). */
+    hw_read_version();
+    /* The routing, for a box running its firmware (not the loader: g_bootstrap_open, which a box with no
+       firmware attached alongside doesn't set), before the rest of its status is read. */
+    if (idle_routing && !atomic_load(&g_bootstrap_open)) {
+        set_idle_routing();
+        g_box_routed = mach_absolute_time();
+        if (routed) *routed = true;
+    }
     refresh_hw_status();
-    /* Connected. (Only a box with firmware is opened, find_sl3_service; refresh_hw_status has set
-       boot mode if that firmware is Rane's loader.) */
+    /* Connected. (Only a box with firmware is opened, find_sl3_service; hw_read_version has set
+       g_bootstrap_open and boot mode if that firmware is Rane's loader.) */
     atomic_store(&g_hw_connected, true);
     return true;
 }
+static bool usb_ensure_hid(void) { return usb_open_hid(false, NULL); }
 
 /* Switch the deep schedule off and wait for any WriteMix still writing into it, after which its
    buffers can be released. */
@@ -2036,14 +2083,21 @@ static void cap_release(void) {
 static void usb_release_audio(void) {
     /* Abort the pipes: their queued transfers complete with kIOReturnAborted. */
     if (g_cpipe) [g_cpipe abortWithError:nil];
+    DBG_DO(atomic_store(&dbg_cap_abort_t, mach_absolute_time()));
     if (g_ppipe) [g_ppipe abortWithError:nil];
+    DBG_DO(atomic_store(&dbg_play_abort_t, mach_absolute_time()));
     /* Wait for g_q. A completion handler or retry that checked stream_live before the caller moved
        the stream generation on can still be running there, and queue one more transfer after the
        abort returned. Once g_q has run this block, every handler and retry sees the new generation,
        so nothing more is queued. */
     if (g_q) dispatch_sync(g_q, ^{
-        DBG_LOG("DBG stop: %d transfer(s) queued and not completed after the abort",
-                atomic_load(&dbg_xf_queued));
+        /* Debug build: the transfers still counted, and whether either pipe queued one after its abort
+           returned (late enqueues, which the second abort takes) or not (aborted completions still on
+           their way to g_q). */
+        DBG_LOG("DBG stop: %d transfer(s) queued and not completed after the abort; queued after it "
+                "returned: capture %{public}s, playback %{public}s", atomic_load(&dbg_xf_queued),
+                atomic_load(&dbg_cap_enq_t) > atomic_load(&dbg_cap_abort_t) ? "yes" : "no",
+                atomic_load(&dbg_play_enq_t) > atomic_load(&dbg_play_abort_t) ? "yes" : "no");
     });
     /* Abort again, for a transfer queued in that window, so none is left when the endpoints are
        removed (alternate setting 0, below). An abort of an idle pipe returns at once. */
@@ -2068,10 +2122,13 @@ static void usb_release_audio(void) {
 /* Start streaming: claim the audio interfaces, open their isochronous pipes, switch the decks to
    USB audio and queue the capture transfers (playback starts from the capture handler). On any
    failure, everything opened so far is released again. */
+static void thru_restore_later(void);
+
 static bool usb_open_all(void) {
     if (!usb_ensure_hid()) return false;
-    /* Rane's firmware loader holds the DSP in reset: there is no audio to stream. */
-    if (atomic_load(&g_boot_mode)) {
+    /* The open box running Rane's firmware loader holds its DSP in reset: there is no audio to stream.
+       (A box with no firmware attached alongside doesn't stop this one.) */
+    if (atomic_load(&g_bootstrap_open)) {
         LOG("Not streaming: the SL 3 is running Rane's firmware loader, not its firmware");
         return false;
     }
@@ -2113,7 +2170,10 @@ static bool usb_open_all(void) {
         return false;
     }
 
-    /* Decks to USB audio, or as they were if this is the stream restarting after a replug. */
+    /* Decks to USB audio, or as they were if this is the stream restarting after a replug. Here, past
+       every failure above, a stream starting cancels a thru restore still waiting (thru_restore_later):
+       a start that fails leaves it to put the decks on thru. */
+    g_thru_restore_gen++;
     if (g_resume_pending) {
         g_resume_pending = false;
         set_sources(g_resume_source);
@@ -2183,11 +2243,12 @@ static void usb_stop_streaming(bool box_attached) {
                 dbg_cap_pkt_odd);
     }
 #endif
-    /* Release the audio interfaces, then put the decks back on analogue thru if the box is here. */
+    /* Release the audio interfaces, then, if the box is here, put the decks back on analogue thru unless a
+       stream starts again first (thru_restore_later). */
     usb_release_audio();
     if (box_attached) {
-        set_usb_switches(false);
-        LOG("Streaming stopped; Analog Thru restored");
+        thru_restore_later();
+        LOG("Streaming stopped");
     } else {
         LOG("Streaming stopped (box disconnected)");
     }
@@ -2278,6 +2339,20 @@ static void note_bootloader_device(void) {
 
 static dispatch_queue_t g_hotplug_q;
 
+/* After the last stream stops: the decks back on analogue thru STOP_WAIT_MS later, if no stream has
+   started, the box hasn't gone, and no later stop has taken over (see RESUME_WAIT_MS). Under g_mutex. */
+static void thru_restore_later(void) {
+    uint32_t gen = ++g_thru_restore_gen;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, STOP_WAIT_MS * NSEC_PER_MSEC), g_hotplug_q, ^{
+        pthread_mutex_lock(&g_mutex);
+        if (gen == g_thru_restore_gen && !atomic_load(&g_io_running) && atomic_load(&g_box_present) && usb_ensure_hid()) {
+            set_usb_switches(false);
+            LOG("Analogue thru restored");
+        }
+        pthread_mutex_unlock(&g_mutex);
+    });
+}
+
 /* Have the HAL set the device up again, so it reads a changed input safety offset (it reads safety
    offsets only at device setup; a configuration change doesn't refresh them): take the device out of
    the device list and put it back half a second later. Only with nothing streaming; on the hot-plug
@@ -2313,7 +2388,7 @@ static void relist_if_safety_changed(void) {
 static void settle_check(const char *why) {
     if (!atomic_load(&g_box_present)) return;   /* unplugged meanwhile */
     pthread_mutex_lock(&g_mutex);
-    if (usb_ensure_hid() && !atomic_load(&g_boot_mode)) {
+    if (usb_ensure_hid() && !atomic_load(&g_bootstrap_open)) {   /* not on the open box running Rane's loader */
         uint8_t r[HID_REPORT_LEN];
         /* The routing: only with nothing streaming (a stream has the decks as its client sets them).
            Put back a routing the box has lost, as the driver last knew it. */
@@ -2343,10 +2418,10 @@ static void settle_check(const char *why) {
     pthread_mutex_unlock(&g_mutex);
 }
 
-/* Open a newly attached box and, with no stream running, put its decks on analogue thru (the box
-   powers up with the Aux deck on USB audio, and every deck on USB audio when on external power), as
-   at stream stop, so turntables
-   reach the mixer until an app streams. The first open can be refused ("exclusive open of usb
+/* Open a newly attached box and, with no stream running, put its decks on analogue thru, as at stream
+   stop, so turntables reach the mixer until an app streams. (The box powers up with every deck on USB
+   audio on USB power alone (input PD4 high), and with the Aux deck on USB audio and the Left and Right
+   decks on thru on external power (PD4 low): docs/SL3-COMMANDS.md, "Control bytes".) The first open can be refused ("exclusive open of usb
    object failed") while macOS is still setting the box up, about 1 connect in 30: retry for
    about a second. */
 #define CONNECT_TRIES    10
@@ -2355,14 +2430,17 @@ static void connect_box(int attempt) {
     if (!atomic_load(&g_box_present)) return;   /* unplugged meanwhile */
     /* Open it; unless a stream is already running, set thru and the current rate. */
     pthread_mutex_lock(&g_mutex);
-    bool ok = usb_ensure_hid();
-    /* (Not on Rane's firmware loader: it has no audio, and the firmware tools are using it.) */
-    bool resuming = false;
+    bool resuming = false, routed = false;
     uint32_t window = 0;
     if (g_resume_pending && (double)(mach_absolute_time() - g_resume_since) > RESUME_MAX_GAP_S * 1000.0 * ticks_per_ms())
         g_resume_pending = false;   /* back long after the unplug: not the same session */
-    if (ok && !atomic_load(&g_io_running) && !atomic_load(&g_boot_mode)) {
-        set_idle_routing();   /* thru, or as before the unplug if a client was streaming */
+    /* The routing goes as soon as the box is open and its version read, before the rest of its status
+       (usb_open_hid). */
+    bool ok = usb_open_hid(!atomic_load(&g_io_running), &routed);
+    /* (Not when the open box runs Rane's firmware loader: it has no audio, and the firmware tools are
+       using it. A box with no firmware attached alongside doesn't stop this one.) */
+    if (ok && !atomic_load(&g_io_running) && !atomic_load(&g_bootstrap_open)) {
+        if (!routed) { set_idle_routing(); g_box_routed = mach_absolute_time(); }   /* thru, or as before the unplug */
         resuming = g_resume_pending;
         /* A fallback of its own: one left from an earlier replug (the box unplugged again before the
            stream restarted) must not put the decks on thru early; on_usb_removed moves the window on too. */
@@ -2372,7 +2450,8 @@ static void connect_box(int attempt) {
     pthread_mutex_unlock(&g_mutex);
     /* Expecting a client back: if no stream has started after RESUME_WAIT_MS, thru after all. */
     if (resuming) {
-        LOG("Decks routed as before the unplug; waiting %d s for the stream to restart", RESUME_WAIT_MS / 1000);
+        LOG("Decks routed as before the unplug; waiting %d s for the stream to restart (routed %.0f ms after the box appeared)",
+            RESUME_WAIT_MS / 1000, (double)(g_box_routed - g_box_arrived) / ticks_per_ms());
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, RESUME_WAIT_MS * NSEC_PER_MSEC), g_hotplug_q, ^{
             pthread_mutex_lock(&g_mutex);
             if (g_resume_pending && g_resume_window == window && !atomic_load(&g_io_running)) {
@@ -2418,6 +2497,7 @@ static void on_usb_added(void *refcon, io_iterator_t iter) {
         atomic_store(&g_in_dropouts, 0);
         atomic_store(&g_boot_mode, false);
         atomic_store(&g_box_present, true);
+        g_box_arrived = mach_absolute_time();
         LOG("Rane SL 3 USB connected");
         connect_box(0);
     }
@@ -2470,6 +2550,7 @@ static void on_usb_removed(void *refcon, io_iterator_t iter) {
         /* Any fallback still waiting belongs to a replug that has just ended: the next replug restores
            the routing and waits again. */
         g_resume_window++;
+        g_thru_restore_gen++;   /* a thru restore still waiting is for a box that has gone */
         usb_close_all();
         /* The device leaves the HAL's list with the box, and a client using it again after a
            replug sends a new StartIO: start counting clients from zero. */
@@ -3538,7 +3619,8 @@ static OSStatus SL3_StartIO(AudioServerPlugInDriverRef d, AudioObjectID oid, UIn
 }
 
 static OSStatus SL3_StopIO(AudioServerPlugInDriverRef d, AudioObjectID oid, UInt32 cid) {
-    /* The last client stops the stream and puts the decks back on analogue thru. A client not
+    /* The last client stops the stream, and the decks go back on analogue thru STOP_WAIT_MS later
+       unless a stream starts again first (thru_restore_later). A client not
        counted is one whose session ended with an unplug (on_usb_removed clears the clients): its
        StopIO, however late, mustn't stop a stream started since the replug. */
     pthread_mutex_lock(&g_mutex);
