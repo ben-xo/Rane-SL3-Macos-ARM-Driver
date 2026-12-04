@@ -41,11 +41,18 @@ image's 0x38C0 bytes are written; the phono sensitivities the box keeps at 0x3FC
 alone. Before writing, `sl3flash` saves the whole EEPROM to `sl3-eeprom-backup-<date>.bin` in the
 current directory. It verifies every block as it writes and the whole image afterwards, and only
 then marks the EEPROM bootable (`0x16`); if anything fails before that, the box keeps running until
-it is power-cycled, and running `sl3flash` again finishes the job. It doesn't write firmware older
+it is power-cycled, and running `sl3flash --update` again finishes the job. It doesn't write firmware older
 than the box is running, or, for a box on the bootstrap, older than the build of Rane's its EEPROM
 still holds (boxes in the field run 2.31; Rane's 2.0.1f2 driver carries 2.50), unless given
 `--force`. It writes only Rane's known images, and loads only Rane's bootstrap, unless given
 `--force`, and asks before it changes anything unless given `--yes`.
+
+It does only what it's told to by name, one action per run: `--update` writes the firmware; `--check`
+says what `--update` would do and changes nothing; `--backup-only` saves the EEPROM to a file and never
+writes it. (On a box with no firmware, `--backup-only` first loads Rane's bootstrap into the box's RAM to
+read the EEPROM, asking first: that changes the box's state until it is power-cycled, but not its EEPROM.
+So `--yes` and `--force` go with `--update` or `--backup-only`, never `--check`.) With no action,
+`sl3flash` prints its usage and does nothing.
 
 The protocol is in `docs/SL3-COMMANDS.md` ("Firmware storage and boot", and the ⚠ commands).
 
@@ -65,8 +72,8 @@ sudo tools/firmware/sl3-firmware-install.sh sl3-fw-out/sl3_*_firmware.bin
 make flash dump
 ./sl3dump sl3-eeprom-before.bin     # a backup of a running box's EEPROM
 ./sl3flash --check                  # check the images and the box; change nothing
-./sl3flash --backup-only            # save the EEPROM to sl3-eeprom-backup-<date>.bin; change nothing
-./sl3flash                          # write the firmware if the EEPROM doesn't already hold it (asks first)
+./sl3flash --backup-only            # save the EEPROM to sl3-eeprom-backup-<date>.bin; never writes it
+./sl3flash --update                 # write the firmware if the EEPROM doesn't already hold it (asks first)
 ./sl3dump --verify sl3-fw-out/eeprom-image-sl3.bin   # independent check of a running box's EEPROM
 ```
 

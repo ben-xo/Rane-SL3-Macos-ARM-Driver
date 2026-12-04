@@ -36,8 +36,10 @@ diagnostics and debug commands.
   happens". A box left after `0x17` without a `0x16` comes up with no firmware at its next power-up.
   Earlier notes on this box called `0x17` "probably firmware version": it is not.
 - **A wrong flash can brick the box beyond USB recovery.** The recovery then is writing the EEPROM chip
-  directly with a SOIC-8 clip and a programmer. `sl3flash` saves the EEPROM first and verifies the whole
-  image before it sends `0x16`; keep those guarantees in any change to it. It has updated an SL 3 from
+  directly with a SOIC-8 clip and a programmer. `sl3flash` writes only when told to by name
+  (`--update`; with no action it prints its usage and does nothing), saves the EEPROM first and verifies
+  the whole image before it sends `0x16`; keep those guarantees in any change to it. Never run it, even
+  to see its version, with a box attached unless that run is part of the plan. It has updated an SL 3 from
   firmware 2.31 to 2.50; it has not yet been run on a box with no firmware (Rane's loader path).
 - **Don't add gates the official software doesn't have.** The passthrough forwards these commands as
   Rane's driver does; protection belongs in documentation and in the tools, not in a driver-side filter.

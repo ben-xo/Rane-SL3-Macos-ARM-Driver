@@ -140,7 +140,7 @@ case $rc in
             "Control Panel puede quedar abierto; no cambies nada en el hasta que esto termine."
         # Yes is y in English and s (si) in Spanish: either is accepted in both.
         read -r -p "$(msg "Write the firmware to the SL 3 now? [y/N] " "Escribir el firmware en la SL 3 ahora? [s/N] ")" answer
-        if [[ "$answer" =~ ^[YySs] ]]; then "$FLASH" --yes; else msg "Nothing written." "No se ha escrito nada."; fi ;;
+        if [[ "$answer" =~ ^[YySs] ]]; then "$FLASH" --update --yes; else msg "Nothing written." "No se ha escrito nada."; fi ;;
     *)  msg "sl3flash could not check the box (see above); connect it and run this again." \
             "sl3flash no ha podido comprobar la SL 3 (ver arriba); conectala y vuelve a ejecutar esto."; exit 1 ;;
 esac
