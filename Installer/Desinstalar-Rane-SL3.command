@@ -25,7 +25,7 @@ msg() {
 }
 # <<< ui-lang
 
-clear
+clear 2>/dev/null || true
 echo "=========================================================="
 msg "   RANE SL3 DRIVER UNINSTALLER                            " \
     "   DESINSTALADOR DRIVER RANE SL3                          "
