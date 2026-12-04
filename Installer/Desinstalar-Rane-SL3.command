@@ -25,7 +25,7 @@ msg() {
 }
 # <<< ui-lang
 
-clear 2>/dev/null || true
+clear 2>/dev/null || true   # no screen to clear (TERM=dumb or none: sudo from a script, ssh) is no reason to stop
 echo "=========================================================="
 msg "   RANE SL3 DRIVER UNINSTALLER                            " \
     "   DESINSTALADOR DRIVER RANE SL3                          "
