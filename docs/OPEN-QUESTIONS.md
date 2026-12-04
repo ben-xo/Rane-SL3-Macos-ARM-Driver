@@ -75,11 +75,11 @@ naming its steps is added with it.
 | LDR-02 | Does the driver send Rane's loader only `0x01` and `0x0a` at connect, and never route it? | Yes [read: catalogue entries 34 and 35] | `docs/SL3-AUDIO-ENGINE.md:756-763`, `plugin/SL3Device.m:2016-2020` | unsafe: it needs the loader running on a box with no firmware |
 | LDR-03 | Does `make hwtest` stop early, saying why, for a box with no firmware or on the loader? | Yes [read] | `tools/hwtest.sh:79`, `tools/hwtest.sh:192-195`, `tools/hwtest.sh:226` | unsafe: as LDR-01 and LDR-02 |
 
-## SER: Serato DJ Pro 2.5.5
+## SERATO: Serato DJ Pro 2.5.5
 
 | ID | Question | Current belief | Used in | How a run answers it |
 |---|---|---|---|---|
-| SER-01 | What makes one capture millisecond go missing now and then with Serato DJ Pro 2.5.5? | [unknown]; not HID traffic [measured]; two capture completions out of order would show as this [inferred, not followed] | `docs/SL3-AUDIO-ENGINE.md:869-873` | guided: Serato playing for a while; the driver's log of capture gaps over the run |
+| SERATO-01 | What makes one capture millisecond go missing now and then with Serato DJ Pro 2.5.5? | [unknown]; not HID traffic [measured]; two capture completions out of order would show as this [inferred, not followed] | `docs/SL3-AUDIO-ENGINE.md:869-873` | guided: Serato playing for a while; the driver's log of capture gaps over the run |
 
 ## ENG: the audio engine
 
@@ -125,7 +125,7 @@ Kept for their IDs and where the answer is recorded:
 | FMT | 1 | 0 | 0 | 0 | 0 | 1 |
 | FW | 5 | 1 | 0 | 1 | 1 | 2 |
 | LDR | 3 | 0 | 0 | 0 | 3 | 0 |
-| SER | 1 | 0 | 1 | 0 | 0 | 0 |
+| SERATO | 1 | 0 | 1 | 0 | 0 | 0 |
 | ENG | 4 | 1 | 0 | 1 | 0 | 2 |
 | SYS | 4 | 2 | 1 | 1 | 0 | 0 |
 | **All** | **28** | **6** | **4** | **4** | **5** | **9** |
