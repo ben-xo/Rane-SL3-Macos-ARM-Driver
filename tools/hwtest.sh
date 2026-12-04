@@ -14,9 +14,19 @@
 #      rate, IO buffer sizes, the output volume and mute, the level meters, and in a debug build
 #      (installed with make install DEBUG=1) the glitch test under load, the early capture read and
 #      the fault hooks;
-#   3. unless --no-physical: steps for a person at the box (flip each deck's LINE/PHONO switch,
-#      sleep and wake the Mac, unplug and replug while idle and while a stream runs). The script prints what to do and waits
-#      until it sees the change, so nothing needs typing.
+#   3. unless --no-physical: steps for a person at the box (flip each deck's LINE/PHONO switch and back,
+#      sleep and wake the Mac, unplug and replug while idle and while a stream runs), all of them last,
+#      behind one gate. The script prints the whole sequence at the start and again at the gate, and
+#      waits at the gate until someone is at the box: Enter on this terminal, or `touch` the ready file
+#      it names. HWTEST_AT_BOX=1 skips the gate; HWTEST_GATE_WAIT (default 900 s) is how long it waits
+#      there before skipping the steps. After the gate, each step waits until it sees the change, so
+#      nothing more needs typing. The loopback cable can stay in throughout: the feedback through it
+#      while the decks are on thru stays in the cable and is harmless.
+#
+# Every instruction for a person is one line in the format shared by the SL and Sixty test scripts, for
+# a watcher to grep: `>>> [PROMPT <id> wait=<n>s] <text>` (or wait=none), with its hint always on the
+# next line. <id> is a stable step id (e.g. phys.replug.idle.unplug). HWTEST_WAIT (default 120 s) is each
+# step's wait. The prompts name the switches as the box labels them: AUX (1-2), LEFT (3-4), RIGHT (5-6).
 #
 # Exit status 0 = nothing failed. The full output goes to a log file, named at the end.
 set -u
@@ -31,6 +41,8 @@ OTHER=$(( LOOP % 2 ? LOOP + 1 : LOOP - 1 ))   # the other side of the same deck,
 DECKS=("Aux" "Left Deck" "Right Deck")
 LOOP_DECK=${DECKS[$(( (LOOP - 1) / 2 ))]}     # the deck the loopback is on (channels 1-2, 3-4, 5-6)
 WAIT_S=${HWTEST_WAIT:-120}          # how long to wait for a physical step
+GATE_S=${HWTEST_GATE_WAIT:-900}     # how long the gate waits for someone at the box
+READY_FILE="${TMPDIR:-/tmp}"; READY_FILE="${READY_FILE%/}/sl3-hwtest-ready"   # `touch` it to pass the gate
 
 LOOPBACK=0; PHYSICAL=1
 for a in "$@"; do
@@ -78,6 +90,53 @@ wait_until() {   # <description> <command...>: poll every half second, up to WAI
 }
 not() { ! "$@"; }
 running() { echo "      ... $1"; }   # before a test that takes a while, so the script never looks stuck
+# <id> <instruction> [seconds|none] [hint]: one instruction for the person at the box, in the shared prompt
+# format, and always its hint on the next line (by default: nothing to type, the run sees the change).
+act() {
+    local w=${3:-$WAIT_S}
+    [ "$w" = none ] || w="${w}s"
+    printf '>>> [PROMPT %s wait=%s] %s\n' "$1" "$w" "$2"
+    printf '    (%s)\n' "${4:-nothing to type: the run carries on when it sees the change}"
+}
+
+# <id> <instruction> <seconds>: an instruction the run can't see done, answered by Enter on this terminal
+# or by touching the ready file. 0 = answered, 1 = no answer within the wait.
+ack_wait() {
+    rm -f "$READY_FILE"
+    act "$1" "$2" "$3" "answer: press Enter here, or run: touch $READY_FILE"
+    local t=0
+    while [ $t -lt "$3" ]; do
+        [ -e "$READY_FILE" ] && { rm -f "$READY_FILE"; return 0; }
+        if [ -t 0 ]; then read -r -t 1 && return 0; else sleep 1; fi
+        t=$((t + 1))
+    done
+    return 1
+}
+
+# The box's own labels, for the prompts: the sockets are printed AUX (1/2), LEFT (3/4) and RIGHT (5/6),
+# but the LINE/PHONO switches only 1-2, 3-4 and 5-6, so a prompt names both. <deck as sl3panel names it>
+switch_label() {
+    case "$1" in Aux) echo "AUX (1-2)" ;; "Left Deck") echo "LEFT (3-4)" ;; "Right Deck") echo "RIGHT (5-6)" ;; esac
+}
+switch_id() { case "$1" in Aux) echo aux ;; "Left Deck") echo left ;; "Right Deck") echo right ;; esac; }
+
+# The steps at the box, in order, as one list: printed at the start and at the gate.
+physical_plan() {
+    echo "   Steps at the box, at the end of the run (each waits up to ${WAIT_S} s; about 3 min in all):"
+    echo "     1. Each LINE/PHONO switch in turn, AUX (1-2), LEFT (3-4), RIGHT (5-6): to the other position;"
+    echo "        when asked, back. (The loopback cable can stay in.)"
+    echo "     2. Put the Mac to sleep (Apple menu > Sleep), wait about 15 s (the SL 3's yellow light goes"
+    echo "        off), then wake it."
+    echo "     3. Unplug the SL 3's USB cable; when asked, plug it back in."
+    echo "     4. The same again, while a stream runs."
+}
+
+# Wait until someone is at the box: Enter on this terminal, or the ready file. 0 = go, 1 = nobody came.
+at_box_gate() {
+    [ "${HWTEST_AT_BOX:-0}" = 1 ] && return 0
+    physical_plan
+    ack_wait phys.gate "Ready at the box? The steps above follow, one at a time." "$GATE_S"
+}
 
 driver_log_since() {   # <start time> <grep pattern>: the driver's log lines since then
     sleep 1
@@ -166,6 +225,11 @@ fi
 if "$B/sl3dbg" errpkts 0 >/dev/null 2>&1; then BUILD=debug; else BUILD=release; fi
 echo "driver: $BUILD build; firmware $(field 'Firmware Ver')"
 [ $BUILD = release ] && echo "(the debug-only tests will be skipped: make install DEBUG=1 installs a debug build)"
+if [ $PHYSICAL = 1 ]; then
+    echo
+    physical_plan
+    echo "   Everything before them runs by itself; the run stops at a gate before step 1."
+fi
 echo
 
 # ---------------------------------------------------------------------------- 1. the box only
@@ -283,8 +347,7 @@ else
     # one disturbs its neighbour, so the switches must be left alone while the tests play).
     line_steady() { input_is LINE && sleep 2 && input_is LINE; }
     if ! input_is LINE; then
-        echo "   >>> Set the $LOOP_DECK's LINE/PHONO switch on the box to LINE, then leave the switches alone"
-        echo "       until the loopback tests have finished."
+        act loop.switch.line "Set the $(switch_label "$LOOP_DECK") LINE/PHONO switch on the box to LINE, then leave the switches alone until the loopback tests have finished."
         wait_until "the switch steady on LINE" line_steady
     fi
 
@@ -519,18 +582,23 @@ else
         record SKIP "fault hook: errored capture packets" "release build (make install DEBUG=1)"
     fi
     [ $have_volume = 1 ] && restore_volume
-    # With nothing streaming the decks are on analogue thru, which connects each deck's input to its output
-    # inside the box: with the loopback cable still in, that is a feedback loop (the overload light comes on).
-    echo "   >>> Unplug the loopback cable now: with the deck on thru it makes a feedback loop (the overload light comes on)."
+    # The loopback cable can stay in. With nothing streaming the decks are on analogue thru, which
+    # connects each deck's input to its output inside the box, so the cable makes a feedback loop: it
+    # stays inside the cable, nothing is audible, and only the box's overload light shows it.
 fi
 echo
 
 # ---------------------------------------------------------------------------- 3. physical steps
 
 echo "== 3. steps at the box"
+PHYSICAL_TESTS=("LINE/PHONO switches reported" "thru and rate after the Mac sleeps" "unplug and replug, idle" "volume and mute survive a replug" "unplug and replug, mid-stream")
+if [ $PHYSICAL = 1 ] && ! at_box_gate; then
+    echo "      nobody at the box within ${GATE_S} s: skipping its steps"
+    PHYSICAL=0; SKIP_WHY="nobody at the box within ${GATE_S} s"
+fi
 if [ $PHYSICAL = 0 ]; then
-    for t in "LINE/PHONO switches reported" "thru and rate after the Mac sleeps" "unplug and replug, idle" "volume and mute survive a replug" "unplug and replug, mid-stream"; do
-        record SKIP "$t" "--no-physical"
+    for t in "${PHYSICAL_TESTS[@]}"; do
+        record SKIP "$t" "${SKIP_WHY:---no-physical}"
     done
 else
     # The LINE/PHONO switches, one per deck: the status must follow each both ways, and only that
@@ -541,12 +609,12 @@ else
         first=$(deck_input_is "$deck" PHONO && echo LINE || echo PHONO)
         second=$([ $first = PHONO ] && echo LINE || echo PHONO)
         before=$(status | grep -E '^  (Aux|Left Deck|Right Deck) *:' | grep -v "^  $deck *:" | cut -c1-24)
-        echo "   >>> Flip the $deck's LINE/PHONO switch to $first."
+        act "phys.switch.$(switch_id "$deck").flip" "Flip the $(switch_label "$deck") LINE/PHONO switch to $first."
         if wait_until "the $deck on $first" deck_input_is "$deck" $first; then
             sleep 1   # the box doesn't debounce: a neighbouring deck can read PHONO for ~0.2 s mid-flip
             others=$(status | grep -E '^  (Aux|Left Deck|Right Deck) *:' | grep -v "^  $deck *:" | cut -c1-24)
             [ "$others" = "$before" ] || { ok=0; detail="$detail $deck moved another deck's;"; }
-            echo "   >>> Flip it back to $second."
+            act "phys.switch.$(switch_id "$deck").back" "Flip the $(switch_label "$deck") switch back to $second."
             wait_until "the $deck on $second" deck_input_is "$deck" $second || { ok=0; detail="$detail $deck not seen back on $second;"; }
         else
             ok=0; detail="$detail $deck not seen on $first;"
@@ -565,7 +633,7 @@ else
     else
         pm_events() { pmset -g log | grep -E '^[0-9-]+ [0-9:]+ [+-][0-9]{4} (Sleep|Wake) {2,}' | cut -c27-31; }
         sleeps0=$(pm_events | grep -c Sleep)
-        echo "   >>> Put the Mac to sleep (Apple menu > Sleep). Wait about 15 s (the SL 3's yellow light goes off), then wake it."
+        act phys.sleep "Put the Mac to sleep (Apple menu > Sleep). Wait about 15 s (the SL 3's yellow light goes off), then wake it."
         slept=0
         for i in $(seq 1 $((WAIT_S / 2))); do
             sleep 2; ev=$(pm_events)
@@ -596,9 +664,9 @@ else
     else
         have_volume=0
     fi
-    echo "   >>> Unplug the SL 3's USB cable."
+    act phys.replug.idle.unplug "Unplug the SL 3's USB cable."
     if wait_until "the box to go" not connected; then
-        echo "   >>> Plug it back in."
+        act phys.replug.idle.plug "Plug it back in."
         if wait_until "the box to return" connected && wait_until "every deck on thru" all_thru; then
             record PASS "unplug and replug, idle"
             if [ $have_volume = 1 ]; then
@@ -624,13 +692,14 @@ else
     # stream starts after the replug.
     caud=$(pgrep -x coreaudiod)
     start=$(now)
-    "$B/chrec" "$DEV" 60 "${TMPDIR:-/tmp}/sl3-hwtest-chrec.wav" >/dev/null 2>&1 &
+    # The stream lasts as long as the prompt waits, so an unplug at any time within the wait is seen.
+    "$B/chrec" "$DEV" $((WAIT_S + 10)) "${TMPDIR:-/tmp}/sl3-hwtest-chrec.wav" >/dev/null 2>&1 &
     rec=$!
     sleep 2
-    echo "   >>> A stream is running: unplug the SL 3's USB cable."
+    act phys.replug.stream.unplug "A stream is running: unplug the SL 3's USB cable."
     if wait_until "the box to go" not connected; then
         kill $rec 2>/dev/null; wait $rec 2>/dev/null
-        echo "   >>> Plug it back in."
+        act phys.replug.stream.plug "Plug it back in."
         wait_until "the box to return" connected && wait_until "every deck on thru" all_thru
         back=$?
         # A new stream after the replug.
