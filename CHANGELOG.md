@@ -18,6 +18,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - hwtest checks its 1000 status reads after its two replugs, once the steps at the box are over (">>> That's all the steps at the box."), not between the replugs, where the person waited for them.
 
 ### Fixed
+- `sl3panel` with no SL 3 on USB says "No SL 3 connected." without calling CoreAudio, so it never waits on a slow coreaudiod or adds to its load; the output and exit code are as before (from the SL 2's bf3e6bc).
 - Playback: a channel whose data from a client isn't audio (not a number, or beyond +24 dBFS) is silenced for that IO buffer, before the volume and the meters, not clipped to a full-scale buzz; the driver logs one line at stream stop if it muted any. Serato DJ Pro 2.5.5, left running across a rate change, has sent such data (seen on the SL 4). `make mixtest` checks it on the host (from the SL 2's f46a944).
 - The install, uninstall and firmware commands, `README.txt`, `LEEME.txt` and the README say to approve it when macOS asks (with your Mac's password or Touch ID), not to type a password: with Touch ID set up for `sudo`, there is no password to type.
 - The instructions, the test kit and hwtest give only times measured in real runs: hwtest's progress lines take each test's time from a validation run's driver log ("IO buffer sizes" took 57 s, not "about 2 min"), and the kit, not yet timed on this model, says so instead of "about 10 minutes".

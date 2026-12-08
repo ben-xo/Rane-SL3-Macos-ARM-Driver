@@ -293,13 +293,16 @@ int main(int argc, const char *argv[]) {
             printf("sl3panel %s\n", SL3_VERSION);
             return 0;
         }
-        /* Find the driver's device; without it, say whether a box is attached at all. */
+        /* No box on USB: say so before any CoreAudio call, so a run with no box never waits on coreaudiod
+           or adds to its load (a slow or flooded coreaudiod can hold a client's first call for minutes). */
+        if (!sl3_on_usb()) {
+            printf("No SL 3 connected.\n");
+            return 1;
+        }
+        /* Find the driver's device; without it, say why. */
         AudioObjectID dev = sl3h_find_device();
         if (dev == kAudioObjectUnknown) {
-            if (sl3_on_usb())
-                printf("Error: an SL 3 is connected, but the SL 3 CoreAudio driver is not loaded in coreaudiod.\n");
-            else
-                printf("No SL 3 connected.\n");
+            printf("Error: an SL 3 is connected, but the SL 3 CoreAudio driver is not loaded in coreaudiod.\n");
             return 1;
         }
         /* No command, or "status": print the status. */
