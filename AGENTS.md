@@ -184,12 +184,15 @@ the design:
   each step names its question IDs. A new question takes a row there first, then a kit step if a tester can
   answer it safely. Its shared parts are the same in every SL driver's kit; the SL 3's own steps are in each
   script's device block.
-- **A validation run is one command:** `make validate` (`tools/validate.sh`), which asks for the loopback cable first
-  (LEFT (3-4) Out L to LEFT (3-4) In L), with the package installed once before. It captures the driver's log with a periodic sync itself, installs the
-  debug build and then the release package (one sudo prompt), runs hwtest at both rates, the extra checks
-  (`restartcheck.sh`, `stopstress.sh`, `ratechange-thru.sh`, `sl3flash --check`) and the package checks,
-  ends with the steps at the box, and prints one summary to paste. `--package <pkg>` tests a given package;
-  `--serato` adds a Serato DJ Pro 2.5.5 step; `SL3_EEPROM_IMAGE=<image>` first checks the EEPROM against it.
+- **A validation run is one command:** `make validate` (`tools/validate.sh`), with the package installed once
+  before. It opens with the setup (the loopback cable from LEFT (3-4) Out L to LEFT (3-4) In L, the LEFT (3-4)
+  LINE/PHONO switch on LINE) and when you're needed, from measured times, waits for ENTER, and checks the setup
+  from the box's reports and a tone's level before going on. It captures the driver's log with a periodic sync
+  itself, installs the debug build and then the release package (it asks for administrator approval once), runs
+  hwtest at both rates, the extra checks (`restartcheck.sh`, `stopstress.sh`, `ratechange-thru.sh`, `sl3flash
+  --check`) and the package checks, ends with the steps at the box, and prints one summary to paste. `--package
+  <pkg>` tests a given package; `--serato` adds a Serato DJ Pro 2.5.5 step; `SL3_EEPROM_IMAGE=<image>` first
+  checks the EEPROM against it.
 - **During hardware runs, stream the driver's log to a file on disk.** A kernel panic loses the log
   held in memory, and with it the last seconds before the panic. For example, in one terminal:
   `script -q -F sl3.log /usr/bin/log stream --level debug --predicate 'subsystem == "com.rane.sl3"'`,

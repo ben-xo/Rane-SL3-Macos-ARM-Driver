@@ -4,6 +4,13 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
+### Fixed
+- The install, uninstall and firmware commands, `README.txt`, `LEEME.txt` and the README say to approve it when macOS asks (with your Mac's password or Touch ID), not to type a password: with Touch ID set up for `sudo`, there is no password to type.
+
+### Changed
+- `make validate` (`tools/validate.sh`), which asks for administrator approval once, opens with the setup (the loopback cable and the LEFT (3-4) LINE/PHONO switch) and when you're needed, from a measured run's times, and waits for ENTER; then it checks the setup, from the switch the box reports and the level of a tone through the loopback, and says what to change until it's right. Each step's line gives the time it started.
+- hwtest checks its 1000 status reads after its two replugs, once the steps at the box are over (">>> That's all the steps at the box."), not between the replugs, where the person waited for them.
+
 ## [1.4.4] — 2026-12-08
 
 ### Added
