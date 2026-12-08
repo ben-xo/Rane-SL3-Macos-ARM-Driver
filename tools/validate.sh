@@ -1,8 +1,12 @@
 #!/bin/bash
 # validate.sh [--package <pkg>] [--serato] [--no-physical] — a whole validation pass of this checkout on the
 # box, in one terminal window with one sudo prompt (docs/TEST-DESIGN.md, goal 1a). Before running it: the box
-# attached and the driver's package installed once; it asks for the loopback cable (LOOPBACK below) first. It
-# stops early, saying why, if the box isn't attached.
+# attached and the driver's package installed once. It stops early, saying why, if the box isn't attached.
+#   0. A prologue: the setup (LOOPBACK below) and when the person is needed (after AT_BOX_AFTER_MIN min, for
+#      AT_BOX_FOR_MIN, of RUN_MIN in all: minutes from a measured run, if any, rounded as docs/PHRASES.md
+#      says), confirmed with ENTER, then the one sudo prompt. Once the tools are built, the setup is checked: what the box reports
+#      of it (setup_reported), and the loop's gain while a tone plays (no cable, or a preamp in the loop);
+#      anything wrong is said as an instruction and measured again until it's right.
 #   1. It captures the driver's log to disk with a periodic sync, from first to last.
 #   2. The debug build: built and installed (checked against the build), then hwtest with the loopback at the
 #      box's rate and at the other rate, and the extra checks below (stress, rate changes).
@@ -14,6 +18,7 @@
 #      off thru while it ran and back on thru about 1 s after it stopped.
 #   5. The driver's log is checked, and one summary is printed: every step, each failure with its reason,
 #      what wasn't tested and why, and the test configuration, ready to paste.
+# Each step's line gives its number and the time it started, so the times above can be measured again.
 # Everything goes to build/validate-<date>-<time>/ too: this run's output, each step's, and the driver's log.
 # Exit status: 0 = nothing failed, 1 = something failed, 2 = not run (the box or the driver isn't there).
 set -u
@@ -34,6 +39,31 @@ TOOLS="panel apitest latency dump flash"     # make targets built first, before 
 PANEL=./sl3panel                             # the status tool (make panel): "Driver Build : release|DEBUG"
 RATES="48000 44100"                          # the box's rates
 LOOPBACK="a cable from LEFT (3-4) Out L to LEFT (3-4) In L, with the LEFT (3-4) LINE/PHONO switch on LINE"
+LOOP_CH=3                                    # the looped-back channel (LEFT (3-4) L), for the setup check
+# The setup check plays sinetest's tone (-8 dB) on LOOP_CH and reads the driver's meters: the loop's gain is
+# the input's peak minus the output's (the output meter reads after the driver's volume, so the volume
+# setting doesn't matter). Measured in build/validate-20261208-190118 (SL 3, LEFT (3-4) on LINE, 2026-12-08),
+# hwtest's "level meters": in -8.0, out -8.0 dB at 44.1 kHz and in -8.1, out -8.0 dB at 48 kHz, a gain of
+# 0.0 and -0.1 dB; an input with nothing in it read -86 dB or lower. A gain above the LINE range means a
+# preamp is in the loop: the LEFT (3-4) switch on PHONO.
+LOOP_GAIN_CD="-3 3"                          # the gain through the loopback on LINE, in dB: lowest and highest
+LOOP_GAIN_NONE=-40                           # a gain at or below this: no cable
+LOUD_FIX="Set the LEFT (3-4) LINE/PHONO switch to LINE."   # what to do about a gain above the LINE range
+# What the box reports of the setup, if it can: "<what is wrong>|<what to do>", or nothing when it's right.
+# The SL 3 reports each deck's LINE/PHONO switch (sl3panel status: "  Left Deck : PHONO"); the loop is LEFT (3-4).
+setup_reported() {
+    "$PANEL" status 2>/dev/null | grep -qE '^  Left Deck *: PHONO' &&
+        echo "the LEFT (3-4) LINE/PHONO switch is on PHONO, which clips the loopback's tones|Set the LEFT (3-4) LINE/PHONO switch to LINE."
+}
+# When the person is needed, measured in build/validate-20261208-190118 (SL 3, 48 kHz, 2026-12-08), in minutes
+# from the run's start (19:01:18): the steps at the box began 16.6 min in (19:17:54, when the release package's
+# hwtest finished its automatic tests), took 2.5 min (to 19:20:23, with a person who was waiting), and the run
+# ended 20.1 min in (19:21:22). Of the 2.5 min, about 0.7 min were hwtest's 1000 status reads, with the volume
+# check before them (19:19:24 to 19:20:06), which now run after the last step at the box: 1.8 min at the box.
+# The prologue rounds them (about_min); "" for all three: not yet timed.
+AT_BOX_AFTER_MIN=16.6
+AT_BOX_FOR_MIN=1.8
+RUN_MIN=20.1
 RTLAT_ARGS=(3 3 20 48)                       # rtlat's out channel, in channel, clicks and IO buffer
 RTLAT_REF="8.5 ms"                           # the round trip measured at that buffer, to compare with
 # Commands run first; any failure stops the run. With SL3_EEPROM_IMAGE set to an image of the box's EEPROM
@@ -90,6 +120,9 @@ wait_box() {   # up to 60 s for the driver to have the box again (after an insta
 now() { date '+%Y-%m-%d %H:%M:%S'; }
 # One instruction for the person at the box, in the shared prompt format (TEST-DESIGN.md, goals 5 and 6).
 act() { printf '>>> %s\n    (waits up to %s s for the change; %s)\n' "$2" "$3" "$1"; }
+# A time in minutes (decimals allowed) as docs/PHRASES.md section 2 gives it: "about <N> min", rounded to the
+# nearest, or "about <N> s" under 2 min.
+about_min() { awk -v m="$1" 'BEGIN { if (m < 2) printf "about %d s\n", m * 60 + 0.5; else printf "about %d min\n", m + 0.5 }'; }
 
 RESULTS=()    # "<PASS|FAIL|SKIP> US <step> US <detail>", in order: US (\x1f) can't be in a command, as | can
 US=$'\x1f'
@@ -98,13 +131,14 @@ result() {
     printf '%-7s %s%s\n' "$1" "$2" "${3:+  ($3)}"
 }
 # <step> <command...>: run a step, its output shown and kept in the run folder; exit 0 PASS, 2 NOT RUN (SKIP),
-# anything else FAIL. The detail is its last line that isn't PASS or FAIL.
+# anything else FAIL. The detail is its last line that isn't PASS or FAIL. Its first line gives its number and
+# the time it started.
 NSTEP=0
 step() {
     local name=$1; shift
     NSTEP=$((NSTEP + 1))
     local out; out="$RUN/$(printf '%02d' $NSTEP)-$(printf '%s' "$name" | tr -cs 'A-Za-z0-9' '-' | sed 's/-$//').txt"
-    echo "--- $name"
+    echo "--- $NSTEP. $(date '+%H:%M:%S') $name"
     "$@" 2>&1 | tee "$out"
     local rc=${PIPESTATUS[0]}
     local detail; detail=$(grep -vE '^(PASS|FAIL)$' "$out" | grep -v '^ *$' | tail -1 | cut -c1-160)
@@ -150,10 +184,13 @@ log_since() {
         t = substr($1 " " $2, 1, 26); if (substr(t, 1, 19) < s) next; m = $0; sub(/.*\] \[[A-Z0-9]+\] /, "", m); print t "  " m }'
 }
 
-# The debug install: the installed binary is the build's, signatures stripped (install-*.sh signs it).
+# The debug install: the installed binary is the build's, signatures stripped (install-*.sh signs it). The build's
+# copy is signed the same way first: signing a slice the linker left unsigned (x86_64) can grow its __LINKEDIT,
+# and stripping the signature doesn't shrink it back, so an unsigned build and its signed install would differ.
 check_debug_install() {
     local inst="/Library/Audio/Plug-Ins/HAL/$BUNDLE/Contents/MacOS/$DRIVER"
     cp "$DRIVER" "$RUN/built.bin" && cp "$inst" "$RUN/installed.bin" || { echo "could not read $inst"; return 1; }
+    codesign --force --sign - "$RUN/built.bin" 2>/dev/null
     codesign --remove-signature "$RUN/built.bin" 2>/dev/null; codesign --remove-signature "$RUN/installed.bin" 2>/dev/null
     if ! cmp -s "$RUN/built.bin" "$RUN/installed.bin"; then echo "the installed $DRIVER isn't this build"; return 1; fi
     rm -f "$RUN/built.bin" "$RUN/installed.bin"
@@ -221,6 +258,61 @@ check_serato() {
     [ "$2" = 1 ] || { echo "$2 thru restore(s) after its last stop, not 1"; return 1; }
     echo "decks kept off thru while $SERATO ran; thru restored once after it stopped ($(echo "$lines" | tail -2 | cut -c12-23 | tr '\n' ' '))"
 }
+# The loop's gain, in dB, while sinetest plays its tone on LOOP_CH and listens on LOOP_IN (LOOP_CH if the
+# device sets none): the input's peak minus the output's, from the driver's meters, whose line gives the
+# inputs and then, after ", out", the outputs (as many each way as the device has). "noout" if the output's
+# meter didn't see the tone (the box muted, no stream, or a driver without the meters).
+loop_gain() {
+    local m p
+    "$B/sinetest" "$BOX" "$LOOP_CH" "${LOOP_IN:-$LOOP_CH}" 3 >/dev/null 2>&1 &
+    p=$!
+    sleep 1
+    m=$("$B/meters" "$BOX" 1 2>/dev/null)
+    wait "$p" 2>/dev/null
+    echo "$m" | awk -v co="$LOOP_CH" -v ci="${LOOP_IN:-$LOOP_CH}" '{ sub(/ dB$/, "")
+        if (split($0, h, ", out ") != 2) { print "noout"; exit }
+        sub(/^in /, "", h[1]); split(h[1], in_, " "); split(h[2], out_, " ")
+        i = in_[ci]; o = out_[co]
+        if (o == "" || o == "-inf" || o + 0 < -40) { print "noout"; exit }
+        if (i == "" || i == "-inf") i = -200
+        printf "%.1f\n", i - o }'
+}
+# The setup as it is now, one line: "OK|<detail>", "<what is wrong>|<what to do>", or "SKIP|<why>" if it
+# can't be measured. What the box reports comes first, then the loop's gain against the device's ranges.
+setup_now() {
+    local r g lo hi
+    r=$(setup_reported 2>/dev/null)
+    [ -n "$r" ] && { echo "$r"; return; }
+    g=$(loop_gain)
+    read -r lo hi <<< "$LOOP_GAIN_CD"
+    if [ "$g" = noout ]; then echo "SKIP|the tone didn't show on the $BOX's output meter (the $BOX muted, or a driver without meters)"
+    elif awk -v g="$g" -v n="$LOOP_GAIN_NONE" 'BEGIN { exit !(g <= n) }'; then
+        echo "no signal through the loopback (gain $g dB)|Connect $LOOPBACK."
+    elif awk -v g="$g" -v l="$lo" 'BEGIN { exit !(g < l) }'; then
+        echo "a weak signal through the loopback (gain $g dB, not $lo to $hi dB)|Check $LOOPBACK."
+    elif [ -n "$LOUD_FIX" ] && awk -v g="$g" -v h="$hi" 'BEGIN { exit !(g > h) }'; then
+        echo "the loopback is louder than it should be (gain $g dB, not $lo to $hi dB)|$LOUD_FIX"
+    else echo "OK|gain $g dB through the loopback (expected $lo to $hi dB)"
+    fi
+}
+# The setup checked, before anything installs: each problem said once as an instruction, in the shared prompt
+# format, and measured again every few seconds until it's right, for up to SETUP_WAIT_S.
+SETUP_WAIT_S=300
+check_setup() {
+    local now what fix said="" t0=$SECONDS
+    while :; do
+        now=$(setup_now); what=${now%%|*}; fix=${now#*|}
+        case $what in
+            OK) echo "the setup is right: $fix"; return 0 ;;
+            SKIP) echo "not run: $fix"; return 2 ;;
+        esac
+        if [ "$what" != "$said" ]; then
+            act validate.setup.fix "$fix" "$SETUP_WAIT_S"; echo "    (found: $what)"; said=$what
+        fi
+        [ $((SECONDS - t0)) -ge $SETUP_WAIT_S ] && { echo "still $what after $SETUP_WAIT_S s"; return 1; }
+        sleep 2
+    done
+}
 
 # ------------------------------------------------------------------------------------------- before anything
 
@@ -241,9 +333,33 @@ exec > >(tee "$RUN/validate.txt") 2>&1
 echo "$BOX validation, $(date); this checkout at $(git rev-parse --short HEAD 2>/dev/null)$(git diff --quiet 2>/dev/null || echo ' (with local changes)'), version $VERSION"
 echo "Run folder: $RUN"
 
-# The loopback cable, asked for before the one sudo prompt, so nothing plays until it is in: sudo -k first, so
-# the password prompt always comes. sudo is then kept alive for the run, and dropped at the end.
-printf '>>> Connect %s.\n    (then type your Mac'\''s password below to start; validate.loopback)\n' "$LOOPBACK"
+# The prologue: when the person is needed (times from the measured run in the device block), then the setup,
+# confirmed with ENTER: the run's one wait for a key, since it confirms the setup (the steps at the box wait
+# for their changes). The release package's hwtest is step K when every step runs: the tools, the
+# pre-checks, the setup, the debug build installed and checked, its hwtest, the extra checks, its other-rate
+# hwtest, the package built (unless --package), installed and checked, and the round trip.
+K=$((1 + ${#PRE_CHECKS[@]} + 1 + 2 + 1 + ${#EXTRA_CHECKS[@]} + ($(echo $RATES | wc -w) > 1 ? 1 : 0) + (${#PACKAGE} > 0 ? 0 : 1) + 3 + 1))
+echo
+if [ $PHYSICAL = 1 ] && [ -n "$RUN_MIN" ]; then
+    echo "When you're needed (times from a measured run): after ENTER below, it asks for administrator approval once,"
+    echo "checks the setup, and then works by itself. The steps at the box start after $(about_min "$AT_BOX_AFTER_MIN"), in"
+    echo "step $K (hwtest on the release package), and take $(about_min "$AT_BOX_FOR_MIN"). The whole run takes $(about_min "$RUN_MIN")."
+elif [ $PHYSICAL = 1 ]; then
+    echo "When you're needed: after ENTER below, it asks for administrator approval once, checks the setup, and then"
+    echo "works by itself until the steps at the box, in step $K (hwtest on the release package). How long it takes is"
+    echo "not yet timed on this model."
+elif [ -n "$RUN_MIN" ]; then
+    echo "No steps at the box (--no-physical): after ENTER below, it asks for administrator approval once, checks the"
+    echo "setup, and then works by itself for $(about_min "$(awk -v r="$RUN_MIN" -v f="$AT_BOX_FOR_MIN" 'BEGIN { print r - f }')") (times from a measured run)."
+else
+    echo "No steps at the box (--no-physical): after ENTER below, it asks for administrator approval once, checks the"
+    echo "setup, and then works by itself. How long it takes is not yet timed on this model."
+fi
+[ $SERATO_STEP = 1 ] && echo "Then, last, the $SERATO step: open $SERATO and quit it when asked."
+printf '>>> Connect %s.\n    (press ENTER when it'\''s set up; validate.setup)\n' "$LOOPBACK"
+read -r _ || true      # at the end of input (no terminal), go on: the setup check still measures it
+# The one sudo prompt: sudo -k first, so it always comes. sudo is then kept alive for the run, and dropped at
+# the end.
 sudo -k
 sudo -v || { echo "not run: sudo is needed to install the driver"; exit 2; }
 ( while kill -0 $$ 2>/dev/null; do sudo -n true 2>/dev/null; sleep 30; done ) &
@@ -257,9 +373,15 @@ cleanup() {
 trap cleanup EXIT
 capture_start
 
-# The tools the steps use, then the pre-checks, if the device has any: each must pass, or nothing else runs.
+# The tools the steps use, the setup checked (the loopback, and what the box reports), then the pre-checks, if
+# the device has any: each must pass, or nothing else runs. A setup that can't be measured is said and
+# passed over.
 build_tools() { make $TOOLS && echo "make $TOOLS: built"; }
 step "tools built" build_tools || STOPPED=1
+if [ -z "${STOPPED:-}" ]; then
+    step "setup checked" check_setup
+    [ $? = 1 ] && { echo "stopping: the setup isn't right"; STOPPED=1; }
+fi
 for c in "${PRE_CHECKS[@]+"${PRE_CHECKS[@]}"}"; do
     [ -n "${STOPPED:-}" ] && break
     step "pre-check: $c" bash -c "$c" || { echo "stopping: a pre-check didn't pass"; STOPPED=1; break; }
@@ -281,7 +403,8 @@ if [ -z "${STOPPED:-}" ]; then
             hwtest_step "debug build, $other Hz" --loopback --no-physical
             "$B/setrate" "$BOX" "$ORIG_RATE" >/dev/null 2>&1
         else
-            result SKIP "hwtest, debug build, the other rate" "could not set the other rate"
+            # A counted step, so the steps' numbers (and the prologue's K) don't depend on the box.
+            step "hwtest, debug build, the other rate" bash -c 'echo "not run: could not set the other rate"; exit 2'
         fi
     else
         result FAIL "debug build installed" "the box didn't come back within 60 s of the install"
