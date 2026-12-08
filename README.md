@@ -129,23 +129,6 @@ Cuatro proyectos distintos, uno por familia de equipos Rane: instala el del tuyo
 
 ---
 
-### 🛠️ Compilar desde el código fuente / Build from Source
-Requires Xcode Command Line Tools (`xcode-select --install`):
-```bash
-make            # the driver, Sl3Api, sl3panel, sl3dump, sl3flash and the SL 3 Control Panel app
-make install    # install a built driver over the installed package (DEBUG=1 for a debug build)
-make package    # the installer package and zip, into build/
-make hwtest ARGS="--loopback"   # the hardware tests (see tools/latency/README.md)
-```
-* `plugin/SL3Device.m`: the CoreAudio HAL AudioServerPlugIn (`SL3Device.driver`), driving the box over IOUSBHost.
-* `tools/Sl3Api.m`: replacement `Sl3Api.framework`, matching Rane's 2.0.1f2, for Serato DJ Pro 2.5.5.
-* `tools/sl3panel.m`, `tools/controlpanel/`: status and control, in Terminal and as an app.
-* `tools/firmware/`, `tools/sl3dump.m`: firmware extraction from Rane's driver, over-USB flashing (tested updating an SL 3 from 2.31 to 2.50), EEPROM backup; `Installer/Update-Firmware.command` downloads Rane's driver and does the whole update.
-* `tools/latency/`, `tools/hwtest.sh`: latency, glitch and hardware tests.
-* Docs: `docs/SL3-AUDIO-ENGINE.md` (design and bug catalogue), `docs/SL3-COMMANDS.md` (the box's protocol), `AGENTS.md` (for contributors).
-
----
-
 ### 🙌 Créditos y Licencia / Credits & License
 * **Idea original, puente Serato (`Sl3Api.framework`), utilidad `sl3panel` e instalador macOS Universal:** **pepelee (PPLEE)** — Instagram: [@pepeleedj](https://www.instagram.com/pepeleedj/)
 * **Motor de audio de baja latencia (del driver de la SL 2), controles de volumen/mute, `SL 3 Control Panel.app`, herramientas de firmware, pruebas de hardware y documentación del protocolo:** **Ben XO** — GitHub: [@ben-xo](https://github.com/ben-xo)
