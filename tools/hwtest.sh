@@ -240,11 +240,23 @@ else
     echo "driver host: \"Core Audio Driver ($DRIVER_BUNDLE)\", pid $hp"
 fi
 [ $BUILD = release ] && echo "(the debug-only tests will be skipped: make install DEBUG=1 installs a debug build)"
+# When the person is needed, measured in build/validate-20261208-190118 (SL 3, 48 kHz, 2026-12-08): with
+# --loopback, the release package's steps at the box began 2.9 min in (19:15:00 to 19:17:54) and took 2.5 min, of
+# which about 0.7 min were the volume check and the 1000 status reads (19:19:24 to 19:20:06), which now run
+# after the last step: about 1.8 min at the box. The debug build's automatic tests took 4.9 min (19:03:01 to
+# 19:07:58, and the same at 44.1 kHz). Without --loopback the automatic part is shorter, and hasn't been timed.
+if [ $PHYSICAL = 1 ]; then
+    if [ $LOOPBACK = 1 ]; then
+        echo "The steps at the box come last, in step 3: after about $([ $BUILD = release ] && echo 3 || echo 5) min of automatic tests. They take about 2 min."
+    else
+        echo "The steps at the box come last, in step 3, after the automatic tests. They take about 2 min."
+    fi
+fi
 echo
 
 # ---------------------------------------------------------------------------- 1. the box only
 
-echo "== 1. box attached, nothing else"
+echo "  == Step 1. box attached, nothing else ($(date +%H:%M:%S))"
 
 # The status: connected, the running firmware's version (not the firmware loader's 2.25), a high-speed
 # link, and every deck's switch and output source reported.
@@ -346,7 +358,7 @@ echo
 
 # ---------------------------------------------------------------------------- 2. loopback
 
-echo "== 2. loopback cable"
+echo "  == Step 2. loopback cable ($(date +%H:%M:%S))"
 if [ $LOOPBACK = 0 ]; then
     for t in "restarts" "no stale audio at stream start" "glitch test, 30 s, no heartbeat" "glitch test idle + loaded (dptest)" "the other sample rate" "IO buffer sizes" "output volume and mute" "level meters" "capture packet sizes" "early capture read" "early read reported not working" "fault hook: USB stall" "fault hook: errored capture packets"; do
         record SKIP "$t" "no --loopback"
@@ -600,7 +612,7 @@ echo
 
 # ---------------------------------------------------------------------------- 3. physical steps
 
-echo "== 3. steps at the box"
+echo "  == Step 3. steps at the box ($(date +%H:%M:%S))"
 PHYSICAL_TESTS=("LINE/PHONO switches reported" "thru and rate after the Mac sleeps" "unplug and replug, idle" "volume and mute survive a replug" "unplug and replug, mid-stream" "status reads after a replug")
 [ -n "$UNPLUGGED_HOOK" ] && PHYSICAL_TESTS+=("check with the box unplugged")
 at_box=0
@@ -810,7 +822,7 @@ echo
 # configuration: short enough to paste.
 
 pass=0; fail=0; skip=0
-echo "== summary ($BUILD build)"
+echo "  == summary ($BUILD build)"
 for r in "${RESULTS[@]}"; do
     IFS='|' read -r s name detail <<< "$r"
     printf '%-4s  %s\n' "$s" "$name"
