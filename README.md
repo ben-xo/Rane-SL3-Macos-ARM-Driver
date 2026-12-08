@@ -48,6 +48,8 @@ When Apple transitioned to **Apple Silicon (M1 / M2 / M3 / M4)** and modern macO
 > the download (`Test-Kit.command`) checks it (not yet timed on this model): see `docs/COMMUNITY-TESTING.md`. If something's
 > wrong, `Diagnostic-Capture.command` writes one file to attach to a Bug report.
 
+Working on the code: [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
 #### Using with Serato DJ Pro 2.5.5
 1. Download and install **Serato DJ Pro 2.5.5** from Serato's official archive (the final version with Rane SL3 support).
 2. Connect your **Rane SL3** via USB and open Serato DJ Pro 2.5.5 (runs seamlessly via Rosetta 2 on M1/M2/M3/M4).
@@ -109,6 +111,8 @@ Tienes dos formas de instalarlo (ambas instalan exactamente lo mismo y **NO requ
 * **Canales 1–2:** Aux (Entrada / Salida Auxiliar)
 * **Canales 3–4:** Left Deck (Plato / CDJ Izquierdo)
 * **Canales 5–6:** Right Deck (Plato / CDJ Derecho)
+
+Para trabajar en el código: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ---
 
