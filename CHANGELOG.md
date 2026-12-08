@@ -4,7 +4,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
-## [1.4.4] — 2026-12-08
+## [1.4.4] — unreleased
 
 ### Added
 - The community test kit, in the download: `Test-Kit.command` (in Spanish, `Español/Pruebas.command`) checks the driver on a tester's SL 3 (automatic checks, then a few short questions; how long it takes is not yet timed on this model) and writes one results zip to attach to an "SL 3 test report" issue, with the diagnostic in it; `Diagnostic-Capture.command` (English only) writes one plain-text diagnostic for a Bug report, also before installing. Neither keeps names, serial numbers or personal files, or writes to the box (`docs/COMMUNITY-TESTING.md`, `docs/OPEN-QUESTIONS.md`).
