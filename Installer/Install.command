@@ -38,8 +38,8 @@ xattr -cr "$DIR" 2>/dev/null || true
 
 msg "Installing the Rane SL3 CoreAudio Driver, Sl3Api (Serato DJ) and the Control Panel..." \
     "Instalando Rane SL3 CoreAudio Driver, Sl3Api (Serato DJ) y Panel de Control..."
-msg "(It will ask for your Mac's login password)" \
-    "(Te pedirá la contraseña de inicio de sesión de tu Mac)"
+msg "(Approve it when macOS asks: with your Mac's password or Touch ID.)" \
+    "(Apruébalo cuando macOS lo pida: con la contraseña de tu Mac o con Touch ID.)"
 echo ""
 sudo installer -pkg "$PKG" -target /
 

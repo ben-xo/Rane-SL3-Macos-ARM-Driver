@@ -2,9 +2,8 @@
 
 This driver has been tested on one SL 3, on one Mac. Much of what it relies on was worked out from Rane's
 old driver and the SL 3's firmware, not seen on a box. If you have an SL 3, the test kit in the download
-checks the driver on yours and asks you a few short questions (how long it takes is not yet timed on an
-SL 3). You send back one zip
-file. Every answer settles a question in `docs/OPEN-QUESTIONS.md`.
+checks the driver on yours and asks you a few short questions (how long it takes is not yet timed on
+this model). You send back one zip file. Every answer settles a question in `docs/OPEN-QUESTIONS.md`.
 
 **Never test before a gig.** Keep your mixer's master, booth and headphone levels low: the kit plays quiet
 tones.
@@ -110,13 +109,13 @@ names, or network details. Read the files before you attach them: they are plain
   macOS 27, British English, 2026-12-04]: a dialog, "“…command” Not Opened", with "Done" and "Move to Bin"
   ("Move to Trash" in US English); then, in System Settings → Privacy & Security, "Open Anyway"; then a second
   dialog, "Open “…command”?", with "Move to Bin", "Open Anyway" and "Done"; "Open Anyway" runs it in Terminal. No
-  password was asked that time, so the steps say "if asked". Only the first command needs it: `Install.command`
+  approval was asked for that time, so the steps say "if asked". Only the first command needs it: `Install.command`
   clears the quarantine from the whole folder (`xattr -cr`), leaving none [measured: the same copy], and a
   Spanish twin runs its English command through `/bin/bash`, which Gatekeeper doesn't check [inferred]. The
   Spanish names ("Ajustes del Sistema", "Privacidad y seguridad", "Abrir igualmente") are [inferred] until a
   person has seen them, so `LEEME.txt` names no dialog button but "Abrir igualmente". `README.txt` ("IF MACOS
   BLOCKS IT"), `LEEME.txt` ("SI MACOS LO BLOQUEA") and the release notes give the steps.
-- Timings, from real runs only. The whole kit is not yet timed on an SL 3. The diagnostic took about 1 s on
+- Timings, from real runs only. The whole kit is not yet timed on this model. The diagnostic took about 1 s on
   a Mac with no SL 3 attached (4 Dec 2026, the download's `Diagnostic-Capture.command`); with one attached,
   not yet timed. The kit's own fixed parts: the silent stream is 10 s, as `sl3panel stream` is told.
 - The kit's design is `docs/TEST-DESIGN.md`'s: automatic checks first, prompts that lead with the instruction,

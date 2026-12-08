@@ -41,11 +41,11 @@ When Apple transitioned to **Apple Silicon (M1 / M2 / M3 / M4)** and modern macO
    xattr -cr ~/Downloads/Rane-SL3-Installer
    ```
 3. Open the **`Rane-SL3-Installer`** folder: `README.txt` says which command to run. Double-click **`Install.command`** (or **`RaneSL3-macOS-Universal.pkg`**). If macOS blocks it, `README.txt`'s "IF MACOS BLOCKS IT" gives the steps.
-4. Enter your Mac password when prompted.
+4. Approve it when macOS asks (with your Mac's password or Touch ID).
 5. **Done!** `coreaudiod` reloads automatically (no reboot needed). Plug in your Rane SL3 via USB!
 
 > ℹ️ **Tested on one SL 3** (firmware 2.31, then 2.50, on an Apple Silicon Mac). If you have an SL 3, the test kit in
-> the download (`Test-Kit.command`) checks it (not yet timed on an SL 3): see `docs/COMMUNITY-TESTING.md`. If something's
+> the download (`Test-Kit.command`) checks it (not yet timed on this model): see `docs/COMMUNITY-TESTING.md`. If something's
 > wrong, `Diagnostic-Capture.command` writes one file to attach to a Bug report.
 
 #### Using with Serato DJ Pro 2.5.5
@@ -95,7 +95,7 @@ Tienes dos formas de instalarlo (ambas instalan exactamente lo mismo y **NO requ
    xattr -cr ~/Downloads/Rane-SL3-Installer
    ```
 3. Abre la carpeta **`Español`**, dentro de **`Rane-SL3-Installer`**: `LEEME.txt` dice qué comando ejecutar.
-   **Opción A (Automática en 1 clic):** Haz doble clic en **`Instalar.command`** (si macOS lo bloquea, `LEEME.txt`, en "SI MACOS LO BLOQUEA", dice qué hacer), introduce la contraseña de tu Mac y pulsa ENTER.
+   **Opción A (Automática en 1 clic):** Haz doble clic en **`Instalar.command`** (si macOS lo bloquea, `LEEME.txt`, en "SI MACOS LO BLOQUEA", dice qué hacer) y apruébalo cuando macOS lo pida (con la contraseña de tu Mac o con Touch ID).
 4. **Opción B (Asistente gráfico `.pkg`):** Haz doble clic en **`RaneSL3-macOS-Universal.pkg`**, en la carpeta de arriba (si macOS lo bloquea, porque no está firmado por Apple: los mismos pasos de "SI MACOS LO BLOQUEA").
 
 #### Uso con Serato DJ Pro 2.5.5
@@ -103,7 +103,7 @@ Tienes dos formas de instalarlo (ambas instalan exactamente lo mismo y **NO requ
 * Conecta tu Rane SL3 por USB y abre Serato DJ Pro 2.5.5: detectará la tarjeta al instante y activará los dos platos con control por vinilo/CDJ (DVS).
 
 > ℹ️ **Probado con una sola SL 3** (firmware 2.31 y después 2.50, en un Mac Apple Silicon). Si tienes una SL 3, el kit
-> de pruebas de la descarga (`Español/Pruebas.command`) la comprueba (aún sin cronometrar en una SL 3): mira `docs/COMMUNITY-TESTING.md`.
+> de pruebas de la descarga (`Español/Pruebas.command`) la comprueba (aún sin cronometrar en este modelo): mira `docs/COMMUNITY-TESTING.md`.
 
 #### Canales de Audio (6 Entradas / 6 Salidas a 24-bit, 44.1 / 48 kHz)
 * **Canales 1–2:** Aux (Entrada / Salida Auxiliar)

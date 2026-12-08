@@ -115,8 +115,10 @@ FINAL="$WORK/out/sl3_final_firmware.bin"
     "la extracción no ha producido las imágenes de firmware esperadas."; exit 1; }
 
 echo
-msg "Installing the firmware next to the driver (administrator password needed) ..." \
-    "Instalando el firmware junto al driver (hace falta la contraseña de administrador) ..."
+msg "Installing the firmware next to the driver..." \
+    "Instalando el firmware junto al driver..."
+msg "(Approve it when macOS asks: with your Mac's password or Touch ID.)" \
+    "(Apruébalo cuando macOS lo pida: con la contraseña de tu Mac o con Touch ID.)"
 sudo "$INSTALL" "$BOOT" "$FINAL"
 
 echo

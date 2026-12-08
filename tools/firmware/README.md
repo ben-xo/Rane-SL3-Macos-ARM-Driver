@@ -21,7 +21,7 @@ but the Internet Archive keeps it:
 The script in the download (in Spanish, `Español/Actualizar-Firmware.command`) does the whole job:
 it finds `Sl3-2.0.1f2.zip` in `~/Downloads` or downloads it from the Internet Archive (using only a
 zip with the SHA-256 above; if the download fails, it opens the link for a browser to fetch),
-extracts the firmware, installs it for `sl3flash` (asks for your password), checks the box with
+extracts the firmware, installs it for `sl3flash` (asks for administrator approval), checks the box with
 `sl3flash --check` and asks before writing. It runs from the download (which carries
 `tools/firmware` beside it), with the package's `/usr/local/bin/sl3flash`, or from `Installer/` in a
 checkout, with the checkout's own `make flash` build if there is one. The SL 3 Control Panel carries

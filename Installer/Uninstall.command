@@ -22,8 +22,8 @@ msg "This removes the SL3Device.driver driver, the installed firmware, Sl3Api.fr
     "Se eliminarán el driver SL3Device.driver, el firmware instalado, Sl3Api.framework,"
 msg "the SL 3 Control Panel app and the Terminal tools." \
     "la app SL 3 Control Panel y las utilidades de Terminal."
-msg "(It will ask for your Mac's login password)" \
-    "(Te pedirá la contraseña de inicio de sesión de tu Mac)"
+msg "(Approve it when macOS asks: with your Mac's password or Touch ID.)" \
+    "(Apruébalo cuando macOS lo pida: con la contraseña de tu Mac o con Touch ID.)"
 echo ""
 
 sudo rm -rf "/Library/Audio/Plug-Ins/HAL/SL3Device.driver"

@@ -16,7 +16,7 @@ WHICH ONE DO I RUN?
   the rest of this folder.
 - Test-Kit.command: to help test the driver with your SL3. Guided:
   automatic checks, a quiet tone and a few short questions (how long it
-  takes is not yet timed on an SL3). It writes a zip on your Desktop
+  takes is not yet timed on this model). It writes a zip on your Desktop
   that already holds the diagnostic: attach the zip to the "SL 3 test
   report" form on GitHub.
 - Diagnostic-Capture.command: for when something's wrong. No questions,
@@ -116,7 +116,7 @@ NEITHER needs the Mac restarting):
 OPTION A (recommended, and quicker):
 1. Double-click "Install.command".
    (If macOS blocks it, see "IF MACOS BLOCKS IT", at the top.)
-2. Type your Mac's password when the window asks for it, and press ENTER.
+2. Approve it when macOS asks (with your Mac's password or Touch ID).
 3. Done! The audio engine restarts by itself, and the Rane SL3 works at
    once in Serato DJ Pro 2.5.5, in the SL 3 Control Panel app, and in any
    audio software (Ableton Live, Traktor, Logic Pro, etc.).
@@ -126,7 +126,8 @@ OPTION B (with the graphical installer, RaneSL3-macOS-Universal.pkg):
    PPLEE's (@pepeleedj) logo.
 2. If macOS blocks it, because the package isn't signed by Apple, see
    "IF MACOS BLOCKS IT", at the top: the same steps, for the .pkg.
-3. Follow the installer's steps and enter your password.
+3. Follow the installer's steps, and
+   approve it when macOS asks (with your Mac's password or Touch ID).
 
 * IF THE OTHER MAC BLOCKS FILES COPIED FROM A USB STICK OR A DOWNLOAD:
   If Apple's security warning appears after you copy the folder to another
@@ -176,7 +177,7 @@ kit on yours (never before a gig):
    levels low.
 2. Double-click "Test-Kit.command". It checks the driver by itself, then
    asks a few short questions (press ENTER alone to skip one). How long
-   it takes is not yet timed on an SL3.
+   it takes is not yet timed on this model.
 3. At the end, a zip of results appears on your Desktop, and a Finder
    window opens with it selected. Open a new issue with the "SL 3 test
    report" form, attach the zip, and send it:
