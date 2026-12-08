@@ -786,6 +786,27 @@ setting or early read (44), and the heartbeat below.
       between, and one restore logged, after the second). After a replug mid-stream, the driver logs how
       long the routing took ("routed N ms after the box appeared").
     - `efb7a44` (the stop wait), `bbe921e` (routing at connect), `28338a2` (the test).
+36. **Playback data from a client that wasn't audio reached the box as a full-scale buzz.**
+    - Symptom: a harsh buzz at the mixer, with Serato DJ Pro 2.5.5 left running across a rate change. Seen
+      on the SL 4, after a change of its SAMPLE RATE switch: the driver's meters read +680 dB. Not seen on
+      the SL 3, whose ProcessMix and conversion were the same.
+    - Cause: the client wrote values around 1e34 into its outputs, mixed with small ones. The driver took
+      every sample as audio: the volume and the meters used them, and the conversion to the box's integer
+      samples clipped them to full scale. A NaN's conversion (`lrintf`) is unspecified in C (today 0 in the
+      box's 24 bits, on Apple Silicon and on Intel).
+    - Fix: in ProcessMix, before the volume and the meters, a channel whose samples in that IO buffer
+      include one that isn't finite or is beyond +24 dBFS (|x| > 16, `MIX_MAX_AUDIO`) is silenced for the
+      buffer (`mix_mute_non_audio`). The whole channel, not just the bad samples: the values under the limit
+      would still crackle. Overs up to 16 are a client's real audio and clip as before. The conversion
+      (`mix_to_s24`) makes NaN 0. Every build logs one line at stream stop if it muted any ("playback: client
+      sent N of M samples that were not audio (muted)"). Both functions are in `plugin/SL3Mix.h`.
+    - Found: on the SL 4, from its meters and driver log (the SL 4's 625c48e). Ported from the SL 2 (its
+      entry 85).
+    - Test: `make mixtest` (`tools/test-mix.c`, on the host): audio with overs up to 16 untouched; NaN,
+      ±Inf and 16.0001 silence only their channel; 1e34 data on outputs 3-4 leaves 1-2 and 5-6 untouched;
+      the conversion clips and maps NaN to 0. A client that sends such data on demand isn't available, so
+      it isn't tested on the box.
+    - `7fc0ed8`.
 
 ## Testing
 
