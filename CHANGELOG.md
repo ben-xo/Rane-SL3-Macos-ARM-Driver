@@ -28,6 +28,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - Installing and uninstalling restart the Mac's audio with AirPlay's helper, which can otherwise keep it busy and the Mac slow (every app that uses audio, the keyboard and mouse with them) after the audio restarts.
 - `Install.command` and `Uninstall.command` no longer stop silently, having done nothing, when run with no terminal type (TERM unset or `dumb`, as under sudo from a script or over ssh): clearing the screen there failed, and the scripts stop at any failure. Every command now carries on if the screen can't be cleared.
 - The download's commands and the test kit run macOS's own bash (`/bin/bash`), never the first bash on PATH (Homebrew's bash 5, on some Macs), which `check-package.sh` never parsed or ran them with; and each command's closing "Press ENTER" ends with exit status 0 when there's no input, as when run from a script. Check 13 checks both.
+- The test kit's wait for the SL 3 to be connected took up to twice the time its prompt gave, because bash 3.2's `read` returns the same status when its second runs out as at the end of its input; it now counts the seconds gone.
 
 ## [1.4.3] — 2026-12-04
 
