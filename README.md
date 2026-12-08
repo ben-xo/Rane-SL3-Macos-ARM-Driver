@@ -55,10 +55,16 @@ When Apple transitioned to **Apple Silicon (M1 / M2 / M3 / M4)** and modern macO
 
 ---
 
-### 🔗 Also Available: Rane SL 2 & Rane SL 4 macOS ARM Drivers!
-Own a **Rane SL 2** or **Rane SL 4**? Download their dedicated Apple Silicon (M1 / M2 / M3 / M4) drivers here:
-* 🎛️ **Rane SL 2 Driver:** [pepeleedj/Rane-SL2-Macos-ARM-Driver](https://github.com/pepeleedj/Rane-SL2-Macos-ARM-Driver)
-* 🎛️ **Rane SL 4 Driver:** [pepeleedj/Rane-SL4-macOS-ARM-Driver](https://github.com/pepeleedj/Rane-SL4-macOS-ARM-Driver)
+### 🔗 Rane drivers for current Macs
+
+Four separate projects, one per family of Rane hardware: install the one for yours.
+
+| Project | Supports | Status |
+|---|---|---|
+| [Rane SL 2 driver](https://github.com/pepeleedj/Rane-SL2-Macos-ARM-Driver) | Rane SL 2 | Released |
+| [Rane SL 3 driver](https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver) | Rane SL 3 | Released |
+| [Rane SL 4 driver](https://github.com/pepeleedj/Rane-SL4-macOS-ARM-Driver) | Rane SL 4 | Released |
+| [Rane Sixty-series driver](https://github.com/ben-xo/Rane-SL2-SL3-SL4-Sixty-macOS-ARM-Driver) | Rane Sixty-One, Sixty-Two (and Sixty-Two Z), Sixty-Four, Sixty-Eight | Test builds: not yet confirmed on a mixer |
 
 ---
 ---
@@ -106,10 +112,16 @@ Tienes dos formas de instalarlo (ambas instalan exactamente lo mismo y **NO requ
 
 ---
 
-### 🔗 También disponibles: Drivers para Rane SL 2 y Rane SL 4 (M1 / M2 / M3 / M4)
-* 🎛️ **Rane SL 2:** [pepeleedj/Rane-SL2-Macos-ARM-Driver](https://github.com/pepeleedj/Rane-SL2-Macos-ARM-Driver)
-* 🎛️ **Rane SL 3:** [pepeleedj/Rane-SL3-Macos-ARM-Driver](https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver)
-* 🎛️ **Rane SL 4:** [pepeleedj/Rane-SL4-macOS-ARM-Driver](https://github.com/pepeleedj/Rane-SL4-macOS-ARM-Driver)
+### 🔗 Drivers de Rane para Macs actuales
+
+Cuatro proyectos distintos, uno por familia de equipos Rane: instala el del tuyo.
+
+| Proyecto | Equipos | Estado |
+|---|---|---|
+| [Driver para Rane SL 2](https://github.com/pepeleedj/Rane-SL2-Macos-ARM-Driver) | Rane SL 2 | Publicado |
+| [Driver para Rane SL 3](https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver) | Rane SL 3 | Publicado |
+| [Driver para Rane SL 4](https://github.com/pepeleedj/Rane-SL4-macOS-ARM-Driver) | Rane SL 4 | Publicado |
+| [Driver para la serie Sixty de Rane](https://github.com/ben-xo/Rane-SL2-SL3-SL4-Sixty-macOS-ARM-Driver) | Rane Sixty-One, Sixty-Two (y Sixty-Two Z), Sixty-Four, Sixty-Eight | Versiones de prueba: aún sin confirmar en un mezclador |
 
 ---
 
