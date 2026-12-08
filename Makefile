@@ -56,6 +56,11 @@ flashargstest:
 flashimagetest:
 	tools/firmware/test-sl3flash-unknown-image.sh
 
+# mixtest: what the driver does to the clients' mix (plugin/SL3Mix.h: data that isn't audio silenced,
+# the conversion to the box's samples), on the host: no box needed (tools/test-mix.c)
+mixtest:
+	@T=$$(mktemp -d) && $(CC) -O2 -Wall -Werror -Iplugin tools/test-mix.c -o $$T/test-mix && $$T/test-mix; rc=$$?; rm -rf $$T; exit $$rc
+
 # SL 3 Control Panel.app (SwiftUI, universal, macOS 12+), in the repository root
 controlpanel:
 	tools/controlpanel/build-app.sh
@@ -100,4 +105,4 @@ clean:
 	rm -f SL3Device Sl3Api sl3panel sl3apitest sl3dump sl3flash
 	rm -rf tools/latency/bin "SL 3 Control Panel.app" build
 
-.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash flashargstest flashimagetest controlpanel package apitest latency hwtest validate clean
+.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash flashargstest flashimagetest controlpanel package apitest latency hwtest validate clean mixtest
