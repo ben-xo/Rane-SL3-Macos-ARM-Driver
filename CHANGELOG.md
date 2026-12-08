@@ -4,25 +4,21 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
-### Fixed
-- The install, uninstall and firmware commands, `README.txt`, `LEEME.txt` and the README say to approve it when macOS asks (with your Mac's password or Touch ID), not to type a password: with Touch ID set up for `sudo`, there is no password to type.
-
-### Changed
-- `make validate` (`tools/validate.sh`), which asks for administrator approval once, opens with the setup (the loopback cable and the LEFT (3-4) LINE/PHONO switch) and when you're needed, from a measured run's times, and waits for ENTER; then it checks the setup, from the switch the box reports and the level of a tone through the loopback, and says what to change until it's right. Each step's line gives the time it started.
-- hwtest checks its 1000 status reads after its two replugs, once the steps at the box are over (">>> That's all the steps at the box."), not between the replugs, where the person waited for them.
-
 ## [1.4.4] — 2026-12-08
 
 ### Added
-- The community test kit, in the download: `Test-Kit.command` (in Spanish, `Español/Pruebas.command`) checks the driver on a tester's SL 3 in about 10 minutes (automatic checks, then a few short questions) and writes one results zip to attach to an "SL 3 test report" issue, with the diagnostic in it; `Diagnostic-Capture.command` (English only) writes one plain-text diagnostic for a Bug report, also before installing. Neither keeps names, serial numbers or personal files, or writes to the box (`docs/COMMUNITY-TESTING.md`, `docs/OPEN-QUESTIONS.md`).
+- The community test kit, in the download: `Test-Kit.command` (in Spanish, `Español/Pruebas.command`) checks the driver on a tester's SL 3 (automatic checks, then a few short questions; how long it takes is not yet timed on this model) and writes one results zip to attach to an "SL 3 test report" issue, with the diagnostic in it; `Diagnostic-Capture.command` (English only) writes one plain-text diagnostic for a Bug report, also before installing. Neither keeps names, serial numbers or personal files, or writes to the box (`docs/COMMUNITY-TESTING.md`, `docs/OPEN-QUESTIONS.md`).
 - `sl3panel stream [seconds] [aux|left|right]` plays silence or a quiet tone through the driver, showing each input's level every second.
 
 ### Changed
 - The download is one folder, `Rane-SL3-Installer`, English first: `README.txt` and the commands `Install`, `Uninstall`, `Control-Panel`, `Update-Firmware`, `Test-Kit` and `Diagnostic-Capture.command` at the top, and in `Español/` the Spanish instructions (`LEEME.txt`) and the Spanish commands (`Instalar`, `Desinstalar`, `Panel-de-Control`, `Actualizar-Firmware`, `Pruebas`), each of which runs its English twin in Spanish. Each set of instructions opens with which one to run. The commands speak the language of their folder, not the Mac's; the installer still follows the Mac's language. `check-package.sh` checks the layout exactly (check 14).
 - `README.txt` ("IF MACOS BLOCKS IT"), `LEEME.txt` ("SI MACOS LO BLOQUEA") and the release notes give macOS 15's steps for the first command macOS blocks, as the download isn't signed by Apple: "Done", then "Open Anyway" in System Settings → Privacy & Security, then "Open Anyway" again. macOS 15 dropped right-click → Open, which the instructions gave; it still works on macOS 12 to 14.
+- `make validate` (`tools/validate.sh`), which asks for administrator approval once, opens with the setup (the loopback cable and the LEFT (3-4) LINE/PHONO switch) and when you're needed, from a measured run's times, and waits for ENTER; then it checks the setup, from the switch the box reports and the level of a tone through the loopback, and says what to change until it's right. Each step's line gives the time it started.
+- hwtest checks its 1000 status reads after its two replugs, once the steps at the box are over (">>> That's all the steps at the box."), not between the replugs, where the person waited for them.
 
 ### Fixed
-- The instructions, the test kit and hwtest give only times measured in real runs: hwtest's progress lines take each test's time from a validation run's driver log ("IO buffer sizes" took 57 s, not "about 2 min"), and the kit, not yet timed on an SL 3, says so instead of "about 10 minutes".
+- The install, uninstall and firmware commands, `README.txt`, `LEEME.txt` and the README say to approve it when macOS asks (with your Mac's password or Touch ID), not to type a password: with Touch ID set up for `sudo`, there is no password to type.
+- The instructions, the test kit and hwtest give only times measured in real runs: hwtest's progress lines take each test's time from a validation run's driver log ("IO buffer sizes" took 57 s, not "about 2 min"), and the kit, not yet timed on this model, says so instead of "about 10 minutes".
 - The Spanish instructions (`Español/LEEME.txt`) and the Spanish messages of the install, uninstall, firmware and control panel commands are written with their accents and ¿.
 - Installing and uninstalling restart the Mac's audio with AirPlay's helper, which can otherwise keep it busy and the Mac slow (every app that uses audio, the keyboard and mouse with them) after the audio restarts.
 - `Install.command` and `Uninstall.command` no longer stop silently, having done nothing, when run with no terminal type (TERM unset or `dumb`, as under sudo from a script or over ssh): clearing the screen there failed, and the scripts stop at any failure. Every command now carries on if the screen can't be cleared.
