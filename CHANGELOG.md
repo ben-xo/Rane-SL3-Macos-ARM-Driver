@@ -15,6 +15,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `README.txt` ("IF MACOS BLOCKS IT"), `LEEME.txt` ("SI MACOS LO BLOQUEA") and the release notes give macOS 15's steps for the first command macOS blocks, as the download isn't signed by Apple: "Done", then "Open Anyway" in System Settings → Privacy & Security, then "Open Anyway" again. macOS 15 dropped right-click → Open, which the instructions gave; it still works on macOS 12 to 14.
 
 ### Fixed
+- The instructions, the test kit and hwtest give only times measured in real runs: hwtest's progress lines take each test's time from a validation run's driver log ("IO buffer sizes" took 57 s, not "about 2 min"), and the kit, not yet timed on an SL 3, says so instead of "about 10 minutes".
 - The Spanish instructions (`Español/LEEME.txt`) and the Spanish messages of the install, uninstall, firmware and control panel commands are written with their accents and ¿.
 - Installing and uninstalling restart the Mac's audio with AirPlay's helper, which can otherwise keep it busy and the Mac slow (every app that uses audio, the keyboard and mouse with them) after the audio restarts.
 - `Install.command` and `Uninstall.command` no longer stop silently, having done nothing, when run with no terminal type (TERM unset or `dumb`, as under sudo from a script or over ssh): clearing the screen there failed, and the scripts stop at any failure. Every command now carries on if the screen can't be cleared.

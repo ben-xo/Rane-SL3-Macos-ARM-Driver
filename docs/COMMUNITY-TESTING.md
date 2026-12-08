@@ -2,7 +2,8 @@
 
 This driver has been tested on one SL 3, on one Mac. Much of what it relies on was worked out from Rane's
 old driver and the SL 3's firmware, not seen on a box. If you have an SL 3, the test kit in the download
-checks the driver on yours in about 10 minutes, and asks you a few short questions. You send back one zip
+checks the driver on yours and asks you a few short questions (how long it takes is not yet timed on an
+SL 3). You send back one zip
 file. Every answer settles a question in `docs/OPEN-QUESTIONS.md`.
 
 **Never test before a gig.** Keep your mixer's master, booth and headphone levels low: the kit plays quiet
@@ -41,7 +42,7 @@ You need:
    **`Español/Pruebas.command`**). If macOS blocks it, `README.txt`'s "IF MACOS BLOCKS IT" (in Spanish,
    `LEEME.txt`'s "SI MACOS LO BLOQUEA") gives the steps.
 2. A Terminal window opens. The kit speaks English, or Spanish when run from `Español/Pruebas.command`.
-3. First it checks things by itself, for less than a minute. You don't need to do anything yet.
+3. First it checks things by itself. You don't need to do anything yet.
 4. Then it asks you short questions, one at a time. Each starts with `>>>`, and the line under it says how
    long it waits. Type your answer and press Enter. **To skip a question, just press Enter.** A question you
    skip, or don't answer in time, is marked SKIP: that's fine.
@@ -115,6 +116,9 @@ names, or network details. Read the files before you attach them: they are plain
   Spanish names ("Ajustes del Sistema", "Privacidad y seguridad", "Abrir igualmente") are [inferred] until a
   person has seen them, so `LEEME.txt` names no dialog button but "Abrir igualmente". `README.txt` ("IF MACOS
   BLOCKS IT"), `LEEME.txt` ("SI MACOS LO BLOQUEA") and the release notes give the steps.
+- Timings, from real runs only. The whole kit is not yet timed on an SL 3. The diagnostic took about 1 s on
+  a Mac with no SL 3 attached (4 Dec 2026, the download's `Diagnostic-Capture.command`); with one attached,
+  not yet timed. The kit's own fixed parts: the silent stream is 10 s, as `sl3panel stream` is told.
 - The kit's design is `docs/TEST-DESIGN.md`'s: automatic checks first, prompts that lead with the instruction,
   generous waits, SKIP for a step nobody did, results printed as they come, and one zip.
 - The kit's shared parts are the same in every SL driver's (`tools/kit/sl3kit.sh` and `sl3diag.sh`): the SL

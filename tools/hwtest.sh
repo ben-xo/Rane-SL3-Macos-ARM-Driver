@@ -96,6 +96,8 @@ wait_until() {   # <description> <command...>: poll every half second, up to WAI
 }
 not() { ! "$@"; }
 running() { echo "      ... $1"; }   # before a test that takes a while, so the script never looks stuck
+# Each running label's time is what that test took in a real run: the 4 Dec 2026 validation run
+# (build/validate-20261204-120141), from its driver log, the same within a second at 48 and 44.1 kHz.
 # <id> <instruction> [seconds]: one instruction for the person at the box, in the shared prompt format: the
 # instruction first, then its wait and step id on the next line. One printf, so both lines go out whole and
 # at once.
@@ -367,14 +369,14 @@ else
     fi
 
     # Three streams in a row, each starting cleanly and finding all its clicks.
-    running "restarts (about 15 s)"
+    running "restarts (about 12 s)"
     if "$ROOT/tools/latency/restartcheck.sh" > /dev/null 2>&1; then record PASS "restarts"
     else record FAIL "restarts" "run tools/latency/restartcheck.sh"; fi
 
     # A stream that plays a tone, then a silent one: the silent one's input must be silent. When capture
     # restarts, the box sends the end of the previous stream's audio again first; the driver discards it.
     # At each rate, since the driver's packet-size window differs between them.
-    running "stale audio at stream start, at 2 rates (about 20 s)"
+    running "stale audio at stream start, at 2 rates (about 24 s)"
     ok=1; detail=""
     for r in 44100 48000; do
         "$B/setrate" "$DEV" $r >/dev/null; sleep 1
@@ -396,7 +398,7 @@ else
     # Idle and under memload (the memory system loaded, not only the cores), with the driver's counters:
     # a debug build only.
     if [ $BUILD = debug ]; then
-        running "glitch test idle and under memory load (about 75 s)"
+        running "glitch test idle and under memory load (about 67 s)"
         if "$ROOT/tools/latency/dptest.sh" 30 > /dev/null 2>&1; then record PASS "glitch test idle + loaded (dptest)"
         else record FAIL "glitch test idle + loaded (dptest)" "run tools/latency/dptest.sh 30"; fi
     else
@@ -404,7 +406,7 @@ else
     fi
 
     # The other sample rate: every click found, and a clean 10 s glitch test.
-    running "the other sample rate (about 20 s)"
+    running "the other sample rate (about 15 s)"
     "$B/setrate" "$DEV" $other >/dev/null; sleep 1
     lat=$("$B/rtlat" "$DEV" $LOOP $LOOP 4 128 | grep -E 'mean|not found' | head -1)
     sine=$("$B/sinetest" "$DEV" $LOOP $LOOP 10 128 | grep RESULT)
@@ -417,7 +419,7 @@ else
 
     # IO buffer sizes, at both rates: every click found at each, and the round trip measured (48 is
     # Serato's IO buffer alignment for the SL 3; 45 is 1 ms at 44.1 kHz). Records what each size gives.
-    running "IO buffer sizes, 7 sizes at 2 rates (about 2 min)"
+    running "IO buffer sizes, 7 sizes at 2 rates (about 57 s)"
     ok=1; detail=""
     for r in 44100 48000; do
         "$B/setrate" "$DEV" $r >/dev/null; sleep 1
@@ -440,7 +442,7 @@ else
     # crosses sooner on a loud click. So only levels are checked here; the restart test above covers
     # the round trip.)
     if [ $have_volume = 1 ]; then
-        running "output volume and mute (about 30 s)"
+        running "output volume and mute (about 22 s)"
         peak() { grep -oE 'peak [0-9.]+' | tail -1 | grep -oE '[0-9.]+$'; }
         db() { awk -v r="$1" -v a="$2" 'BEGIN { if (r > 0 && a > 0) printf "%.1f", 20 * log(a / r) / log(10); else print "none" }'; }
         full=$("$B/rtlat" "$DEV" $LOOP $LOOP 3 128); ref=$(echo "$full" | peak)
@@ -520,7 +522,7 @@ else
     # buffers, not from the late completions), and the driver's early-read counters must show no frame
     # placed differently from the completion and none missing when ReadInput asked for it.
     if [ $BUILD = debug ]; then
-        running "early capture read under a 20 ms stall (about 12 s)"
+        running "early capture read under a 20 ms stall (about 19 s)"
         start=$(now)
         ( sleep 3; "$B/sl3dbg" stall 20 >/dev/null ) &
         sine=$("$B/sinetest" "$DEV" $LOOP $LOOP 10 64 | grep RESULT); wait
@@ -559,7 +561,7 @@ else
     # capture packets (the driver must take them, and playback must stay matched to capture: sent -
     # captured within +-2 frames at the end). Either way the stream runs to the end, never restarted.
     if [ $BUILD = debug ]; then
-        running "fault hooks: a USB stall, errored capture packets (about 25 s)"
+        running "fault hooks: a USB stall, errored capture packets (about 24 s)"
         for hook in "stall 100" "errpkts 20"; do
             start=$(now)
             ( sleep 3; "$B/sl3dbg" $hook >/dev/null ) &
@@ -657,7 +659,7 @@ if [ $at_box = 1 ]; then
     else
         pm_events() { pmset -g log | grep -E '^[0-9-]+ [0-9:]+ [+-][0-9]{4} (Sleep|Wake) {2,}' | cut -c27-31; }
         sleeps0=$(pm_events | grep -c Sleep)
-        act phys.sleep "Put the Mac to sleep (Apple menu > Sleep). Wait about 15 s (the SL 3's yellow light goes off), then wake it."
+        act phys.sleep "Put the Mac to sleep (Apple menu > Sleep). Wait until the SL 3's yellow light goes off, then wake it."
         slept=0
         for i in $(seq 1 $((WAIT_S / 2))); do
             sleep 2; ev=$(pm_events)
@@ -723,7 +725,7 @@ if [ $at_box = 1 ]; then
                 fi
                 # The HID side across the replug: 1000 status reads, each a live HID command through the
                 # driver (sl3panel prints PANEL_LIVE only when the box answers it), and the driver host kept.
-                running "1000 status reads (about 20 s)"
+                running "1000 status reads (not yet timed)"
                 h0=$(host_pid); bad=0
                 for i in $(seq 1000); do status | grep -q "$PANEL_LIVE" || bad=$((bad + 1)); done
                 h1=$(host_pid)

@@ -45,7 +45,7 @@ When Apple transitioned to **Apple Silicon (M1 / M2 / M3 / M4)** and modern macO
 5. **Done!** `coreaudiod` reloads automatically (no reboot needed). Plug in your Rane SL3 via USB!
 
 > ℹ️ **Tested on one SL 3** (firmware 2.31, then 2.50, on an Apple Silicon Mac). If you have an SL 3, the test kit in
-> the download (`Test-Kit.command`) checks it in about 10 minutes: see `docs/COMMUNITY-TESTING.md`. If something's
+> the download (`Test-Kit.command`) checks it (not yet timed on an SL 3): see `docs/COMMUNITY-TESTING.md`. If something's
 > wrong, `Diagnostic-Capture.command` writes one file to attach to a Bug report.
 
 #### Using with Serato DJ Pro 2.5.5
@@ -103,7 +103,7 @@ Tienes dos formas de instalarlo (ambas instalan exactamente lo mismo y **NO requ
 * Conecta tu Rane SL3 por USB y abre Serato DJ Pro 2.5.5: detectará la tarjeta al instante y activará los dos platos con control por vinilo/CDJ (DVS).
 
 > ℹ️ **Probado con una sola SL 3** (firmware 2.31 y después 2.50, en un Mac Apple Silicon). Si tienes una SL 3, el kit
-> de pruebas de la descarga (`Español/Pruebas.command`) la comprueba en unos 10 minutos: mira `docs/COMMUNITY-TESTING.md`.
+> de pruebas de la descarga (`Español/Pruebas.command`) la comprueba (aún sin cronometrar en una SL 3): mira `docs/COMMUNITY-TESTING.md`.
 
 #### Canales de Audio (6 Entradas / 6 Salidas a 24-bit, 44.1 / 48 kHz)
 * **Canales 1–2:** Aux (Entrada / Salida Auxiliar)
