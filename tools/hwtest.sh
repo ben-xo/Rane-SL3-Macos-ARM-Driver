@@ -126,7 +126,9 @@ step_end() {
     tm "step $STEP_N $(clock "$STEP_T0") $(clock "$t") $((t - STEP_T0)) $STEP_NAME"
     STEP_N=
 }
-# at_box_mark <start|end>: the first prompt at the box, and the end of the last step at the box.
+# at_box_mark <prompt|start|end>: the first prompt at the box; the first change made there (what that prompt
+# waits for), where the steps at the box start, so the wait for someone to reach the box isn't counted in them;
+# and the end of the last step at the box.
 at_box_mark() { local t; t=$(date +%s); tm "at_box_$1 $(clock "$t") $t"; }
 
 status() { "$PANEL" status 2>&1; }
@@ -776,7 +778,7 @@ else
     # flips it, every step at the box is skipped with that reason. A later flip not seen is a SKIP; another
     # deck moving is a FAIL.
     ok=1; detail=""; missed=""
-    at_box_mark start
+    at_box_mark prompt
     for deck in "Aux" "Left Deck" "Right Deck"; do
         first=$(deck_input_is "$deck" PHONO && echo LINE || echo PHONO)
         second=$([ $first = PHONO ] && echo LINE || echo PHONO)
@@ -784,6 +786,7 @@ else
         w=$([ $at_box = 0 ] && echo "$GATE_S" || echo "$WAIT_S")
         switch_flip "$deck" "$first" "$w"
         if WAIT_S=$w wait_until "the $deck on $first" deck_input_is "$deck" $first; then
+            [ $at_box = 0 ] && at_box_mark start
             at_box=1
             sleep 1   # the box doesn't debounce: a neighbouring deck can read PHONO for ~0.2 s mid-flip
             others=$(status | grep -E '^  (Aux|Left Deck|Right Deck) *:' | grep -v "^  $deck *:" | cut -c1-24)
