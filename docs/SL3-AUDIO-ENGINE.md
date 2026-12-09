@@ -825,7 +825,8 @@ setting or early read (44), and the heartbeat below.
     - Diagnostics, no change to behaviour:
       - Every build logs an abort that returns NO, with its error ("Stop: the capture pipe's first abort
         failed: …"; `usb_abort`). A line there points to the abort; none, with the debug line below, to
-        late delivery.
+        late delivery. After "USB disconnected", a failed abort is expected and means nothing: the box is
+        gone ("Unable to abort IO.", `0xE00002F0`, at every unplug mid-stream).
       - A debug build times the transfers still queued when the buffers are released: "DBG stop: the last
         queued transfer completed N ms after the release" once the count reaches 0 (`dbg_xf_done`), or, if
         it hasn't by the next stream's start, "DBG stop: still N transfer(s) queued X ms after the last
@@ -846,6 +847,12 @@ setting or early read (44), and the heartbeat below.
     - Test: `make plugin` and `make plugin DEBUG=1`, with 0 warnings, check-txlists and check-kernel-buffers.
       The stop itself can't be produced on demand; the lines are read from the next runs' driver logs
       (`tools/latency/restartcheck.sh`, `make validate`).
+    - `make validate`'s driver-log check reads them. It fails a failed abort with the box attached, a "still"
+      line, a count after the second abort with no completion line before the next stream starts, and a
+      completion later than 30 ms (the top of the stall range). A count that drained within 30 ms passes, as a
+      note ("N stop(s) delivered a completion late (max X ms), none failed"). A log without the completion
+      lines fails any count, as before. The first run with the lines had one such stop (above): a count of 1,
+      completed 0.0 ms after the release, and no failed abort.
     - `18ac7b2`.
 
 ## Testing
