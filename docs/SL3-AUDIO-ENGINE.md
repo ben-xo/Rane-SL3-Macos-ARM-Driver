@@ -807,6 +807,34 @@ setting or early read (44), and the heartbeat below.
       the conversion clips and maps NaN to 0. A client that sends such data on demand isn't available, so
       it isn't tested on the box.
     - `7fc0ed8`.
+37. **A stop can find all 192 transfers still queued after the second abort.** Open: what the driver logs to
+    tell the two causes apart.
+    - Symptom: a debug build's "DBG stop: 192 transfer(s) queued and not completed after the second abort",
+      every transfer of the stream (64 capture, 128 playback), with none queued after either abort. Seen once,
+      at the end of dptest's loaded stream at 44.1 kHz: 1 of 212 stops in a validation run, and 1 of about
+      1,100 across the SL 2's, SL 3's and SL 4's runs. The stop path is the same in v1.4.3. The next stop
+      counted 0, so the transfers did complete, later [measured: the driver's log].
+    - Cause, not yet known. Two candidates:
+      - The kernel delivered the aborted transfers' completions to the USB queue late, after the release
+        block had run: completion delivery stalls for 5–30 ms whatever the priority (`AGENTS.md`, "Platform
+        lessons"). The more likely, as the next stop counted 0 [inferred].
+      - An abort returned early, without aborting. It can't be ruled out: both aborts passed `error:nil`, so
+        a refused abort went unseen.
+    - Diagnostics, no change to behaviour:
+      - Every build logs an abort that returns NO, with its error ("Stop: the capture pipe's first abort
+        failed: …"; `usb_abort`). A line there points to the abort; none, with the debug line below, to
+        late delivery.
+      - A debug build times the transfers still queued when the buffers are released: "DBG stop: the last
+        queued transfer completed N ms after the release" once the count reaches 0 (`dbg_xf_done`), or, if
+        it hasn't by the next stream's start, "DBG stop: still N transfer(s) queued X ms after the last
+        release, at this stream's start". A time within the 5–30 ms stalls fits late delivery. A count still
+        there at the next start means the transfers outlived their buffers' release, which entry 32's
+        second abort is there to prevent.
+    - Found: this driver's validation run of 2026-12-09 (`make validate`), then a trace of the stop path.
+      Ported from the SL 2 (its entry 86).
+    - Test: `make plugin` and `make plugin DEBUG=1`, with 0 warnings, check-txlists and check-kernel-buffers.
+      The stop itself can't be produced on demand; the lines are read from the next runs' driver logs
+      (`tools/latency/restartcheck.sh`, `make validate`).
 
 ## Testing
 
