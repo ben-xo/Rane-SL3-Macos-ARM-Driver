@@ -152,12 +152,13 @@ boot_mode() {
         /"USB Product Name" = /{ n = 1 } END { chk(); exit !f }'
 }
 
-wait_until() {   # <description> <command...>: poll every half second, up to WAIT_S
-    local what=$1; shift
-    local t=0
+wait_until() {   # <description> <command...>: check every half second, up to WAIT_S seconds
+    local what=$1 t0=$SECONDS; shift
+    # The wait is in seconds gone, not turns of the loop: the check itself takes time (a panel read), so
+    # counting turns made each wait run long (900 s took 1015).
     while ! "$@" >/dev/null 2>&1; do
-        sleep 0.5; t=$((t + 1))
-        if [ $t -ge $((WAIT_S * 2)) ]; then echo "      timed out after ${WAIT_S} s waiting for: $what"; return 1; fi
+        if [ $((SECONDS - t0)) -ge "$WAIT_S" ]; then echo "      timed out after ${WAIT_S} s waiting for: $what"; return 1; fi
+        sleep 0.5
     done
 }
 not() { ! "$@"; }
@@ -835,8 +836,10 @@ if [ $at_box = 1 ]; then
         pm_events() { pmset -g log | grep -E '^[0-9-]+ [0-9:]+ [+-][0-9]{4} (Sleep|Wake) {2,}' | cut -c27-31; }
         sleeps0=$(pm_events | grep -c Sleep)
         act phys.sleep "Put the Mac to sleep (Apple menu > Sleep). Wait until the SL 3's yellow light goes off, then wake it."
-        slept=0
-        for i in $(seq 1 $((WAIT_S / 2))); do
+        # Read the power log every 2 s for up to WAIT_S seconds gone: each read takes a while, so the time is
+        # counted, not the turns. A sleep longer than the wait still gets its read after the wake.
+        slept=0; t0=$SECONDS
+        while [ $((SECONDS - t0)) -lt "$WAIT_S" ]; do
             sleep 2; ev=$(pm_events)
             # A sleep since the prompt, and the last event since then a full wake.
             if [ "$(echo "$ev" | grep -c Sleep)" -gt "$sleeps0" ] && [ "$(echo "$ev" | tail -1)" = "Wake " ]; then slept=1; break; fi
