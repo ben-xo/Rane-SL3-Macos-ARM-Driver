@@ -4,7 +4,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
-## [1.4.4] — unreleased
+## [1.4.4] — 2026-12-09
 
 ### Added
 - `tools/shared.txt` lists the files the four Rane drivers share (the shared texts and scripts, the Spanish wrappers, the language snippet, and validate's, the test kit's and the diagnostic's bodies outside their device blocks) with their md5s, and the names each device block must set; `make package` fails when one doesn't match (check-package's check 16).
