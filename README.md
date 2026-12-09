@@ -45,8 +45,8 @@ When Apple transitioned to **Apple Silicon (M1 / M2 / M3 / M4)** and modern macO
 5. **Done!** The audio engine (coreaudiod) restarts by itself. No restart needed. Plug in your Rane SL3 via USB!
 
 > ℹ️ **Tested on one SL 3 so far.** Firmware 2.31, then 2.50, on an Apple Silicon Mac. If you have an SL 3, the test kit in
-> the download (`Test-Kit.command`) checks it (not yet timed on this model): see `docs/COMMUNITY-TESTING.md`. If something's
-> wrong, `Diagnostic-Capture.command` writes one file to attach to a Bug report.
+> the download (`Test-Kit.command`) checks it (not yet timed on this model): see `docs/COMMUNITY-TESTING.md`. Run
+> `Diagnostic-Capture.command` for when something's wrong: no questions, one text file on your Desktop to attach to a Bug report.
 
 Working on the code: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
