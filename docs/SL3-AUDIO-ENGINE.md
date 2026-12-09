@@ -817,7 +817,9 @@ setting or early read (44), and the heartbeat below.
     - Cause, not yet known. Two candidates:
       - The kernel delivered the aborted transfers' completions to the USB queue late, after the release
         block had run: completion delivery stalls for 5–30 ms whatever the priority (`AGENTS.md`, "Platform
-        lessons"). The more likely, as the next stop counted 0 [inferred].
+        lessons"). Of that range, 5–11 ms about once a minute was measured here, and up to 30 ms under load is
+        other projects' report ("Completion latency", above); this stop came under dptest's load. The more
+        likely, as the next stop counted 0 [inferred].
       - An abort returned early, without aborting. It can't be ruled out: both aborts passed `error:nil`, so
         a refused abort went unseen.
     - Diagnostics, no change to behaviour:
@@ -830,11 +832,21 @@ setting or early read (44), and the heartbeat below.
         release, at this stream's start". A time within the 5–30 ms stalls fits late delivery. A count still
         there at the next start means the transfers outlived their buffers' release, which entry 32's
         second abort is there to prevent.
+    - With the diagnostics, the next validation run (the same day, the same setup) [measured: the driver's
+      log]:
+      - One stop of 212 found 1 transfer still queued after the second abort, with none queued after either
+        abort, at the end of a 48 kHz stream in hwtest's "the other sample rate". No abort failed, and "DBG
+        stop: the last queued transfer completed 0.0 ms after the release": about 4 ms after the first
+        abort. Late delivery, of 1 transfer here rather than all 192.
+      - At the mid-stream unplug, both of the playback pipe's aborts failed ("Unable to abort IO.",
+        0xE00002F0), right after "Rane SL 3 USB disconnected"; the capture pipe's didn't. With the box gone
+        that is expected: a failed abort points to the abort only when the box is still attached.
     - Found: this driver's validation run of 2026-12-09 (`make validate`), then a trace of the stop path.
       Ported from the SL 2 (its entry 86).
     - Test: `make plugin` and `make plugin DEBUG=1`, with 0 warnings, check-txlists and check-kernel-buffers.
       The stop itself can't be produced on demand; the lines are read from the next runs' driver logs
       (`tools/latency/restartcheck.sh`, `make validate`).
+    - `18ac7b2`.
 
 ## Testing
 
