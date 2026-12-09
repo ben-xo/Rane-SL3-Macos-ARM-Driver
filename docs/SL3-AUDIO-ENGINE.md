@@ -705,7 +705,7 @@ setting or early read (44), and the heartbeat below.
     - `47f3d6b`, `b6fd661`.
 31. **A transaction list that crossed a memory page could panic the Mac.**
     - Symptom: a kernel panic in Apple's XHCI driver (`AppleUSBXHCIIsochronousRequest::update`, a write
-      fault). It came a few seconds into a stream, three times in three runs, on macOS 27.0.1, with an
+      fault). It came within seconds of a stream starting, three times in three runs, on macOS 27.0.1, with an
       SL 2 driver built from this engine.
     - Cause: the playback schedule's transaction lists (8 × 28 = 224 bytes each) were one static array,
       whose position the build fixes.
