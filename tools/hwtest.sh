@@ -96,7 +96,9 @@ record() {   # <PASS|FAIL|SKIP> <test> [detail]
     local t; t=$(date +%s)
     tm "test $((t - T_MARK)) $1 $2"
     T_MARK=$t
-    [ -n "$RUN_LABEL" ] && RUN_END=$t
+    [ -z "$RUN_LABEL" ] || RUN_END=$t
+    # Always 0: callers write `cond && record PASS ... || record FAIL ...`, which would record both on a 1.
+    return 0
 }
 
 # The timings (TIMINGS, above): one line each.
@@ -266,10 +268,10 @@ deck_input_is() { field "$1" | grep -q "^$2"; }   # <Aux|Left Deck|Right Deck> <
 input_is() { deck_input_is "$LOOP_DECK" "$1"; }   # the looped-back deck
 
 # What the box reports of the loopback's setup, if it can: "<what is wrong>|<what to do>", or nothing when it's
-# right. The SL 3 reports each deck's LINE/PHONO switch (sl3panel status: "  Left Deck : PHONO"); the loop's is
-# LOOP_DECK's.
+# right; always status 0. The SL 3 reports each deck's LINE/PHONO switch (sl3panel status: "  Left Deck : PHONO");
+# the loop's is LOOP_DECK's.
 setup_reported() {
-    input_is PHONO && echo "the $LOOP_SW LINE/PHONO switch is on PHONO, which clips the loopback's tones|Set the $LOOP_SW LINE/PHONO switch to LINE."
+    if input_is PHONO; then echo "the $LOOP_SW LINE/PHONO switch is on PHONO, which clips the loopback's tones|Set the $LOOP_SW LINE/PHONO switch to LINE."; fi
 }
 # The loop's gain, in dB, while sinetest plays its tone on LOOP and listens on LOOP_IN: the input's peak minus
 # the output's, from the driver's meters, whose line gives the inputs and then, after ", out", the outputs (as
