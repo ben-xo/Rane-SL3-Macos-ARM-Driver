@@ -1,17 +1,18 @@
-# Contributing to the Rane SL 3 macOS driver
+# Rules and lessons for the Rane SL 3 macOS driver
 
 Guidance for anyone changing this repository, human or AI agent. It records the coding standards the
 code follows and the lessons that cost real time to learn, so that later work stays consistent with it.
-The design and the bug history are in `docs/SL3-AUDIO-ENGINE.md`; the box's command protocol is in
-`docs/SL3-COMMANDS.md`. Read both before changing the driver. The driver shares its engine with the SL 2
-driver (pepeleedj/Rane-SL2-Macos-ARM-Driver), whose `docs/SL2-AUDIO-ENGINE.md` holds the engine's own bug
-catalogue; keep the two drivers' shared code the same where the hardware allows, so they can later share
-one code base.
+How to set up, build, install, test and send a pull request is in `CONTRIBUTING.md`. The design and the bug
+history are in `docs/SL3-AUDIO-ENGINE.md`; the box's command protocol is in `docs/SL3-COMMANDS.md`. Read
+both before changing the driver. The driver shares its engine with the SL 2 driver
+(pepeleedj/Rane-SL2-Macos-ARM-Driver), whose `docs/SL2-AUDIO-ENGINE.md` holds the engine's own bug catalogue;
+keep the two drivers' shared code the same where the hardware allows, so they can later share one code base.
 
 ## What is here
 
 | Path | What it is |
 |---|---|
+| `CONTRIBUTING.md` | How to set up, build, install, test and send a pull request; shared with the other Rane drivers but for its per-device lines |
 | `plugin/SL3Device.m` | The driver: a CoreAudio HAL plug-in (runs inside `coreaudiod`) that drives the box over IOUSBHost |
 | `tools/Sl3Api.m` | A replacement for Rane's `Sl3Api.framework`, used by Serato DJ Pro 2.5.x and Rane's control panel |
 | `tools/sl3panel.m` | Command-line status and control |
@@ -19,10 +20,12 @@ one code base.
 | `tools/SL3Passthrough.{h,m}` | Shared client for the driver's HID passthrough (`sl3h`) |
 | `tools/sl3dump.m`, `tools/firmware/` | EEPROM read-back, the firmware extractor and the flasher |
 | `tools/latency/` | Loopback latency and glitch tests (`make latency`), with a README |
+| `tools/kit/` | The community test kit and diagnostic, in the download for SL 3 owners (`docs/COMMUNITY-TESTING.md`, built from `docs/OPEN-QUESTIONS.md`) |
 | `tools/hwtest.sh` | The hardware tests in one run (`make hwtest`) |
 | `tools/sl3apitest.c` | Sl3Api checked as Serato DJ Pro 2.5.5 calls it (`make apitest`) |
 | `tools/install-sl3.sh` | Installs a local build over an installed package and restarts what goes stale |
-| `Installer/` | The end-user scripts shipped in the package (English or Spanish, following the Mac's language: `docs/LOCALISATION.md`) and the package builder |
+| `tools/shared.txt` | The files the four Rane drivers share, with their md5s and the names each device block sets; `make package` (check-package's check 16) fails on a mismatch. The same in all four |
+| `Installer/` | The package builder, its scripts and pages, and the end-user commands and instructions: English at the top, Spanish in `Installer/Español/`, each Spanish command a wrapper that runs its English twin with `UI_LANG=es` (`docs/LOCALISATION.md`; `check-package.sh` checks the copies of the language snippet and the download's layout) |
 
 `make` builds everything; `make plugin` is the release driver and `make plugin DEBUG=1` adds the
 diagnostics and debug commands.
@@ -158,38 +161,26 @@ the design:
 
 ## Commits and pull requests
 
-- **One bug per commit.** The message gives the symptom, the cause, how it was found and how to test for
-  it again. The history is used for regression hunting and as the guide for porting fixes between the
-  SL 2, SL 3 and SL 4 drivers.
-- **Sign every commit** (GPG). History rewrites with `git filter-branch` drop signatures; after any
-  rewrite, check `git log --format=%G? main..HEAD` shows `G` for every commit.
-- AI-assisted commits keep a `Co-Authored-By:` line but no session links.
-- Stage explicit paths, not `git add -A`; local debug material must not slip in.
-- Finish a branch locally (code, comments, build, diff review) before pushing. Once a branch is pushed,
-  add follow-up commits rather than force-pushing.
-- Keep PRs focused. README restructures go in their own PR. Don't rebuild the committed `.pkg`/`.zip`
-  installers or change the version in a PR; the maintainer does that in a release (`docs/RELEASING.md`).
-- A PR description says what was tested on hardware, on what, and what was **not** tested.
+`CONTRIBUTING.md`, sections 8 and 9.
 
 ## Testing
+
+How to install a build, read the driver's log and run a validation pass: `CONTRIBUTING.md`, sections 3, 4
+and 6. Which tests each kind of change needs:
 
 - Every test that needs the box or a person at it follows `docs/TEST-DESIGN.md` (the same file in the SL 2,
   SL 3, SL 4 and Sixty-series drivers): automatic parts first, the first step at the box as the gate, prompts
   that lead with the instruction, a step nobody does reported as SKIP, and a summary to paste.
 - Build both `make plugin` and `make plugin DEBUG=1`; build every tool you touched.
-- Install with `tools/install-sl3.sh` (needs `sudo`).
-- **A validation run is one command:** `make validate` (`tools/validate.sh`), with the loopback cable in and
-  the package installed once before. It captures the driver's log with a periodic sync itself, installs the
-  debug build and then the release package (one sudo prompt), runs hwtest at both rates, the extra checks
-  (`restartcheck.sh`, `stopstress.sh`, `ratechange-thru.sh`, `sl3flash --check`) and the package checks,
-  ends with the steps at the box, and prints one summary to paste. `--package <pkg>` tests a given package;
-  `--serato` adds a Serato DJ Pro 2.5.5 step; `SL3_EEPROM_IMAGE=<image>` first checks the EEPROM against it.
-- **During hardware runs, stream the driver's log to a file on disk.** A kernel panic loses the log
-  held in memory, and with it the last seconds before the panic. For example, in one terminal:
-  `script -q -F sl3.log /usr/bin/log stream --level debug --predicate 'subsystem == "com.rane.sl3"'`,
-  and in another, `while true; do sync; sleep 1; done`. After a panic, read the panic report's
-  process list (`processByPid`: what was running, its parent, its age) as well as the backtrace.
-- `make hwtest` runs the hardware tests in one go; read `tools/latency/README.md` for the setup.
+- Flasher changes: `make flashargstest` checks `sl3flash`'s argument rules on a build that stops after
+  parsing them, so it reads no image and touches no device, and is safe with a box attached. `make
+  flashimagetest` checks that `sl3flash` refuses an image that isn't Rane's known build, from the installed
+  firmware image; it runs the real `sl3flash`, so only with no Rane device attached (it refuses otherwise).
+- The community test kit (`tools/kit/`) is for testers, not a gate. It asks only the auto and guided rows of
+  `docs/OPEN-QUESTIONS.md`, never writes firmware or names a firmware tool (check-package's check 6), and
+  each step names its question IDs. A new question takes a row there first, then a kit step if a tester can
+  answer it safely. Its shared parts are the same in every SL driver's kit; the SL 3's own steps are in each
+  script's device block.
 - Audio changes: a loopback cable from Left Deck Out L to Left Deck In L (channel 3), with the Left deck's
   LINE/PHONO switch on LINE (PHONO's preamp clips the test tones). Then `tools/latency/dptest.sh` and
   `tools/latency/restartcheck.sh`, both PASS, and `rtlat` if latency could have changed. Use the debug

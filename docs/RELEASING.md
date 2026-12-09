@@ -2,7 +2,7 @@
 
 How a maintainer cuts a release of the SL 3 driver: the version, the installers, the tag and the GitHub
 release. Contributors don't need this: their pull requests leave the version and the committed installers
-alone (AGENTS.md).
+alone (CONTRIBUTING.md, section 9).
 
 A release goes through a pull request like any other change. The PR carries the version bump and the
 rebuilt installers, and is tested before it is merged; the tag and the GitHub release are made from the
@@ -26,8 +26,9 @@ echo X.Y.Z > VERSION
 git grep -n 'OLD' -- ':!CHANGELOG.md' ':!docs'     # nothing should be left
 ```
 
-In `CHANGELOG.md`, turn `## [Unreleased]` into `## [X.Y.Z] — YYYY-MM-DD`, and put a new, empty
-`## [Unreleased]` above it. Commit this on its own ("Version X.Y.Z").
+In `CHANGELOG.md`, turn `## [Unreleased]` into `## [X.Y.Z] — unreleased`, and put a new, empty
+`## [Unreleased]` above it. The date goes in just before the merge (step 4). Commit this on its own
+("Version X.Y.Z").
 
 ## 3. Build and check the installers
 
@@ -38,9 +39,21 @@ make package        # build/RaneSL3-macOS-Universal.pkg and build/Rane-SL3-Insta
 `build-pkg.sh` builds everything from source (the release driver, no debug code), fills the version into
 the installer's pages, and draws the installer's background. On macOS 27, `pkgbuild` prints "write:
 Permission denied" four times on every build, even for a one-file payload; it exits 0 and the package
-checks out, so the lines are harmless. `make package` then runs `tools/check-package.sh` (checks 3, 7, 8,
-9 and 12 of the list the four drivers share: every binary's architectures, macOS and signature in every
-slice; the language checks of `docs/LOCALISATION.md`; the one-line CHANGELOG), and fails if one does.
+checks out, so the lines are harmless. `make package` then runs `tools/check-package.sh` (checks 3, 5, 6,
+7, 8, 9, 11, 12, 13 and 14 of the list the four drivers share: every binary's architectures, macOS and
+signature in every slice; every script parsing in macOS's own `/bin/bash`; the tools and the zip's
+contents; the language checks of `docs/LOCALISATION.md`; hwtest's and the kit's prompts; the one-line
+CHANGELOG; the commands' screen clear; the download's layout), and fails if one does. Among the language
+checks: that the English commands' ui-lang snippet speaks Spanish only when an `Español/` command runs it,
+that every copy is the same and prints each message in both languages, and that
+`Diagnostic-Capture.command` is English only (check 8); that `README.txt` and `Español/LEEME.txt` each
+name the other and every command in its language (check 9); and that the zip is the download layout
+exactly (one folder, `Rane-SL3-Installer`), with each `Español/` command only setting the language and
+running its English twin (check 14).
+
+Go on only if the last line `make package` prints is `check-package: PASS`. Never pipe `make package` through
+`grep`, `tee` or `head`: the pipe hides its exit status (`docs/TEST-DESIGN.md`, goal 13).
+
 Before committing the result, check it:
 
 ```
@@ -56,7 +69,7 @@ find "$P" -type f -exec sh -c 'file -b "$1" | grep -q Mach-O || exit 0; printf "
     "$(lipo -archs "$1")" "$(vtool -show-build "$1" | awk "/minos/{print \$2}" | sort -u | tr "\n" " ")"' _ {} "$P" \;
 strings "$P/Library/Audio/Plug-Ins/HAL/SL3Device.driver/Contents/MacOS/SL3Device" | grep -c 'DBG '   # 0: a release build
 grep -h 'class="sub"' /tmp/pkgcheck/Resources/*/Welcome.html                            # X.Y.Z in English and Spanish
-unzip -l build/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip   # the Installer folder (both instruction files) and tools/firmware only
+unzip -l build/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip   # Rane-SL3-Installer/, with Español/, tools/firmware and tools/kit
 ```
 
 The zip takes `tools/firmware` from the files git tracks, so no extracted firmware (Rane's) can get into
@@ -69,9 +82,26 @@ cp build/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip .
 
 ## 4. Test, and raise the pull request
 
-Test the release on hardware as for any change (AGENTS.md, Testing): at least `make hwtest
-ARGS="--loopback"` with the release's driver. The PR description says what was tested and what was not.
-Merge it when it is ready.
+Test the package you committed in step 3 with one validation run (`tools/validate.sh`; `docs/TEST-DESIGN.md`,
+goal 1a). Before it: the box attached and a released package installed once. It starts by listing the setup
+(the loopback cable, LEFT (3-4) Out L to LEFT (3-4) In L, with the LEFT (3-4) LINE/PHONO switch on LINE), says
+when the steps at the box come and how long the run takes, and waits for ENTER; it then asks for
+administrator approval once and checks the setup.
+
+    make validate ARGS="--package Installer/RaneSL3-macOS-Universal.pkg"
+
+It installs the debug build and runs hwtest at both rates and the extra checks, then installs the package and
+runs hwtest again with the steps at the box last, checks the driver's log, and prints one summary. It must end
+in `PASS`. When the release changes the audio, rate or thru path, add Serato DJ Pro 2.5.5:
+`ARGS="--package Installer/RaneSL3-macOS-Universal.pkg --serato"`. Paste the summary into the PR description:
+it gives the test configuration and what wasn't tested. The run's output and the driver's log stay in
+`build/validate-<date>-<time>/`.
+
+Then run the test kit once from the zip, as a tester would:
+
+    D=$(mktemp -d) && ditto -x -k Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip "$D" && open "$D/Rane-SL3-Installer/Test-Kit.command"
+
+Just before merging, set the version's CHANGELOG date to the day of the merge. Merge it when it is ready.
 
 ## 5. Tag the merge commit and publish the release
 
@@ -95,7 +125,9 @@ install line, the version's CHANGELOG section and the files' SHA-256:
 D=$(mktemp -d)
 git show $C:Installer/RaneSL3-macOS-Universal.pkg > $D/RaneSL3-macOS-Universal.pkg
 git show $C:Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip > $D/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip
-{ echo '**Install:** download `Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip`, unzip it and run `Installer/Instalar-Rane-SL3.command`, or open `RaneSL3-macOS-Universal.pkg` directly. Universal (Apple Silicon and Intel).'
+{ echo '**Install:** download `Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip`, unzip it and open the `Rane-SL3-Installer` folder: `README.txt` says which command to run (`Install.command`, then `Test-Kit.command` to help test, or `Diagnostic-Capture.command` if something is wrong). En español: la carpeta `Español` (`LEEME.txt`). Universal (Apple Silicon and Intel).'
+  echo
+  echo '**If macOS blocks it** (macOS 15 and later): click "Done", then open System Settings → Privacy & Security, scroll down to Security, and click "Open Anyway" beside the message about the command (with your password or Touch ID, if asked). macOS asks once more, with three buttons: click "Open Anyway". macOS 12 to 14: right-click the command → Open, then Open.'
   echo
   git show $C:CHANGELOG.md | awk '/^## \[X\.Y\.Z\]/{f=1;next} /^## \[/{if(f)exit} f'
   echo; echo '**SHA-256**'; echo '```'
@@ -106,6 +138,11 @@ gh release create vX.Y.Z -R pepeleedj/Rane-SL3-Macos-ARM-Driver --verify-tag \
     $D/RaneSL3-macOS-Universal.pkg $D/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip
 ```
 
+Check that what GitHub serves is what was committed:
+
+    gh release download vX.Y.Z -R pepeleedj/Rane-SL3-Macos-ARM-Driver -D $D/check
+    (cd $D/check && shasum -a 256 *)        # the same two lines as the notes'
+
 The README's download links use `releases/latest/download/<file>`, so they serve the new release as soon as
 it is published; the file names must stay the same.
 
@@ -115,3 +152,6 @@ Install the released package on a Mac with a box (`open Installer/RaneSL3-macOS-
 that it took: `pkgutil --pkg-info com.pepelee.ranesl3.driver` shows the version, the installed binaries are
 the package's, and the log shows `SL3Device X.Y.Z (release) AudioServerPlugIn Initialized` with the box
 connected.
+
+Installing and uninstalling restart `coreaudiod`, with `AirPlayXPCHelper` (one left running can keep the new
+`coreaudiod` busy: `sudo tools/restart-audio.sh`).

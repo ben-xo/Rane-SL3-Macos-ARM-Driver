@@ -26,7 +26,7 @@ check-txlists:
 	tools/check-txlists.sh SL3Device
 
 # build the driver and install it into the installed driver bundle, then restart coreaudiod
-# (tools/install-sl3.sh; asks for your password). The release package must be installed first.
+# (tools/install-sl3.sh; asks for administrator approval). The release package must be installed first.
 # make install DEBUG=1 installs a debug build; make install puts a release build back.
 install: plugin
 	sudo tools/install-sl3.sh
@@ -56,6 +56,11 @@ flashargstest:
 flashimagetest:
 	tools/firmware/test-sl3flash-unknown-image.sh
 
+# mixtest: what the driver does to the clients' mix (plugin/SL3Mix.h: data that isn't audio silenced,
+# the conversion to the box's samples), on the host: no box needed (tools/test-mix.c)
+mixtest:
+	@T=$$(mktemp -d) && $(CC) -O2 -Wall -Werror -Iplugin tools/test-mix.c -o $$T/test-mix && $$T/test-mix; rc=$$?; rm -rf $$T; exit $$rc
+
 # SL 3 Control Panel.app (SwiftUI, universal, macOS 12+), in the repository root
 controlpanel:
 	tools/controlpanel/build-app.sh
@@ -80,9 +85,10 @@ tools/latency/bin/%: tools/latency/%.c tools/latency/common.h
 	$(CC) -O2 -framework CoreAudio -framework CoreFoundation -framework AudioToolbox $< -o $@
 
 # a whole validation pass in one window (tools/validate.sh, docs/TEST-DESIGN.md goal 1a): it installs the
-# debug build and then the release package itself (one sudo prompt), captures the driver's log, runs every
-# automatic check, the steps at the box last, and prints one summary. The loopback cable in, the package
-# installed once before. ARGS="--package <pkg>" tests a given package, "--serato" adds a Serato DJ Pro 2.5.5
+# debug build and then the release package itself (it asks for administrator approval once), captures the
+# driver's log, runs every automatic check, the steps at the box last, and prints one summary. It opens with
+# the setup and when you're needed (measured times), and checks the setup before the long automatic part; the
+# package installed once before. ARGS="--package <pkg>" tests a given package, "--serato" adds a Serato DJ Pro 2.5.5
 # step, "--no-physical" leaves out the steps at the box. SL3_EEPROM_IMAGE=<image> adds the EEPROM check first.
 validate: panel apitest latency dump flash
 	tools/validate.sh $(ARGS)
@@ -99,4 +105,4 @@ clean:
 	rm -f SL3Device Sl3Api sl3panel sl3apitest sl3dump sl3flash
 	rm -rf tools/latency/bin "SL 3 Control Panel.app" build
 
-.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash flashargstest flashimagetest controlpanel package apitest latency hwtest validate clean
+.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash flashargstest flashimagetest controlpanel package apitest latency hwtest validate clean mixtest

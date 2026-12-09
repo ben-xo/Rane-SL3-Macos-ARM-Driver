@@ -1,8 +1,13 @@
 #!/bin/bash
 # validate.sh [--package <pkg>] [--serato] [--no-physical] — a whole validation pass of this checkout on the
 # box, in one terminal window with one sudo prompt (docs/TEST-DESIGN.md, goal 1a). Before running it: the box
-# attached and the driver's package installed once, and the loopback cable in (see LOOPBACK below). It
-# stops early, saying why, if the box isn't attached.
+# attached and the driver's package installed once. It stops early, saying why, if the box isn't attached.
+#   0. A prologue: the setup (LOOPBACK below) and when the person is needed (after AT_BOX_AFTER_MIN min, for
+#      AT_BOX_FOR_MIN, of RUN_MIN in all: minutes from a measured run, if any, rounded as docs/PHRASES.md
+#      says), confirmed with ENTER, then the one sudo prompt. Once the tools are built, hwtest checks the
+#      setup (hwtest.sh --check-setup): what the box reports of it, and the loop's gain while a tone plays
+#      (no cable, or a preamp in the loop); anything wrong is said as an instruction and measured again
+#      until it's right.
 #   1. It captures the driver's log to disk with a periodic sync, from first to last.
 #   2. The debug build: built and installed (checked against the build), then hwtest with the loopback at the
 #      box's rate and at the other rate, and the extra checks below (stress, rate changes).
@@ -14,7 +19,13 @@
 #      off thru while it ran and back on thru about 1 s after it stopped.
 #   5. The driver's log is checked, and one summary is printed: every step, each failure with its reason,
 #      what wasn't tested and why, and the test configuration, ready to paste.
-# Everything goes to build/validate-<date>-<time>/ too: this run's output, each step's, and the driver's log.
+# Each step is a phase, lettered in order: its line, `--- Phase M. HH:MM:SS <name>`, gives its letter and the
+# time it started, so the times above can be measured again. hwtest's own steps are numbered, on indented
+# dividers (`  == Step N. ...`).
+# Everything goes to build/validate-<date>-<time>/ too: this run's output, each step's (numbered, for sorting),
+# the driver's log, and timings.txt: each phase, the steps at the box, the Serato step and the whole run (with
+# hwtest's own, hwtest-timings.txt), which the summary's last block sets against the times above
+# (tools/timings.sh --compare), with the lines to paste where they are not yet timed or off by a quarter.
 # Exit status: 0 = nothing failed, 1 = something failed, 2 = not run (the box or the driver isn't there).
 set -u
 
@@ -27,13 +38,23 @@ DRIVER=SL3Device                             # the driver's binary: it logs "<DR
 BUNDLE=SL3Device.driver                      # its bundle, in /Library/Audio/Plug-Ins/HAL
 PKG_ID=com.pepelee.ranesl3.driver            # the package's receipt
 PKG_FILE=RaneSL3-macOS-Universal.pkg         # what make package builds into build/
-USB_ID="7365 1"                              # the box's USB vendor and product, decimal (1CC5:0001)
+USB_ID="7365 1"                              # the box's USB vendor and product pairs, decimal (1CC5:0001); any one
 USB_FIRMWARE=name                            # how its firmware shows: a USB Product Name (bcdDevice is 0 either way)
+USB_BOOT_BCD=""                              # a bcdDevice meaning no firmware (an updater's), if not 0; none here
 TOOLS="panel apitest latency dump flash"     # make targets built first, before the pre-checks
 PANEL=./sl3panel                             # the status tool (make panel): "Driver Build : release|DEBUG"
 RATES="48000 44100"                          # the box's rates
-LOOPBACK="a cable from LEFT (3-4) Out L to LEFT (3-4) In L, and the LEFT (3-4) LINE/PHONO switch on LINE"
-RTLAT_ARGS="3 3 20 48"                       # rtlat's out channel, in channel, clicks and IO buffer
+LOOPBACK="a cable from LEFT (3-4) Out L to LEFT (3-4) In L, with the LEFT (3-4) LINE/PHONO switch on LINE"   # for the prologue
+# When the person is needed, measured in build/validate-20261208-190118 (SL 3, 48 kHz, 2026-12-08), in minutes
+# from the run's start (19:01:18): the steps at the box began 16.6 min in (19:17:54, when the release package's
+# hwtest finished its automatic tests), took 2.5 min (to 19:20:23, with a person who was waiting), and the run
+# ended 20.1 min in (19:21:22). Of the 2.5 min, about 0.7 min were hwtest's 1000 status reads, with the volume
+# check before them (19:19:24 to 19:20:06), which now run after the last step at the box: 1.8 min at the box.
+# The prologue rounds them (about_min); "" for all three: not yet timed.
+AT_BOX_AFTER_MIN=16.6
+AT_BOX_FOR_MIN=1.8
+RUN_MIN=20.1
+RTLAT_ARGS=(3 3 20 48)                       # rtlat's out channel, in channel, clicks and IO buffer
 RTLAT_REF="8.5 ms"                           # the round trip measured at that buffer, to compare with
 # Commands run first; any failure stops the run. With SL3_EEPROM_IMAGE set to an image of the box's EEPROM
 # (Rane's, from extract-sl3-firmware.py; never committed), the EEPROM must match it and be bootable.
@@ -44,14 +65,18 @@ PRE_CHECKS=()
 EXTRA_CHECKS=("tools/latency/restartcheck.sh" "tools/latency/stopstress.sh" "tools/latency/ratechange-thru.sh"
               "./sl3flash --check | grep '^nothing to do'")
 UNPLUGGED_HOOK="./sl3flash --check --wait 5 | grep 'no SL 3 found'"   # run by hwtest while the box is unplugged
-SERATO="Serato DJ Pro"                       # the client's process name, for --serato
+SERATO="Serato DJ Pro"                       # the client's process name, for --serato ("" = no Serato step)
+RESTORE="curl -fLo /tmp/$PKG_FILE https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/releases/latest/download/$PKG_FILE && sudo installer -pkg /tmp/$PKG_FILE -target / && { sudo killall -9 AirPlayXPCHelper 2>/dev/null || true; }"
+                                             # printed (never run) if anything fails: puts the released driver back
+                                             # (its postinstall, up to 1.4.3, restarts coreaudiod but not AirPlayXPCHelper)
 # ============================================================================================================
 
 PACKAGE=""; SERATO_STEP=0; PHYSICAL=1
 while [ $# -gt 0 ]; do
     case "$1" in
         --package) PACKAGE=${2:?--package needs a .pkg}; shift ;;
-        --serato) SERATO_STEP=1 ;;
+        --serato) [ -n "$SERATO" ] || { echo "not run: this device has no Serato step (SERATO is empty)"; exit 2; }
+                  SERATO_STEP=1 ;;
         --no-physical) PHYSICAL=0 ;;
         *) echo "usage: tools/validate.sh [--package <pkg>] [--serato] [--no-physical]"; exit 2 ;;
     esac
@@ -66,12 +91,14 @@ VERSION=$(tr -d '[:space:]' < VERSION)
 # ---------------------------------------------------------------------------------------------------- helpers
 
 # The box on USB with its firmware running, from the USB registry, without the driver: by bcdDevice > 0, or
-# (USB_FIRMWARE=name) by a USB Product Name, which only the firmware's descriptors carry.
+# (USB_FIRMWARE=name) by a USB Product Name, which only the firmware's descriptors carry; never with
+# bcdDevice USB_BOOT_BCD (an updater). Any of USB_ID's vendor and product pairs.
 on_usb() {
-    set -- $USB_ID
-    ioreg -p IOUSB -l -w0 2>/dev/null | awk -v vid="$1" -v pid="$2" -v fw="$USB_FIRMWARE" '/\+-o /{ v = 0; p = 0; b = -1; n = 0 }
+    ioreg -p IOUSB -l -w0 2>/dev/null | awk -v ids="$USB_ID" -v fw="$USB_FIRMWARE" -v boot="$USB_BOOT_BCD" '
+        BEGIN { k = split(ids, w, /[ \t]+/); for (i = 1; i < k; i += 2) want[w[i] " " w[i + 1]] = 1 }
+        /\+-o /{ v = 0; p = 0; b = -1; n = 0 }
         /"idVendor" = /{ v = $NF } /"idProduct" = /{ p = $NF } /"bcdDevice" = /{ b = $NF } /"USB Product Name" = /{ n = 1 }
-        v == vid && p == pid && (fw == "name" ? n : b > 0) { f = 1 } END { exit !f }'
+        ((v " " p) in want) && (fw == "name" ? n : b > 0) && (boot == "" || b != boot + 0) { f = 1 } END { exit !f }'
 }
 connected() { "$PANEL" status 2>/dev/null | grep -q 'USB Connected : YES'; }
 panel_field() { "$PANEL" status 2>/dev/null | sed -nE "s/^  $1 *: *//p" | head -1; }
@@ -83,22 +110,38 @@ wait_box() {   # up to 60 s for the driver to have the box again (after an insta
 now() { date '+%Y-%m-%d %H:%M:%S'; }
 # One instruction for the person at the box, in the shared prompt format (TEST-DESIGN.md, goals 5 and 6).
 act() { printf '>>> %s\n    (waits up to %s s for the change; %s)\n' "$2" "$3" "$1"; }
+# A time in minutes (decimals allowed) as docs/PHRASES.md section 2 gives it: "about <N> min", rounded to the
+# nearest, or "about <N> s" under 2 min.
+about_min() { "$ROOT/tools/timings.sh" --about "$1"; }
 
-RESULTS=()    # "PASS|FAIL|SKIP|<step>|<detail>", in order
+RESULTS=()    # "<PASS|FAIL|SKIP> US <step> US <detail>", in order: US (\x1f) can't be in a command, as | can
+US=$'\x1f'
 result() {
-    RESULTS+=("$1|$2|${3:-}")
+    RESULTS+=("$1$US$2$US${3:-}")
     printf '%-7s %s%s\n' "$1" "$2" "${3:+  ($3)}"
 }
+# The letter of phase <n>: A to Z, then AA, AB, ...
+phase_letter() {
+    local n=$1 s=""
+    while [ "$n" -gt 0 ]; do
+        n=$((n - 1)); s=$(printf "\\$(printf '%03o' $((65 + n % 26)))")$s; n=$((n / 26))
+    done
+    printf '%s' "$s"
+}
 # <step> <command...>: run a step, its output shown and kept in the run folder; exit 0 PASS, 2 NOT RUN (SKIP),
-# anything else FAIL. The detail is its last line that isn't PASS or FAIL.
+# anything else FAIL. The detail is its last line that isn't PASS or FAIL. Its first line gives its phase
+# letter and the time it started; its file in the run folder keeps the number, so the files sort in order.
 NSTEP=0
 step() {
     local name=$1; shift
+    local t0; t0=$(date +%s)
     NSTEP=$((NSTEP + 1))
     local out; out="$RUN/$(printf '%02d' $NSTEP)-$(printf '%s' "$name" | tr -cs 'A-Za-z0-9' '-' | sed 's/-$//').txt"
-    echo "--- $name"
+    echo "--- Phase $(phase_letter $NSTEP). $(date '+%H:%M:%S') $name"
     "$@" 2>&1 | tee "$out"
     local rc=${PIPESTATUS[0]}
+    local t1; t1=$(date +%s)
+    tm "phase $(phase_letter $NSTEP) $(clock "$t0") $(clock "$t1") $((t1 - t0)) $name"
     local detail; detail=$(grep -vE '^(PASS|FAIL)$' "$out" | grep -v '^ *$' | tail -1 | cut -c1-160)
     case $rc in
         0) result PASS "$name" "$detail" ;;
@@ -108,15 +151,33 @@ step() {
     LAST_OUT=$out
     return $rc
 }
-# A hwtest run as a step: its counts as the detail, and its own results kept for the summary.
+# The run's timings (timings.txt, `key value` lines, read by tools/timings.sh): a time as HH:MM:SS, then
+# seconds since the run's start.
+tm() { echo "$*" >> "$RUN/timings.txt"; }
+clock() { date -r "$1" +%H:%M:%S; }   # <seconds since 1970>: HH:MM:SS
+# The last hwtest run's steps at the box (from its hwtest-timings.txt, in seconds since 1970), in this run's: its
+# first prompt there, the first change made there (where the steps start), and the end of the last one.
+at_box_times() {
+    [ -f "$RUN/hwtest-timings.txt" ] || { tm "at_box_none no hwtest timings"; return; }
+    awk -v t0="$RUN_T0" '/^hwtest_start /{ p = ""; s = ""; e = ""; k = 0 }
+        /^at_box_prompt /{ p = $2 " " $3 - t0 } /^at_box_start /{ s = $2 " " $3 - t0 } /^at_box_end /{ e = $2 " " $3 - t0 }
+        /^at_box_skipped/{ k = 1 }
+        END { if (k) print "at_box_none nobody at the box"
+              else if (s != "" && e != "") print (p != "" ? "at_box_prompt " p "\n" : "") "at_box_start " s "\nat_box_end " e
+              else print "at_box_none the steps at the box did not finish" }' "$RUN/hwtest-timings.txt" >> "$RUN/timings.txt"
+}
+# A hwtest run as a step: its counts as the detail, and its own results kept for the summary. Its timings go
+# to the run folder, under its label.
 hwtest_step() {
     local label=$1; shift
-    step "hwtest, $label" tools/hwtest.sh "$@"
+    HWTEST_TIMINGS="$RUN/hwtest-timings.txt" HWTEST_LABEL="hwtest, $label" step "hwtest, $label" tools/hwtest.sh "$@"
     local rc=$?
     local counts; counts=$(grep -E '^[0-9]+ passed, [0-9]+ failed, [0-9]+ skipped' "$LAST_OUT" | tail -1)
-    [ -n "$counts" ] && RESULTS[$((${#RESULTS[@]} - 1))]="$( [ $rc = 0 ] && echo PASS || { [ $rc = 2 ] && echo SKIP || echo FAIL; } )|hwtest, $label|$counts"
-    # Each test's result, before hwtest's own summary, for the summary's "not tested" (tests skipped in every run).
-    awk -v run="$label" '/^== summary/{ exit } /^(PASS|FAIL|SKIP)  /{ s = $1; t = substr($0, 7); d = ""
+    [ -n "$counts" ] && RESULTS[$((${#RESULTS[@]} - 1))]="$( [ $rc = 0 ] && echo PASS || { [ $rc = 2 ] && echo SKIP || echo FAIL; } )${US}hwtest, $label$US$counts"
+    # Each test's result, before hwtest's own summary, for the summary's "not tested" (tests skipped in every run):
+    # `<status>|<test>|<detail>|<run>`. Only the detail can hold a "|" (a command in it), so readers take the run
+    # from the last field and the detail from the fields between (hwtest_detail).
+    awk -v run="$label" '/^ *== summary/{ exit } /^(PASS|FAIL|SKIP)  /{ s = $1; t = substr($0, 7); d = ""
         i = index(t, "  ("); if (i) { d = substr(t, i + 3); sub(/\)$/, "", d); t = substr(t, 1, i - 1) }
         print s "|" t "|" d "|" run }' "$LAST_OUT" >> "$RUN/hwtest-results.txt"
     grep -E '^Configuration: ' "$LAST_OUT" | tail -1 > "$RUN/configuration.txt.new" && [ -s "$RUN/configuration.txt.new" ] &&
@@ -142,10 +203,13 @@ log_since() {
         t = substr($1 " " $2, 1, 26); if (substr(t, 1, 19) < s) next; m = $0; sub(/.*\] \[[A-Z0-9]+\] /, "", m); print t "  " m }'
 }
 
-# The debug install: the installed binary is the build's, signatures stripped (install-*.sh signs it).
+# The debug install: the installed binary is the build's, signatures stripped (install-*.sh signs it). The build's
+# copy is signed the same way first: signing a slice the linker left unsigned (x86_64) can grow its __LINKEDIT,
+# and stripping the signature doesn't shrink it back, so an unsigned build and its signed install would differ.
 check_debug_install() {
     local inst="/Library/Audio/Plug-Ins/HAL/$BUNDLE/Contents/MacOS/$DRIVER"
     cp "$DRIVER" "$RUN/built.bin" && cp "$inst" "$RUN/installed.bin" || { echo "could not read $inst"; return 1; }
+    codesign --force --sign - "$RUN/built.bin" 2>/dev/null
     codesign --remove-signature "$RUN/built.bin" 2>/dev/null; codesign --remove-signature "$RUN/installed.bin" 2>/dev/null
     if ! cmp -s "$RUN/built.bin" "$RUN/installed.bin"; then echo "the installed $DRIVER isn't this build"; return 1; fi
     rm -f "$RUN/built.bin" "$RUN/installed.bin"
@@ -174,25 +238,45 @@ check_package_install() {
 }
 # The round trip at one IO buffer: every click found, the mean shown beside the reference.
 check_rtlat() {
-    local out; out=$("$B/rtlat" "$BOX" $RTLAT_ARGS 2>&1); echo "$out" | tail -3
+    local out; out=$("$B/rtlat" "$BOX" "${RTLAT_ARGS[@]}" 2>&1); echo "$out" | tail -3
     echo "$out" | grep -oE '\([0-9]+/[0-9]+ clicks\)' | tail -1 | awk -F'[(/ ]' '{ exit !($2 > 0 && $2 == $3) }' ||
         { echo "not every click found"; return 1; }
     echo "$(echo "$out" | grep -oE 'DVS round trip est\. [0-9.]+ ms' | tail -1) (reference $RTLAT_REF)"
 }
-# The driver's log over the whole run: no broken data assumption, every stop with the box attached left nothing
-# queued after its second abort (debug builds log it; a stop with the box gone may), and the replug routing times.
+# The driver's log over the whole run: no broken data assumption; no failed abort with the box attached (one after
+# "USB disconnected", in that stop, is expected); every transfer a debug stop found queued after its second abort
+# completed within LATE_MAX_MS of the release ("completed N ms after the release"), none still queued at the next
+# stream's start (a stop with the box gone is exempt); and the replug routing times. A log without the completion
+# lines (a build before them) fails any count after the second abort, as it has nothing to show it drained.
+LATE_MAX_MS=30   # the top of the completion-delivery stalls (AGENTS.md, "Platform lessons")
 check_driver_log() {
-    local L="$RUN/driver.log" n total bad r
+    local L="$RUN/driver.log" n total abortfail undrained still slow slowmax late latemax r why=
     [ -s "$L" ] || { echo "the driver's log is empty"; return 1; }
     n=$(grep -c 'capture: assumption broken' "$L")
     [ "$n" = 0 ] || { echo "$n 'assumption broken' line(s)"; return 1; }
-    read -r total bad < <(grep -E 'after the second abort|Streaming stopped|Streaming started' "$L" | awk '
-        function settle(next_line) { if (pend == "") return; if (pend > 0 && next_line !~ /Streaming stopped \(box disconnected\)/) bad++; pend = "" }
-        /after the second abort/ { settle(""); match($0, /DBG stop: [0-9]+ transfer/); pend = substr($0, RSTART + 10, RLENGTH - 19) + 0; total++; next }
-        { settle($0) } END { settle(""); print total + 0, bad + 0 }')
-    [ "$bad" = 0 ] || { echo "$bad of $total stops left a transfer queued with the box attached"; return 1; }
+    # Each stop, from the lines that tell its story: the box gone (gone), a count after the second abort waiting
+    # for its completion (pend, and pgone for that stop's box), then that completion, a "still" line at the next
+    # start, or the next start with neither.
+    read -r total abortfail undrained still slow slowmax late latemax < <(grep -E 'after the second abort|queued transfer completed|DBG stop: still|abort failed|USB disconnected|Streaming stopped|Streaming started' "$L" | awk -v max_ms="$LATE_MAX_MS" '
+        function settle() { if (pend > 0 && !pgone) undrained++; pend = 0 }
+        /Streaming started/ { settle(); gone = 0; next }
+        /USB disconnected/ { gone = 1; next }
+        /Streaming stopped \(box disconnected\)/ { gone = 1; if (pend > 0) pgone = 1; next }
+        /abort failed/ { if (!gone) abortfail++; next }
+        /after the second abort/ { settle(); total++; match($0, /DBG stop: [0-9]+ transfer/); n = substr($0, RSTART + 10) + 0
+            if (n > 0) { pend = n; pgone = gone }; next }
+        /queued transfer completed/ { if (pend > 0 && !pgone) { ms = 0; if (match($0, /completed [0-9.]+ ms/)) ms = substr($0, RSTART + 10) + 0
+                if (ms > max_ms) { slow++; if (ms > slowmax) slowmax = ms } else { late++; if (ms > latemax) latemax = ms } }
+            pend = 0; next }
+        /DBG stop: still/ { if (!(pend > 0 && pgone)) still++; pend = 0; next }
+        END { settle(); printf "%d %d %d %d %d %.1f %d %.1f\n", total, abortfail, undrained, still, slow, slowmax, late, latemax }')
+    [ "$abortfail" = 0 ] || why="$why; $abortfail failed abort(s) with the box attached"
+    [ "$undrained" = 0 ] || why="$why; $undrained of $total stops left a transfer queued with the box attached"
+    [ "$still" = 0 ] || why="$why; $still stop(s) still had transfers queued at the next stream's start"
+    [ "$slow" = 0 ] || why="$why; $slow stop(s) delivered a completion later than $LATE_MAX_MS ms (max $slowmax ms)"
+    [ -z "$why" ] || { echo "${why#; }"; return 1; }
     r=$(grep -oE 'routed [0-9]+ ms after the box appeared' "$L" | sed 's/routed //; s/ after the box appeared//' | tr '\n' ' ')
-    echo "no broken assumption; $total debug stops checked, none left a transfer with the box attached; replug routing: ${r:-none logged}"
+    echo "no broken assumption; $total debug stops checked, none left a transfer with the box attached$([ "$late" = 0 ] || echo "; $late stop(s) delivered a completion late (max $latemax ms), none failed"); replug routing: ${r:-none logged}"
 }
 # Serato DJ Pro 2.5.5: opened, played and quit by the person; then the log over that time must show the decks
 # kept off thru while it streamed (no restore before its last stop) and one restore about 1 s after that stop.
@@ -227,13 +311,43 @@ if [ ! -d "/Library/Audio/Plug-Ins/HAL/$BUNDLE" ]; then
 fi
 [ -z "$PACKAGE" ] || [ -f "$PACKAGE" ] || { echo "not run: no package at $PACKAGE"; exit 2; }
 
-RUN="$ROOT/build/validate-$(date +%Y%m%d-%H%M%S)"
+RUN_T0=$(date +%s)
+RUN="$ROOT/build/validate-$(date -r "$RUN_T0" +%Y%m%d-%H%M%S)"
 mkdir -p "$RUN"
 exec > >(tee "$RUN/validate.txt") 2>&1
+tm "# validate's timings (tools/timings.sh reads them): a time as HH:MM:SS, then seconds since run_start"
+tm "run_start $(date -r "$RUN_T0" '+%Y-%m-%d %H:%M:%S') 0"
 echo "$BOX validation, $(date); this checkout at $(git rev-parse --short HEAD 2>/dev/null)$(git diff --quiet 2>/dev/null || echo ' (with local changes)'), version $VERSION"
-echo "Assumes $LOOPBACK. Run folder: $RUN"
+echo "Run folder: $RUN"
 
-# One sudo prompt, kept alive for the run, and dropped at the end.
+# The prologue: when the person is needed (times from the measured run in the device block), then the setup,
+# confirmed with ENTER: the run's one wait for a key, since it confirms the setup (the steps at the box wait
+# for their changes). The release package's hwtest is phase K (its letter) when every step runs: the tools, the
+# pre-checks, the setup, the debug build installed and checked, its hwtest, the extra checks, its other-rate
+# hwtest, the package built (unless --package), installed and checked, and the round trip.
+K=$((1 + ${#PRE_CHECKS[@]} + 1 + 2 + 1 + ${#EXTRA_CHECKS[@]} + ($(echo $RATES | wc -w) > 1 ? 1 : 0) + (${#PACKAGE} > 0 ? 0 : 1) + 3 + 1))
+echo
+if [ $PHYSICAL = 1 ] && [ -n "$RUN_MIN" ]; then
+    echo "When you're needed (times from a measured run): after ENTER below, it asks for administrator approval once,"
+    echo "checks the setup, and then works by itself. The steps at the box start after $(about_min "$AT_BOX_AFTER_MIN"), in"
+    echo "phase $(phase_letter $K) (hwtest on the release package), and take $(about_min "$AT_BOX_FOR_MIN"). The whole run takes $(about_min "$RUN_MIN")."
+elif [ $PHYSICAL = 1 ]; then
+    echo "When you're needed: after ENTER below, it asks for administrator approval once, checks the setup, and then"
+    echo "works by itself until the steps at the box, in phase $(phase_letter $K) (hwtest on the release package). How long it takes is"
+    echo "not yet timed on this model."
+elif [ -n "$RUN_MIN" ]; then
+    echo "No steps at the box (--no-physical): after ENTER below, it asks for administrator approval once, checks the"
+    echo "setup, and then works by itself for $(about_min "$(awk -v r="$RUN_MIN" -v f="$AT_BOX_FOR_MIN" 'BEGIN { print r - f }')") (times from a measured run)."
+else
+    echo "No steps at the box (--no-physical): after ENTER below, it asks for administrator approval once, checks the"
+    echo "setup, and then works by itself. How long it takes is not yet timed on this model."
+fi
+[ $SERATO_STEP = 1 ] && echo "Then, last, the $SERATO step: open $SERATO and quit it when asked."
+printf '>>> Connect %s.\n    (press ENTER when it'\''s set up; validate.setup)\n' "$LOOPBACK"
+read -r _ || true      # at the end of input (no terminal), go on: the setup check still measures it
+# The one sudo prompt: sudo -k first, so it always comes. sudo is then kept alive for the run, and dropped at
+# the end.
+sudo -k
 sudo -v || { echo "not run: sudo is needed to install the driver"; exit 2; }
 ( while kill -0 $$ 2>/dev/null; do sudo -n true 2>/dev/null; sleep 30; done ) &
 SUDO_PID=$!
@@ -241,13 +355,20 @@ ORIG_RATE=""
 cleanup() {
     [ -n "$ORIG_RATE" ] && "$B/setrate" "$BOX" "$ORIG_RATE" >/dev/null 2>&1
     capture_stop
-    kill "$SUDO_PID" 2>/dev/null; sudo -k
+    kill "$SUDO_PID" 2>/dev/null; wait "$SUDO_PID" 2>/dev/null; sudo -k
 }
 trap cleanup EXIT
 capture_start
 
-# The tools the steps use, then the pre-checks, if the device has any: each must pass, or nothing else runs.
-step "tools built" make $TOOLS || STOPPED=1
+# The tools the steps use, the setup checked (the loopback, and what the box reports), then the pre-checks, if
+# the device has any: each must pass, or nothing else runs. A setup that can't be measured is said and
+# passed over.
+build_tools() { make $TOOLS && echo "make $TOOLS: built"; }
+step "tools built" build_tools || STOPPED=1
+if [ -z "${STOPPED:-}" ]; then
+    step "setup checked" tools/hwtest.sh --check-setup
+    [ $? = 1 ] && { echo "stopping: the setup isn't right"; STOPPED=1; }
+fi
 for c in "${PRE_CHECKS[@]+"${PRE_CHECKS[@]}"}"; do
     [ -n "${STOPPED:-}" ] && break
     step "pre-check: $c" bash -c "$c" || { echo "stopping: a pre-check didn't pass"; STOPPED=1; break; }
@@ -255,7 +376,7 @@ done
 
 if [ -z "${STOPPED:-}" ]; then
     echo
-    echo "== 1. the debug build"
+    echo "== the debug build"
     if step "debug build installed" bash -c "make install DEBUG=1" && wait_box; then
         step "debug install checked" check_debug_install
         ORIG_RATE=$("$B/setrate" "$BOX" 2>/dev/null | grep -oE '[0-9]{5,6}' | head -1)
@@ -263,35 +384,42 @@ if [ -z "${STOPPED:-}" ]; then
         for c in "${EXTRA_CHECKS[@]+"${EXTRA_CHECKS[@]}"}"; do step "$c" bash -c "$c"; done
         # The other rate: the same hwtest pass there, then the rate put back.
         other=$(for r in $RATES; do [ "$r" != "$ORIG_RATE" ] && echo "$r"; done | head -1)
-        if [ -n "$other" ] && "$B/setrate" "$BOX" "$other" >/dev/null 2>&1; then
+        if [ "$(echo $RATES | wc -w | tr -d ' ')" = 1 ]; then
+            echo "(the box has one rate, $RATES Hz: no other-rate pass)"
+        elif [ -n "$other" ] && "$B/setrate" "$BOX" "$other" >/dev/null 2>&1; then
             hwtest_step "debug build, $other Hz" --loopback --no-physical
             "$B/setrate" "$BOX" "$ORIG_RATE" >/dev/null 2>&1
         else
-            result SKIP "hwtest, debug build, the other rate" "could not set the other rate"
+            # A counted step, so the phases' letters (and the prologue's K) don't depend on the box.
+            step "hwtest, debug build, the other rate" bash -c 'echo "not run: could not set the other rate"; exit 2'
         fi
     else
         result FAIL "debug build installed" "the box didn't come back within 60 s of the install"
     fi
 
     echo
-    echo "== 2. the release package"
+    echo "== the release package"
     PKG=${PACKAGE:-$ROOT/build/$PKG_FILE}
     [ -n "$PACKAGE" ] || step "package built" make package
     if [ -f "$PKG" ]; then
         since=$(now)
         if step "package installed" sudo installer -pkg "$PKG" -target / && wait_box; then
             step "package install checked" check_package_install "$since"
-            step "round trip ($RTLAT_ARGS)" check_rtlat
+            step "round trip (${RTLAT_ARGS[*]})" check_rtlat
             if [ $PHYSICAL = 1 ]; then
                 export HWTEST_UNPLUGGED_HOOK="$UNPLUGGED_HOOK"
                 hwtest_step "release package" --loopback
+                at_box_times
             else
                 hwtest_step "release package" --loopback --no-physical
+                tm "at_box_none --no-physical"
             fi
             if [ $SERATO_STEP = 1 ]; then
                 echo
-                echo "== 3. $SERATO"
+                echo "== $SERATO"
+                tm "serato_start $(clock "$(date +%s)") $(( $(date +%s) - RUN_T0 ))"
                 step "$SERATO: thru kept while it runs, back after it quits" check_serato
+                tm "serato_end $(clock "$(date +%s)") $(( $(date +%s) - RUN_T0 ))"
             fi
         else
             result FAIL "package installed" "the install failed, or the box didn't come back within 60 s"
@@ -306,32 +434,41 @@ fi
 capture_stop
 echo
 step "driver log checked" check_driver_log
+tm "run_end $(clock "$(date +%s)") $(( $(date +%s) - RUN_T0 ))"
 
 echo
 echo "== validate summary"
 pass=0; fail=0; skip=0
 for r in "${RESULTS[@]}"; do
-    IFS='|' read -r s name detail <<< "$r"
+    IFS=$US read -r s name detail <<< "$r"
     printf '%-4s  %s%s\n' "$s" "$name" "${detail:+: $detail}"
     case $s in PASS) pass=$((pass + 1)) ;; FAIL) fail=$((fail + 1)) ;; *) skip=$((skip + 1)) ;; esac
 done
 echo
 echo "$pass passed, $fail failed, $skip not run (steps; hwtest's own counts are on its lines)."
 H="$RUN/hwtest-results.txt"
+# An awk function for hwtest-results.txt's lines: the detail, fields 3 to the one before the last, joined again.
+HWTEST_DETAIL='function hwtest_detail(   d, i) { d = $3; for (i = 4; i < NF; i++) d = d "|" $i; return d }'
 if [ $fail -gt 0 ] || grep -q '^FAIL|' "$H" 2>/dev/null; then
     echo "Failed:"
-    for r in "${RESULTS[@]}"; do IFS='|' read -r s name detail <<< "$r"; [ "$s" = FAIL ] && echo "  $name: $detail"; done
-    [ -f "$H" ] && awk -F'|' '$1 == "FAIL" { print "  hwtest (" $4 "), " $2 ": " $3 }' "$H"
+    for r in "${RESULTS[@]}"; do IFS=$US read -r s name detail <<< "$r"; [ "$s" = FAIL ] && echo "  $name: $detail"; done
+    [ -f "$H" ] && awk -F'|' "$HWTEST_DETAIL"' $1 == "FAIL" { print "  hwtest (" $NF "), " $2 ": " hwtest_detail() }' "$H"
 fi
 # Not tested: steps that didn't run, and hwtest's tests that were skipped in every run that had them.
-nt=$( { for r in "${RESULTS[@]}"; do IFS='|' read -r s name detail <<< "$r"; [ "$s" = SKIP ] && echo "  $name: $detail"; done
-        [ -f "$H" ] && awk -F'|' '{ seen[$2] = 1; if ($1 != "SKIP") ran[$2] = 1
-                else if (!index(why[$2], $3)) why[$2] = why[$2] (why[$2] == "" ? "" : "; ") $3 }
+nt=$( { for r in "${RESULTS[@]}"; do IFS=$US read -r s name detail <<< "$r"; [ "$s" = SKIP ] && echo "  $name: $detail"; done
+        [ -f "$H" ] && awk -F'|' "$HWTEST_DETAIL"' { seen[$2] = 1; if ($1 != "SKIP") ran[$2] = 1
+                else if (!index(why[$2], d = hwtest_detail())) why[$2] = why[$2] (why[$2] == "" ? "" : "; ") d }
             END { for (t in seen) if (!ran[t]) print "  " t ": " why[t] }' "$H" | sort; } )
-if [ $SERATO_STEP = 0 ]; then nt="$nt
+if [ -z "$SERATO" ]; then nt="$nt
+  Serato: no Serato step for this device"
+elif [ $SERATO_STEP = 0 ]; then nt="$nt
   $SERATO: no --serato"; fi
 [ -n "$nt" ] && { echo "Not tested:"; echo "$nt" | grep -v '^$'; }
 cat "$RUN/configuration.txt" 2>/dev/null || echo "Configuration: $BOX (no hwtest ran)"
+# The run's times against the device block's, with the lines to paste where they're not yet timed or off.
+"$ROOT/tools/timings.sh" --compare "$AT_BOX_AFTER_MIN" "$AT_BOX_FOR_MIN" "$RUN_MIN" "${RUN#"$ROOT"/}"
 echo "Driver log: $RUN/driver.log"
 echo "Run folder: $RUN"
-if [ $fail = 0 ] && ! grep -q '^FAIL|' "$H" 2>/dev/null; then echo "PASS"; exit 0; else echo "FAIL"; exit 1; fi
+if [ $fail = 0 ] && ! grep -q '^FAIL|' "$H" 2>/dev/null; then echo "PASS"; exit 0; fi
+[ -n "$RESTORE" ] && echo "To put the released driver back: $RESTORE"
+echo "FAIL"; exit 1

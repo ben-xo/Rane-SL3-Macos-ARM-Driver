@@ -16,16 +16,17 @@ but the Internet Archive keeps it:
 `https://web.archive.org/web/20170721213635id_/http://dj.rane.com/files/product-downloads/Sl3-2.0.1f2.zip`
 (228,447 bytes, SHA-256 `e6558b7d8c95148a9629a0c2a70dfb8e4dd0351fb03c43b158304a08f1617264`).
 
-## The easy way: `Installer/Firmware-SL3.command`
+## The easy way: `Installer/Update-Firmware.command`
 
-The script in the installer folder does the whole job: it finds `Sl3-2.0.1f2.zip` in `~/Downloads`
-or downloads it from the Internet Archive (using only a zip with the SHA-256 above; if the download
-fails, it opens the link for a browser to fetch), extracts the firmware, installs it for `sl3flash`
-(asks for your password), checks the box with `sl3flash --check` and asks before writing. It runs
-from the installer folder (the download zip carries `tools/firmware`) or a checkout, with the
-package's `/usr/local/bin/sl3flash` or a `make flash` build. The SL 3 Control Panel carries it too,
-with the extractor and the install helper: its "Update Firmware…" button (beside firmware older than
-2.50) and "Restore Firmware…" (for a box with no firmware) open it in Terminal.
+The script in the download (in Spanish, `Español/Actualizar-Firmware.command`) does the whole job:
+it finds `Sl3-2.0.1f2.zip` in `~/Downloads` or downloads it from the Internet Archive (using only a
+zip with the SHA-256 above; if the download fails, it opens the link for a browser to fetch),
+extracts the firmware, installs it for `sl3flash` (asks for administrator approval), checks the box with
+`sl3flash --check` and asks before writing. It runs from the download (which carries
+`tools/firmware` beside it), with the package's `/usr/local/bin/sl3flash`, or from `Installer/` in a
+checkout, with the checkout's own `make flash` build if there is one. The SL 3 Control Panel carries
+it too, with the extractor and the install helper: its "Update Firmware…" button (beside firmware
+older than 2.50) and "Restore Firmware…" (for a box with no firmware) open it in Terminal.
 
 ## Writing it over USB, with `sl3flash`
 
@@ -94,7 +95,7 @@ through the same driver channel.
 - `rane-attached.sh` — the check that no Rane USB device is attached, failing closed (it also stops when
   the USB device tree can't be read), for any script that runs `sl3flash` or `sl3dump` for test rather
   than on a box: such a script sources it before building or running anything (review lens 40: no flasher
-  binary runs while a box is attached, outside an approved run plan). `Firmware-SL3.command` doesn't: it's
+  binary runs while a box is attached, outside an approved run plan). `Update-Firmware.command` doesn't: it's
   the tool for updating an attached box. `test-rane-attached.sh` tests the check against a stand-in `ioreg`
   (`make flashargstest`).
 - `test-sl3flash-unknown-image.sh` — `sl3flash --update` refuses an image that isn't Rane's known build

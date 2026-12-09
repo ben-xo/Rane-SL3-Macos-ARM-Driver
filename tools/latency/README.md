@@ -50,7 +50,8 @@ fewest physical steps:
    both slices), sample-rate switching, the phono sensitivity, the input safety offset setting, and the
    early capture read working;
 2. with `ARGS="--loopback"`, which says the loopback cable is in (the tests play clicks and a loud tone
-   into Left Deck Out): `restartcheck.sh`, `startcheck` (no stale audio at stream start, at both rates),
+   into Left Deck Out): the loopback's gain (a tone through the cable, read on the driver's meters: no cable,
+   or the LEFT (3-4) LINE/PHONO switch on PHONO, fails it), `restartcheck.sh`, `startcheck` (no stale audio at stream start, at both rates),
    a 30 s glitch test (with no 0x37 heartbeat sent), the other sample rate, IO buffer sizes from 32 to
    512 frames at both rates, the output volume and mute (it puts your volume and mute back afterwards),
    the level meters, and with a debug build `dptest.sh`, the capture packet sizes, the early capture read

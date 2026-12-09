@@ -1,6 +1,10 @@
 #!/bin/bash
-# hwtest.sh [--loopback] [--no-physical] — the SL 3 hardware tests in one run, with a PASS / FAIL /
-# SKIP summary. Run by `make hwtest` (ARGS="--loopback ..."), which builds what it needs first.
+# hwtest.sh [--loopback] [--no-physical] | --check-setup — the SL 3 hardware tests in one run, with a PASS /
+# FAIL / SKIP summary. Run by `make hwtest` (ARGS="--loopback ..."), which builds what it needs first.
+# --check-setup checks only the loopback's setup and exits (validate runs it before it installs anything):
+# what the box reports of it (the looped deck's LINE/PHONO switch), then the loop's gain while a tone plays;
+# anything wrong is said as an instruction and measured again until it's right. Exit 0 right, 1 still wrong
+# after HWTEST_WAIT, 2 not run (it can't be measured, or no box).
 #
 # The tests run in the order that needs the fewest physical steps:
 #   1. with the box attached, nothing else: driver status, Sl3Api as Serato calls it (both slices),
@@ -9,8 +13,8 @@
 #      within the driver's wait;
 #   2. with --loopback (a cable from Left Deck Out L to Left Deck In L, channel 3, or the channel in
 #      SL_LOOP_CH, out to in on the same channel; the tests play
-#      clicks and a loud tone into that output, so pass it only when the cable is in): restarts, no
-#      stale audio at stream start, a glitch test (with no 0x37 heartbeat sent), the other sample
+#      clicks and a loud tone into that output, so pass it only when the cable is in): the loopback's
+#      gain (the cable in, and no preamp in the loop), restarts, no stale audio at stream start, a glitch test (with no 0x37 heartbeat sent), the other sample
 #      rate, IO buffer sizes, the output volume and mute, the level meters, and in a debug build
 #      (installed with make install DEBUG=1) the glitch test under load, the early capture read and
 #      the fault hooks;
@@ -44,23 +48,46 @@ DRIVER_BUNDLE=SL3Device.driver      # its host process is "Core Audio Driver (SL
 LOOP=${SL_LOOP_CH:-3}               # the looped-back channel: 3 = Left Deck L (the latency scripts read it too)
 OTHER=$(( LOOP % 2 ? LOOP + 1 : LOOP - 1 ))   # the other side of the same deck, which nothing plays to
 DECKS=("Aux" "Left Deck" "Right Deck")
+SWITCHES=("AUX (1-2)" "LEFT (3-4)" "RIGHT (5-6)")   # each deck's LINE/PHONO switch, as the box labels it
 LOOP_DECK=${DECKS[$(( (LOOP - 1) / 2 ))]}     # the deck the loopback is on (channels 1-2, 3-4, 5-6)
+LOOP_SW=${SWITCHES[$(( (LOOP - 1) / 2 ))]}    # its switch, and the socket pair's label
+LOOP_SIDE=$([ $(( LOOP % 2 )) = 1 ] && echo L || echo R)
+LOOP_IN=$LOOP                       # the channel it comes back on: the same one on the SL 3
+LOOPBACK="a cable from $LOOP_SW Out $LOOP_SIDE to $LOOP_SW In $LOOP_SIDE, with the $LOOP_SW LINE/PHONO switch on LINE"
+# The loop's gain (the "loopback gain" test, and --check-setup): sinetest's tone (-8 dB) on LOOP, read back
+# through the driver's meters on LOOP_IN: the input's peak minus the output's (the output meter reads after the
+# driver's volume, so the volume setting doesn't matter). Measured in build/validate-20261208-190118 (SL 3,
+# LEFT (3-4) on LINE, 2026-12-08), hwtest's "level meters": in -8.0, out -8.0 dB at 44.1 kHz and in -8.1, out
+# -8.0 dB at 48 kHz, a gain of 0.0 and -0.1 dB; an input with nothing in it read -86 dB or lower. A gain above
+# the LINE range means a preamp is in the loop: the deck's switch on PHONO.
+LOOP_GAIN_CD="-3 3"                 # the gain through the loopback on LINE, in dB: lowest and highest
+LOOP_GAIN_NONE=-40                  # a gain at or below this: no cable
+LOUD_FIX="Set the $LOOP_SW LINE/PHONO switch to LINE."   # what to do about a gain above the LINE range ("" = accept it)
 WAIT_S=${HWTEST_WAIT:-300}          # how long a step at the box (and any other wait) waits for its change
 GATE_S=${HWTEST_GATE_WAIT:-900}     # how long the first step at the box waits: someone has to walk there
 UNPLUGGED_HOOK=${HWTEST_UNPLUGGED_HOOK:-}   # run while the box is unplugged in the idle replug (exit 0 = PASS)
 PANEL_LIVE='Box Rate'               # a status line sl3panel prints only when the box answers a live HID command
 
-LOOPBACK=0; PHYSICAL=1
+WITH_LOOPBACK=0; PHYSICAL=1; SETUP_ONLY=0
 for a in "$@"; do
     case "$a" in
-        --loopback) LOOPBACK=1 ;;
+        --loopback) WITH_LOOPBACK=1 ;;
         --no-physical) PHYSICAL=0 ;;
-        *) echo "usage: hwtest.sh [--loopback] [--no-physical]"; exit 2 ;;
+        --check-setup) SETUP_ONLY=1 ;;
+        *) echo "usage: hwtest.sh [--loopback] [--no-physical] | --check-setup"; exit 2 ;;
     esac
 done
 
 LOG="${TMPDIR:-/tmp}"; LOG="${LOG%/}/sl3-hwtest-$(date +%Y%m%d-%H%M%S).log"
 exec > >(tee "$LOG") 2>&1
+# The timings, for tools/timings.sh: `key value` lines, a time as HH:MM:SS then seconds since 1970. Beside the
+# log, or where validate says (HWTEST_TIMINGS, its run folder, which holds every hwtest run it makes).
+TIMINGS=${HWTEST_TIMINGS:-${LOG%.log}-timings.txt}
+# Raw tool output kept to diagnose a failure (the test's FAIL detail names its file): in the same folder as the
+# timings, each file named after this run's log, so validate's several hwtest runs keep theirs apart.
+KEEP=$(dirname "$TIMINGS")/$(basename "${LOG%.log}")
+T_START=$(date +%s)
+printf 'hwtest_start %s %s %s\n' "$(date -r "$T_START" +%H:%M:%S)" "$T_START" "${HWTEST_LABEL:-hwtest $*}" >> "$TIMINGS"
 
 # ---------------------------------------------------------------------------- helpers
 
@@ -68,7 +95,46 @@ RESULTS=()
 record() {   # <PASS|FAIL|SKIP> <test> [detail]
     RESULTS+=("$1|$2|${3:-}")
     printf '%-4s  %s%s\n' "$1" "$2" "${3:+  ($3)}"
+    # Its seconds, from the result before it (or its step's start); the open progress label ends here so far.
+    local t; t=$(date +%s)
+    tm "test $((t - T_MARK)) $1 $2"
+    T_MARK=$t
+    [ -z "$RUN_LABEL" ] || RUN_END=$t
+    # Always 0: callers write `cond && record PASS ... || record FAIL ...`, which would record both on a 1.
+    return 0
 }
+
+# The timings (TIMINGS, above): one line each.
+tm() { echo "$*" >> "$TIMINGS"; }
+clock() { date -r "$1" +%H:%M:%S; }   # <seconds since 1970>: HH:MM:SS
+T_MARK=$T_START          # the last result's time, or the step's start
+STEP_N=; STEP_NAME=; STEP_T0=
+RUN_LABEL=; RUN_T0=; RUN_END=
+UNTIMED=()               # "<seconds>|<label>": the progress labels that say "(not yet timed)", as measured
+# The open progress label's seconds, from the label to its block's last result, and a label that says
+# "(not yet timed)" kept for the summary.
+label_end() {
+    [ -n "$RUN_LABEL" ] || return 0
+    local secs=$(( ${RUN_END:-$RUN_T0} - RUN_T0 ))
+    tm "running $secs $RUN_LABEL"
+    case $RUN_LABEL in *"(not yet timed)"*) UNTIMED+=("$secs|$RUN_LABEL") ;; esac
+    RUN_LABEL=
+}
+# step_mark <n> <name>: after a step's divider, the step before it ends and this one starts.
+step_mark() {
+    label_end; step_end
+    STEP_N=$1; STEP_NAME=$2; STEP_T0=$(date +%s); T_MARK=$STEP_T0
+}
+step_end() {
+    [ -n "$STEP_N" ] || return 0
+    local t; t=$(date +%s)
+    tm "step $STEP_N $(clock "$STEP_T0") $(clock "$t") $((t - STEP_T0)) $STEP_NAME"
+    STEP_N=
+}
+# at_box_mark <prompt|start|end>: the first prompt at the box; the first change made there (what that prompt
+# waits for), where the steps at the box start, so the wait for someone to reach the box isn't counted in them;
+# and the end of the last step at the box.
+at_box_mark() { local t; t=$(date +%s); tm "at_box_$1 $(clock "$t") $t"; }
 
 status() { "$PANEL" status 2>&1; }
 connected() { [ "$(field 'USB Connected')" = YES ]; }
@@ -95,7 +161,14 @@ wait_until() {   # <description> <command...>: poll every half second, up to WAI
     done
 }
 not() { ! "$@"; }
-running() { echo "      ... $1"; }   # before a test that takes a while, so the script never looks stuck
+# running <label>: before a test that takes a while, so the script never looks stuck; its time is recorded.
+running() {
+    label_end
+    RUN_LABEL=$1; RUN_T0=$(date +%s); RUN_END=
+    echo "      ... $1"
+}
+# Each running label's time is what that test took in a real run: the 4 Dec 2026 validation run
+# (build/validate-20261204-120141), from its driver log, the same within a second at 48 and 44.1 kHz.
 # <id> <instruction> [seconds]: one instruction for the person at the box, in the shared prompt format: the
 # instruction first, then its wait and step id on the next line. One printf, so both lines go out whole and
 # at once.
@@ -106,9 +179,31 @@ act() {
 # The box's own labels, for the prompts: the sockets are printed AUX (1/2), LEFT (3/4) and RIGHT (5/6),
 # but the LINE/PHONO switches only 1-2, 3-4 and 5-6, so a prompt names both. <deck as sl3panel names it>
 switch_label() {
-    case "$1" in Aux) echo "AUX (1-2)" ;; "Left Deck") echo "LEFT (3-4)" ;; "Right Deck") echo "RIGHT (5-6)" ;; esac
+    local i
+    for i in 0 1 2; do [ "${DECKS[$i]}" = "$1" ] && echo "${SWITCHES[$i]}"; done
 }
-switch_id() { case "$1" in Aux) echo aux ;; "Left Deck") echo left ;; "Right Deck") echo right ;; esac; }
+# A deck's switch prompts, each with its stable id and the switch as the box labels it (check-package check 11
+# reads every act call's id). <deck as sl3panel names it> <the position to flip to> [wait]
+switch_flip() {
+    case "$1" in
+        Aux)
+            act phys.switch.aux.flip "Flip the AUX (1-2) LINE/PHONO switch to $2." "${3:-}" ;;
+        "Left Deck")
+            act phys.switch.left.flip "Flip the LEFT (3-4) LINE/PHONO switch to $2." "${3:-}" ;;
+        "Right Deck")
+            act phys.switch.right.flip "Flip the RIGHT (5-6) LINE/PHONO switch to $2." "${3:-}" ;;
+    esac
+}
+switch_back() {
+    case "$1" in
+        Aux)
+            act phys.switch.aux.back "Flip the AUX (1-2) switch back to $2." ;;
+        "Left Deck")
+            act phys.switch.left.back "Flip the LEFT (3-4) switch back to $2." ;;
+        "Right Deck")
+            act phys.switch.right.back "Flip the RIGHT (5-6) switch back to $2." ;;
+    esac
+}
 
 # The box on USB with its firmware running (1CC5:0001 = 7365:1, with a product name: bcdDevice is 0 with
 # or without firmware, and only the firmware's descriptors carry strings, as svc_has_firmware tells them in
@@ -175,6 +270,74 @@ all_thru() { [ "$(thru_count)" = 3 ]; }
 deck_input_is() { field "$1" | grep -q "^$2"; }   # <Aux|Left Deck|Right Deck> <LINE|PHONO>
 input_is() { deck_input_is "$LOOP_DECK" "$1"; }   # the looped-back deck
 
+# What the box reports of the loopback's setup, if it can: "<what is wrong>|<what to do>", or nothing when it's
+# right; always status 0. The SL 3 reports each deck's LINE/PHONO switch (sl3panel status: "  Left Deck : PHONO");
+# the loop's is LOOP_DECK's.
+setup_reported() {
+    if input_is PHONO; then echo "the $LOOP_SW LINE/PHONO switch is on PHONO, which clips the loopback's tones|Set the $LOOP_SW LINE/PHONO switch to LINE."; fi
+}
+# The loop's gain, in dB, while sinetest plays its tone on LOOP and listens on LOOP_IN: the input's peak minus
+# the output's, from the driver's meters, whose line gives the inputs and then, after ", out", the outputs (as
+# many each way as the device has). "noout" if the output's meter didn't see the tone (the box muted, no
+# stream, or a driver without the meters).
+loop_gain() {
+    local m p
+    "$B/sinetest" "$DEV" "$LOOP" "$LOOP_IN" 3 >/dev/null 2>&1 &
+    p=$!
+    sleep 1
+    m=$("$B/meters" "$DEV" 1 2>/dev/null)
+    wait "$p" 2>/dev/null
+    echo "$m" | awk -v co="$LOOP" -v ci="$LOOP_IN" '{ sub(/ dB$/, "")
+        if (split($0, h, ", out ") != 2) { print "noout"; exit }
+        sub(/^in /, "", h[1]); split(h[1], in_, " "); split(h[2], out_, " ")
+        i = in_[ci]; o = out_[co]
+        if (o == "" || o == "-inf" || o + 0 < -40) { print "noout"; exit }
+        if (i == "" || i == "-inf") i = -200
+        printf "%.1f\n", i - o }'
+}
+# The loop's gain against the device's ranges, one line: "OK|<detail>", "ACCEPT|<detail>" (above the range with
+# no switch to change, LOUD_FIX ""), "<what is wrong>|<what to do>", or "SKIP|<why>" if it can't be measured.
+gain_now() {
+    local g lo hi
+    g=$(loop_gain)
+    read -r lo hi <<< "$LOOP_GAIN_CD"
+    if [ "$g" = noout ]; then echo "SKIP|the tone didn't show on the $DEV's output meter (the $DEV muted, or a driver without meters)"
+    elif awk -v g="$g" -v n="$LOOP_GAIN_NONE" 'BEGIN { exit !(g <= n) }'; then
+        echo "no signal through the loopback (gain $g dB)|Connect $LOOPBACK."
+    elif awk -v g="$g" -v l="$lo" 'BEGIN { exit !(g < l) }'; then
+        echo "a weak signal through the loopback (gain $g dB, not $lo to $hi dB)|Check $LOOPBACK."
+    elif [ -n "$LOUD_FIX" ] && awk -v g="$g" -v h="$hi" 'BEGIN { exit !(g > h) }'; then
+        echo "the loopback is louder than it should be (gain $g dB, not $lo to $hi dB)|$LOUD_FIX"
+    elif awk -v g="$g" -v h="$hi" 'BEGIN { exit !(g > h) }'; then
+        echo "ACCEPT|gain $g dB through the loopback, above the expected $lo to $hi dB, with no switch to change"
+    else echo "OK|gain $g dB through the loopback (expected $lo to $hi dB)"
+    fi
+}
+# The setup as it is now: what the box reports first, then the loop's gain.
+setup_now() {
+    local r
+    r=$(setup_reported 2>/dev/null)
+    if [ -n "$r" ]; then echo "$r"; else gain_now; fi
+}
+# --check-setup: each problem said once as an instruction, in the shared prompt format, and measured again
+# every few seconds until it's right, for up to WAIT_S.
+check_setup() {
+    local now what fix said="" t0=$SECONDS
+    while :; do
+        now=$(setup_now); what=${now%%|*}; fix=${now#*|}
+        case $what in
+            OK) echo "the setup is right: $fix"; return 0 ;;
+            ACCEPT) echo "the setup is accepted: $fix"; return 0 ;;
+            SKIP) echo "not run: $fix"; return 2 ;;
+        esac
+        if [ "$what" != "$said" ]; then
+            act setup.fix "$fix"; echo "    (found: $what)"; said=$what
+        fi
+        [ $((SECONDS - t0)) -ge $WAIT_S ] && { echo "still $what after $WAIT_S s"; return 1; }
+        sleep 2
+    done
+}
+
 # ---------------------------------------------------------------------------- 0. preconditions
 
 echo "SL 3 hardware tests, $(date)"
@@ -193,7 +356,7 @@ fi
 # firmware is restored.
 if boot_mode; then
     echo "The SL 3 has no firmware running, or is running Rane's firmware loader: it has no audio until its"
-    echo "firmware is restored (Installer/Firmware-SL3.command, or tools/firmware). Not running the tests."
+    echo "firmware is restored (Installer/Update-Firmware.command, or tools/firmware). Not running the tests."
     "$PANEL" status
     exit 2
 fi
@@ -204,6 +367,7 @@ if ! connected; then
 fi
 # A debug build accepts the driver's debug commands; errpkts 0 changes nothing.
 if "$B/sl3dbg" errpkts 0 >/dev/null 2>&1; then BUILD=debug; else BUILD=release; fi
+tm "build $BUILD"
 echo "driver: $BUILD build; firmware $(field 'Firmware Ver')"
 CONFIG="SL 3, firmware $(field 'Firmware Ver'), $(field 'Sample Rate'), $(field 'USB Link') link, USB hubs $(field 'USB Hubs'), $BUILD driver, macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion)), $(uname -m)"
 # The driver's host process, which the survival checks watch (a crash in the driver restarts it): its own
@@ -216,12 +380,30 @@ elif "$ROOT/tools/latency/driver-host.sh" "$DRIVER_BUNDLE" 2>&1 >/dev/null | gre
 else
     echo "driver host: \"Core Audio Driver ($DRIVER_BUNDLE)\", pid $hp"
 fi
+# --check-setup: only that, then out.
+if [ $SETUP_ONLY = 1 ]; then
+    check_setup
+    exit $?
+fi
 [ $BUILD = release ] && echo "(the debug-only tests will be skipped: make install DEBUG=1 installs a debug build)"
+# When the person is needed, measured in build/validate-20261208-190118 (SL 3, 48 kHz, 2026-12-08): with
+# --loopback, the release package's steps at the box began 2.9 min in (19:15:00 to 19:17:54) and took 2.5 min, of
+# which about 0.7 min were the volume check and the 1000 status reads (19:19:24 to 19:20:06), which now run
+# after the last step: about 1.8 min at the box. The debug build's automatic tests took 4.9 min (19:03:01 to
+# 19:07:58, and the same at 44.1 kHz). Without --loopback the automatic part is shorter, and hasn't been timed.
+if [ $PHYSICAL = 1 ]; then
+    if [ $WITH_LOOPBACK = 1 ]; then
+        echo "The steps at the box come last, in step 3: after about $([ $BUILD = release ] && echo 3 || echo 5) min of automatic tests. They take about 2 min."
+    else
+        echo "The steps at the box come last, in step 3, after the automatic tests. They take about 2 min."
+    fi
+fi
 echo
 
 # ---------------------------------------------------------------------------- 1. the box only
 
-echo "== 1. box attached, nothing else"
+echo "  == Step 1. box attached, nothing else ($(date +%H:%M:%S))"
+step_mark 1 "box attached, nothing else"
 
 # The status: connected, the running firmware's version (not the firmware loader's 2.25), a high-speed
 # link, and every deck's switch and output source reported.
@@ -323,9 +505,10 @@ echo
 
 # ---------------------------------------------------------------------------- 2. loopback
 
-echo "== 2. loopback cable"
-if [ $LOOPBACK = 0 ]; then
-    for t in "restarts" "no stale audio at stream start" "glitch test, 30 s, no heartbeat" "glitch test idle + loaded (dptest)" "the other sample rate" "IO buffer sizes" "output volume and mute" "level meters" "capture packet sizes" "early capture read" "early read reported not working" "fault hook: USB stall" "fault hook: errored capture packets"; do
+echo "  == Step 2. loopback cable ($(date +%H:%M:%S))"
+step_mark 2 "loopback cable"
+if [ $WITH_LOOPBACK = 0 ]; then
+    for t in "loopback gain" "restarts" "no stale audio at stream start" "glitch test, 30 s, no heartbeat" "glitch test idle + loaded (dptest)" "the other sample rate" "IO buffer sizes" "output volume and mute" "level meters" "capture packet sizes" "early capture read" "early read reported not working" "fault hook: USB stall" "fault hook: errored capture packets"; do
         record SKIP "$t" "no --loopback"
     done
 else
@@ -345,15 +528,23 @@ else
         echo "   (could not set the output to 0 dB, unmuted: the loopback tests may fail for that reason)"
     fi
 
+    # The loop's gain first: the cable in, and no preamp in the loop.
+    lg=$(gain_now)
+    case ${lg%%|*} in
+        OK | ACCEPT) record PASS "loopback gain" "${lg#*|}" ;;
+        SKIP) record SKIP "loopback gain" "${lg#*|}" ;;
+        *) record FAIL "loopback gain" "${lg%%|*}: ${lg#*|}" ;;
+    esac
+
     # Three streams in a row, each starting cleanly and finding all its clicks.
-    running "restarts (about 15 s)"
+    running "restarts (about 12 s)"
     if "$ROOT/tools/latency/restartcheck.sh" > /dev/null 2>&1; then record PASS "restarts"
     else record FAIL "restarts" "run tools/latency/restartcheck.sh"; fi
 
     # A stream that plays a tone, then a silent one: the silent one's input must be silent. When capture
     # restarts, the box sends the end of the previous stream's audio again first; the driver discards it.
     # At each rate, since the driver's packet-size window differs between them.
-    running "stale audio at stream start, at 2 rates (about 20 s)"
+    running "stale audio at stream start, at 2 rates (about 24 s)"
     ok=1; detail=""
     for r in 44100 48000; do
         "$B/setrate" "$DEV" $r >/dev/null; sleep 1
@@ -375,7 +566,7 @@ else
     # Idle and under memload (the memory system loaded, not only the cores), with the driver's counters:
     # a debug build only.
     if [ $BUILD = debug ]; then
-        running "glitch test idle and under memory load (about 75 s)"
+        running "glitch test idle and under memory load (about 67 s)"
         if "$ROOT/tools/latency/dptest.sh" 30 > /dev/null 2>&1; then record PASS "glitch test idle + loaded (dptest)"
         else record FAIL "glitch test idle + loaded (dptest)" "run tools/latency/dptest.sh 30"; fi
     else
@@ -383,7 +574,7 @@ else
     fi
 
     # The other sample rate: every click found, and a clean 10 s glitch test.
-    running "the other sample rate (about 20 s)"
+    running "the other sample rate (about 15 s)"
     "$B/setrate" "$DEV" $other >/dev/null; sleep 1
     lat=$("$B/rtlat" "$DEV" $LOOP $LOOP 4 128 | grep -E 'mean|not found' | head -1)
     sine=$("$B/sinetest" "$DEV" $LOOP $LOOP 10 128 | grep RESULT)
@@ -396,19 +587,22 @@ else
 
     # IO buffer sizes, at both rates: every click found at each, and the round trip measured (48 is
     # Serato's IO buffer alignment for the SL 3; 45 is 1 ms at 44.1 kHz). Records what each size gives.
-    running "IO buffer sizes, 7 sizes at 2 rates (about 2 min)"
-    ok=1; detail=""
+    running "IO buffer sizes, 7 sizes at 2 rates (about 57 s)"
+    ok=1; detail=""; raw="$KEEP-io-buffer-sizes.txt"; : > "$raw"
     for r in 44100 48000; do
         "$B/setrate" "$DEV" $r >/dev/null; sleep 1
         for buf in 32 45 48 64 128 256 512; do
-            lat=$("$B/rtlat" "$DEV" $LOOP $LOOP 4 $buf | grep -E 'mean|not found' | head -1)
+            # rtlat's whole output kept for each size, then its result line read from it.
+            out=$("$B/rtlat" "$DEV" $LOOP $LOOP 4 $buf 2>&1)
+            printf '== %s Hz, IO buffer %s frames\n%s\n\n' "$r" "$buf" "$out" >> "$raw"
+            lat=$(echo "$out" | grep -E 'mean|not found' | head -1)
             rt=$(echo "$lat" | grep -oE 'DVS round trip est\. [0-9.]+' | grep -oE '[0-9.]+$')
             echo "$lat" | grep -q '(4/4 clicks)' || { ok=0; rt="FAIL"; }
             detail="$detail $((r / 1000))k/$buf:${rt:-?}"
         done
     done
     "$B/setrate" "$DEV" "$orig" >/dev/null
-    [ $ok = 1 ] && record PASS "IO buffer sizes" "round trip ms:$detail" || record FAIL "IO buffer sizes" "round trip ms:$detail"
+    [ $ok = 1 ] && record PASS "IO buffer sizes" "round trip ms:$detail" || record FAIL "IO buffer sizes" "round trip ms:$detail; rtlat's output: $raw"
 
     # Output volume. With everything at 0 dB every click is found at full level; the looped-back channel
     # at -20 dB brings them down 20 dB; the channel next to it at -20 dB leaves it alone; the virtual main volume (the
@@ -419,7 +613,7 @@ else
     # crosses sooner on a loud click. So only levels are checked here; the restart test above covers
     # the round trip.)
     if [ $have_volume = 1 ]; then
-        running "output volume and mute (about 30 s)"
+        running "output volume and mute (about 22 s)"
         peak() { grep -oE 'peak [0-9.]+' | tail -1 | grep -oE '[0-9.]+$'; }
         db() { awk -v r="$1" -v a="$2" 'BEGIN { if (r > 0 && a > 0) printf "%.1f", 20 * log(a / r) / log(10); else print "none" }'; }
         full=$("$B/rtlat" "$DEV" $LOOP $LOOP 3 128); ref=$(echo "$full" | peak)
@@ -499,7 +693,7 @@ else
     # buffers, not from the late completions), and the driver's early-read counters must show no frame
     # placed differently from the completion and none missing when ReadInput asked for it.
     if [ $BUILD = debug ]; then
-        running "early capture read under a 20 ms stall (about 12 s)"
+        running "early capture read under a 20 ms stall (about 19 s)"
         start=$(now)
         ( sleep 3; "$B/sl3dbg" stall 20 >/dev/null ) &
         sine=$("$B/sinetest" "$DEV" $LOOP $LOOP 10 64 | grep RESULT); wait
@@ -538,7 +732,7 @@ else
     # capture packets (the driver must take them, and playback must stay matched to capture: sent -
     # captured within +-2 frames at the end). Either way the stream runs to the end, never restarted.
     if [ $BUILD = debug ]; then
-        running "fault hooks: a USB stall, errored capture packets (about 25 s)"
+        running "fault hooks: a USB stall, errored capture packets (about 24 s)"
         for hook in "stall 100" "errpkts 20"; do
             start=$(now)
             ( sleep 3; "$B/sl3dbg" $hook >/dev/null ) &
@@ -577,8 +771,9 @@ echo
 
 # ---------------------------------------------------------------------------- 3. physical steps
 
-echo "== 3. steps at the box"
-PHYSICAL_TESTS=("LINE/PHONO switches reported" "thru and rate after the Mac sleeps" "unplug and replug, idle" "volume and mute survive a replug" "status reads after a replug" "unplug and replug, mid-stream")
+echo "  == Step 3. steps at the box ($(date +%H:%M:%S))"
+step_mark 3 "steps at the box"
+PHYSICAL_TESTS=("LINE/PHONO switches reported" "thru and rate after the Mac sleeps" "unplug and replug, idle" "volume and mute survive a replug" "unplug and replug, mid-stream" "status reads after a replug")
 [ -n "$UNPLUGGED_HOOK" ] && PHYSICAL_TESTS+=("check with the box unplugged")
 at_box=0
 if [ $PHYSICAL = 0 ]; then
@@ -591,18 +786,20 @@ else
     # flips it, every step at the box is skipped with that reason. A later flip not seen is a SKIP; another
     # deck moving is a FAIL.
     ok=1; detail=""; missed=""
+    at_box_mark prompt
     for deck in "Aux" "Left Deck" "Right Deck"; do
         first=$(deck_input_is "$deck" PHONO && echo LINE || echo PHONO)
         second=$([ $first = PHONO ] && echo LINE || echo PHONO)
         before=$(status | grep -E '^  (Aux|Left Deck|Right Deck) *:' | grep -v "^  $deck *:" | cut -c1-24)
         w=$([ $at_box = 0 ] && echo "$GATE_S" || echo "$WAIT_S")
-        act "phys.switch.$(switch_id "$deck").flip" "Flip the $(switch_label "$deck") LINE/PHONO switch to $first." "$w"
+        switch_flip "$deck" "$first" "$w"
         if WAIT_S=$w wait_until "the $deck on $first" deck_input_is "$deck" $first; then
+            [ $at_box = 0 ] && at_box_mark start
             at_box=1
             sleep 1   # the box doesn't debounce: a neighbouring deck can read PHONO for ~0.2 s mid-flip
             others=$(status | grep -E '^  (Aux|Left Deck|Right Deck) *:' | grep -v "^  $deck *:" | cut -c1-24)
             [ "$others" = "$before" ] || { ok=0; detail="$detail $deck moved another deck's;"; }
-            act "phys.switch.$(switch_id "$deck").back" "Flip the $(switch_label "$deck") switch back to $second."
+            switch_back "$deck" "$second"
             wait_until "the $deck on $second" deck_input_is "$deck" $second ||
                 missed="$missed $(switch_label "$deck") not seen back on $second within ${WAIT_S} s;"
         elif [ $at_box = 0 ]; then
@@ -612,6 +809,7 @@ else
         fi
     done
     if [ $at_box = 0 ]; then
+        tm "at_box_skipped nobody at the box"
         for t in "${PHYSICAL_TESTS[@]}"; do
             record SKIP "$t" "nobody at the box: no AUX (1-2) LINE/PHONO switch change seen within ${GATE_S} s"
         done
@@ -636,7 +834,7 @@ if [ $at_box = 1 ]; then
     else
         pm_events() { pmset -g log | grep -E '^[0-9-]+ [0-9:]+ [+-][0-9]{4} (Sleep|Wake) {2,}' | cut -c27-31; }
         sleeps0=$(pm_events | grep -c Sleep)
-        act phys.sleep "Put the Mac to sleep (Apple menu > Sleep). Wait about 15 s (the SL 3's yellow light goes off), then wake it."
+        act phys.sleep "Put the Mac to sleep (Apple menu > Sleep). Wait until the SL 3's yellow light goes off, then wake it."
         slept=0
         for i in $(seq 1 $((WAIT_S / 2))); do
             sleep 2; ev=$(pm_events)
@@ -668,11 +866,13 @@ if [ $at_box = 1 ]; then
     else
         have_volume=0
     fi
+    # The status reads run after the last step at the box; a step here that doesn't happen says why they can't.
+    reads_skip=""; h0=""
     act phys.replug.idle.unplug "Unplug the SL 3's USB cable."
     if ! wait_until "the box to leave USB" not on_usb; then
         record SKIP "unplug and replug, idle" "not unplugged within ${WAIT_S} s"
         record SKIP "volume and mute survive a replug" "not unplugged within ${WAIT_S} s"
-        record SKIP "status reads after a replug" "not unplugged within ${WAIT_S} s"
+        reads_skip="not unplugged within ${WAIT_S} s"
         [ -n "$UNPLUGGED_HOOK" ] && record SKIP "check with the box unplugged" "not unplugged within ${WAIT_S} s"
     else
         # The device's own check that needs the box gone, while it surely is (before the replug prompt).
@@ -684,13 +884,13 @@ if [ $at_box = 1 ]; then
         if ! WAIT_S=10 wait_until "the driver to see the box go" not connected; then
             record FAIL "unplug and replug, idle" "the box left USB, but the driver still had it 10 s later"
             record SKIP "volume and mute survive a replug" "the driver didn't see the unplug"
-            record SKIP "status reads after a replug" "the driver didn't see the unplug"
+            reads_skip="the driver didn't see the unplug"
         else
             act phys.replug.idle.plug "Plug it back in."
             if ! wait_until "the box back on USB" on_usb; then
                 record SKIP "unplug and replug, idle" "not plugged back in within ${WAIT_S} s"
                 record SKIP "volume and mute survive a replug" "not plugged back in within ${WAIT_S} s"
-                record SKIP "status reads after a replug" "not plugged back in within ${WAIT_S} s"
+                reads_skip="not plugged back in within ${WAIT_S} s"
             elif WAIT_S=30 wait_until "the box to return" connected && WAIT_S=30 wait_until "every deck on thru" all_thru; then
                 record PASS "unplug and replug, idle"
                 if [ $have_volume = 1 ]; then
@@ -700,21 +900,12 @@ if [ $at_box = 1 ]; then
                 else
                     record SKIP "volume and mute survive a replug" "the driver has no output volume controls"
                 fi
-                # The HID side across the replug: 1000 status reads, each a live HID command through the
-                # driver (sl3panel prints PANEL_LIVE only when the box answers it), and the driver host kept.
-                running "1000 status reads (about 20 s)"
-                h0=$(host_pid); bad=0
-                for i in $(seq 1000); do status | grep -q "$PANEL_LIVE" || bad=$((bad + 1)); done
-                h1=$(host_pid)
-                if [ $bad = 0 ] && [ -n "$h0" ] && [ "$h0" = "$h1" ]; then
-                    record PASS "status reads after a replug" "1000 of 1000 answered; driver host pid $h0 kept"
-                else
-                    record FAIL "status reads after a replug" "$bad of 1000 unanswered; driver host pid ${h0:-not found} -> ${h1:-not found}"
-                fi
+                # The driver host after the idle replug, for the status reads after the last step.
+                h0=$(host_pid)
             else
                 record FAIL "unplug and replug, idle" "back on USB, but within 30 s the driver $(connected && echo "had it with $(thru_count)/3 decks on thru" || echo "hadn't reconnected it")"
                 record SKIP "volume and mute survive a replug" "the box did not come back"
-                record SKIP "status reads after a replug" "the box did not come back"
+                reads_skip="the box did not come back"
             fi
         fi
     fi
@@ -727,6 +918,7 @@ if [ $at_box = 1 ]; then
     # stream starts after the replug. As above, the unplug and the replug are seen on USB.
     if ! on_usb; then
         record SKIP "unplug and replug, mid-stream" "the box isn't attached (not plugged back in after the last step)"
+        reads_skip=${reads_skip:-"the box isn't attached"}
     else
         caud=$(pgrep -x coreaudiod)
         host=$(host_pid)
@@ -739,11 +931,13 @@ if [ $at_box = 1 ]; then
         if ! wait_until "the box to leave USB" not on_usb; then
             kill $rec 2>/dev/null; wait $rec 2>/dev/null
             record SKIP "unplug and replug, mid-stream" "not unplugged within ${WAIT_S} s"
+            reads_skip=${reads_skip:-"the mid-stream unplug wasn't done within ${WAIT_S} s"}
         else
             kill $rec 2>/dev/null; wait $rec 2>/dev/null
             act phys.replug.stream.plug "Plug it back in."
             if ! wait_until "the box back on USB" on_usb; then
                 record SKIP "unplug and replug, mid-stream" "not plugged back in within ${WAIT_S} s"
+                reads_skip=${reads_skip:-"not plugged back in after the mid-stream unplug within ${WAIT_S} s"}
             else
                 WAIT_S=30 wait_until "the box to return" connected && WAIT_S=30 wait_until "every deck on thru" all_thru
                 back=$?
@@ -763,6 +957,27 @@ if [ $at_box = 1 ]; then
             fi
         fi
     fi
+
+    # The steps at the box are over (nothing waits on this line). Then the HID side after both replugs, which
+    # needs nobody: 1000 status reads, each a live HID command through the driver (sl3panel prints PANEL_LIVE
+    # only when the box answers it), with the driver host the same as after the idle replug (h0).
+    echo ">>> That's all the steps at the box."
+    at_box_mark end
+    if [ -n "$reads_skip" ]; then
+        record SKIP "status reads after a replug" "$reads_skip"
+    elif ! WAIT_S=30 wait_until "the box to return" connected; then
+        record SKIP "status reads after a replug" "the box isn't back after the mid-stream replug"
+    else
+        running "1000 status reads (about 40 s)"
+        bad=0
+        for i in $(seq 1000); do status | grep -q "$PANEL_LIVE" || bad=$((bad + 1)); done
+        h1=$(host_pid)
+        if [ $bad = 0 ] && [ -n "$h0" ] && [ "$h0" = "$h1" ]; then
+            record PASS "status reads after a replug" "1000 of 1000 answered; driver host pid kept across both replugs"
+        else
+            record FAIL "status reads after a replug" "$bad of 1000 unanswered; driver host pid ${h0:-not found} -> ${h1:-not found}"
+        fi
+    fi
 fi
 echo
 
@@ -771,7 +986,9 @@ echo
 # configuration: short enough to paste.
 
 pass=0; fail=0; skip=0
-echo "== summary ($BUILD build)"
+label_end; step_end
+tm "hwtest_end $(clock "$(date +%s)") $(date +%s) $(( $(date +%s) - T_START ))"
+echo "  == summary ($BUILD build)"
 for r in "${RESULTS[@]}"; do
     IFS='|' read -r s name detail <<< "$r"
     printf '%-4s  %s\n' "$s" "$name"
@@ -793,7 +1010,14 @@ if [ $skip -gt 0 ]; then
         [ "$s" = SKIP ] && printf '  %s: %s\n' "$name" "${detail:-no reason recorded}"
     done
 fi
+# Tests whose progress label says "(not yet timed)": what this run measured, for the label (docs/PHRASES.md,
+# section 2).
+if [ ${#UNTIMED[@]} -gt 0 ]; then
+    echo "Timed in this run (their labels say \"(not yet timed)\"):"
+    for u in "${UNTIMED[@]}"; do printf '  %s: %s s\n' "${u#*|}" "${u%%|*}"; done
+fi
 echo "Configuration: $CONFIG"
 echo "Log: $LOG"
+echo "Timings: $TIMINGS"
 [ $fail = 0 ] && echo "PASS" || echo "FAIL"
 exit $([ $fail = 0 ] && echo 0 || echo 1)

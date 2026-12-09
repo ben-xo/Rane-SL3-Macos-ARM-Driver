@@ -786,6 +786,74 @@ setting or early read (44), and the heartbeat below.
       between, and one restore logged, after the second). After a replug mid-stream, the driver logs how
       long the routing took ("routed N ms after the box appeared").
     - `efb7a44` (the stop wait), `bbe921e` (routing at connect), `28338a2` (the test).
+36. **Playback data from a client that wasn't audio reached the box as a full-scale buzz.**
+    - Symptom: a harsh buzz at the mixer, with Serato DJ Pro 2.5.5 left running across a rate change. Seen
+      on the SL 4, after a change of its SAMPLE RATE switch: the driver's meters read +680 dB. Not seen on
+      the SL 3, whose ProcessMix and conversion were the same.
+    - Cause: the client wrote values around 1e34 into its outputs, mixed with small ones. The driver took
+      every sample as audio: the volume and the meters used them, and the conversion to the box's integer
+      samples clipped them to full scale. A NaN's conversion (`lrintf`) is unspecified in C (today 0 in the
+      box's 24 bits, on Apple Silicon and on Intel).
+    - Fix: in ProcessMix, before the volume and the meters, a channel whose samples in that IO buffer
+      include one that isn't finite or is beyond +24 dBFS (|x| > 16, `MIX_MAX_AUDIO`) is silenced for the
+      buffer (`mix_mute_non_audio`). The whole channel, not just the bad samples: the values under the limit
+      would still crackle. Overs up to 16 are a client's real audio and clip as before. The conversion
+      (`mix_to_s24`) makes NaN 0. Every build logs one line at stream stop if it muted any ("playback: client
+      sent N of M samples that were not audio (muted)"). Both functions are in `plugin/SL3Mix.h`.
+    - Found: on the SL 4, from its meters and driver log (the SL 4's 625c48e). Ported from the SL 2 (its
+      entry 85).
+    - Test: `make mixtest` (`tools/test-mix.c`, on the host): audio with overs up to 16 untouched; NaN,
+      ±Inf and 16.0001 silence only their channel; 1e34 data on outputs 3-4 leaves 1-2 and 5-6 untouched;
+      the conversion clips and maps NaN to 0. A client that sends such data on demand isn't available, so
+      it isn't tested on the box.
+    - `7fc0ed8`.
+37. **A stop can find all 192 transfers still queued after the second abort.** Open: what the driver logs to
+    tell the two causes apart.
+    - Symptom: a debug build's "DBG stop: 192 transfer(s) queued and not completed after the second abort",
+      every transfer of the stream (64 capture, 128 playback), with none queued after either abort. Seen once,
+      at the end of dptest's loaded stream at 44.1 kHz: 1 of 212 stops in a validation run, and 1 of about
+      1,100 across the SL 2's, SL 3's and SL 4's runs. The stop path is the same in v1.4.3. The next stop
+      counted 0, so the transfers did complete, later [measured: the driver's log].
+    - Cause, not yet known. Two candidates:
+      - The kernel delivered the aborted transfers' completions to the USB queue late, after the release
+        block had run: completion delivery stalls for 5–30 ms whatever the priority (`AGENTS.md`, "Platform
+        lessons"). Of that range, 5–11 ms about once a minute was measured here, and up to 30 ms under load is
+        other projects' report ("Completion latency", above); this stop came under dptest's load. The more
+        likely, as the next stop counted 0 [inferred].
+      - An abort returned early, without aborting. It can't be ruled out: both aborts passed `error:nil`, so
+        a refused abort went unseen.
+    - Diagnostics, no change to behaviour:
+      - Every build logs an abort that returns NO, with its error ("Stop: the capture pipe's first abort
+        failed: …"; `usb_abort`). A line there points to the abort; none, with the debug line below, to
+        late delivery. After "USB disconnected", a failed abort is expected and means nothing: the box is
+        gone ("Unable to abort IO.", `0xE00002F0`, at every unplug mid-stream).
+      - A debug build times the transfers still queued when the buffers are released: "DBG stop: the last
+        queued transfer completed N ms after the release" once the count reaches 0 (`dbg_xf_done`), or, if
+        it hasn't by the next stream's start, "DBG stop: still N transfer(s) queued X ms after the last
+        release, at this stream's start". A time within the 5–30 ms stalls fits late delivery. A count still
+        there at the next start means the transfers outlived their buffers' release, which entry 32's
+        second abort is there to prevent.
+    - With the diagnostics, the next validation run (the same day, the same setup) [measured: the driver's
+      log]:
+      - One stop of 212 found 1 transfer still queued after the second abort, with none queued after either
+        abort, at the end of a 48 kHz stream in hwtest's "the other sample rate". No abort failed, and "DBG
+        stop: the last queued transfer completed 0.0 ms after the release": about 4 ms after the first
+        abort. Late delivery, of 1 transfer here rather than all 192.
+      - At the mid-stream unplug, both of the playback pipe's aborts failed ("Unable to abort IO.",
+        0xE00002F0), right after "Rane SL 3 USB disconnected"; the capture pipe's didn't. With the box gone
+        that is expected: a failed abort points to the abort only when the box is still attached.
+    - Found: this driver's validation run of 2026-12-09 (`make validate`), then a trace of the stop path.
+      Ported from the SL 2 (its entry 86).
+    - Test: `make plugin` and `make plugin DEBUG=1`, with 0 warnings, check-txlists and check-kernel-buffers.
+      The stop itself can't be produced on demand; the lines are read from the next runs' driver logs
+      (`tools/latency/restartcheck.sh`, `make validate`).
+    - `make validate`'s driver-log check reads them. It fails a failed abort with the box attached, a "still"
+      line, a count after the second abort with no completion line before the next stream starts, and a
+      completion later than 30 ms (the top of the stall range). A count that drained within 30 ms passes, as a
+      note ("N stop(s) delivered a completion late (max X ms), none failed"). A log without the completion
+      lines fails any count, as before. The first run with the lines had one such stop (above): a count of 1,
+      completed 0.0 ms after the release, and no failed abort.
+    - `18ac7b2`.
 
 ## Testing
 
@@ -864,7 +932,7 @@ What has been confirmed on the hardware is under "Results".
   and the box's overload light came on; switching the deck to USB broke the loop and cleared it).
 - **The firmware tools on a box with no firmware.** `sl3flash` has updated a running box (2.31 to 2.50,
   `tools/firmware/README.md`), but has not been run on a box with no firmware (Rane's loader path, which
-  only an interrupted update produces). `Installer/Firmware-SL3.command` and the SL 3 Control Panel's
+  only an interrupted update produces). `Installer/Update-Firmware.command` and the SL 3 Control Panel's
   "Update Firmware…" and "Restore Firmware…" have not written a box end to end.
 - **One missed millisecond of capture with Serato** (see §8), cause unknown. Not HID traffic: 60 s glitch
   tests with 100 and then 500 harmless HID queries a second through the driver (`0x0a`, `0x35`; far more
