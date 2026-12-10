@@ -7,6 +7,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 ### Changed
 - `make package` (check-package, check 5) fails on a script with a single quote in the word of a `${NAME:-word}` expansion (any of `-`, `=`, `?` and `+`, with or without the colon) outside a double-quoted part of it: macOS's bash 3.2 reads it as an opening quote, and the script can still parse, as something else.
 - `restartcheck.sh` and `dptest.sh` take the loopback as `SL_LOOP_OUT` and `SL_LOOP_IN`, the output played into and the input it comes back on, each alone; `SL_LOOP_CH` still sets both.
+- `sl3panel status` gives the box's "Serial Number" (its USB serial string, the same on every SL 3), as the SL 2's panel does.
 
 ### Fixed
 - The test kit's Serato step found Serato DJ Pro 2.5.5 only under the name "Serato DJ Pro.app", so it skipped a renamed copy; it now finds every copy by its bundle ID, names the 2.5.5 copy in its prompt, and says which versions it found when there is none. The diagnostic lists every copy, with its version (from the SL 2's 398e4b8).
