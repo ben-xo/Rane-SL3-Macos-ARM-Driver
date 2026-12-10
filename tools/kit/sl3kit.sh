@@ -90,7 +90,8 @@ device_guided() {
         "Deja Serato sonando unos minutos, como en una sesión. Después escribe s."
     gaps=$(log_since "$t0" 'ms not captured')
     n=$(printf '%s' "$gaps" | grep -c . || true)
-    record DONE guided.serato SERATO-01 "Serato played $(( $(date +%s) - s0 )) s; capture gaps the driver logged: $n${gaps:+ ($(printf '%s' "$gaps" | head -3 | tr '\n' ';'))}"
+    first=$(printf '%s' "$gaps" | head -3 | tr '\n' ';')
+    record DONE guided.serato SERATO-01 "Serato played $(( $(date +%s) - s0 )) s; capture gaps the driver logged: $n${first:+ ($first)}"
 }
 # The box's optional special steps: a run on an Intel Mac answers SYS-02.
 device_special() {

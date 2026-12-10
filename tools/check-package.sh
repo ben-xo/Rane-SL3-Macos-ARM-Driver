@@ -13,7 +13,11 @@
 #      and the control panel app each have a valid bundle signature.
 #   5. /bin/bash -n passes on every script in Installer/, tools/ and the package (and sh -n on /bin/sh ones):
 #      macOS's own bash, 3.2, which a tester's Terminal runs, whatever bash is first on this Mac's PATH. (A
-#      newer bash parses a case pattern without its opening parenthesis inside $(...); 3.2 doesn't.)
+#      newer bash parses a case pattern without its opening parenthesis inside $(...); 3.2 doesn't.) And no
+#      script has a single quote in the word of a ${NAME:-word} expansion (the operators - = ? +, each with or
+#      without the colon), before any double quote in that word: 3.2 reads it as an opening quote and pairs it
+#      with a later one, so the script can still parse, as something else. In a double-quoted part of the word
+#      it is literal, and allowed. A stand-in script's two such lines must be found, and nothing else in it.
 #   6. The tools: sl3panel, sl3dump and sl3flash are in /usr/local/bin; the zip holds the commands, the
 #      instructions and the package, tools/firmware's extractor, README and install script, and the test kit
 #      and the diagnostic (tools/kit), with their version stamped in and no firmware tool or command in them
@@ -123,8 +127,13 @@ check_binaries() {
 check_binaries
 
 # 5. Every script parses, in macOS's own bash.
+# quote_in_expansion <script>: its lines, numbered, with a single quote in a ${NAME:-word} expansion's word before
+# any double quote there (comment lines aside), which bash 3.2 reads as an opening quote.
+quote_in_expansion() {
+    grep -nE "\\\$\{[A-Za-z_][A-Za-z0-9_]*:?[-=?+][^}\"]*'" "$1" | grep -vE '^[0-9]+:[[:space:]]*#'
+}
 check_scripts_parse() {
-    local mark=$FAILS nscripts=0 s
+    local mark=$FAILS nscripts=0 s q found
     while IFS= read -r -d '' s; do
         head -n 1 "$s" | grep -q '^#!.*sh' || continue
         nscripts=$((nscripts + 1))
@@ -132,8 +141,16 @@ check_scripts_parse() {
         if head -n 1 "$s" | grep -q '^#! */bin/sh'; then
             sh -n "$s" 2>"$WORK/err" || fail "sh -n ${s#"$ROOT"/}: $(cat "$WORK/err")"
         fi
+        quote_in_expansion "$s" > "$WORK/quote" &&
+            fail "${s#"$ROOT"/}: a single quote in an expansion's word, which macOS's bash reads as an opening quote (put the word's text in double quotes): $(cut -c1-120 "$WORK/quote" | tr '\n' ' ')"
     done < <(find "$ROOT/Installer" "$ROOT/tools" "$COMP/Scripts" -type f -print0)
-    if [ "$FAILS" = "$mark" ]; then pass "$nscripts scripts parse (/bin/bash -n, macOS's bash $(/bin/bash -c 'echo ${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}'), and sh -n for /bin/sh ones)"; fi
+    # The stand-in: lines 2 and 3 must be found; a double-quoted word, a comment and a word with no quote must not.
+    q="'"
+    printf '%s\n' '#!/bin/bash' ": \"\${X?it${q}s gone}\"" "echo \"\${y:-the box${q}s}\"" "r=\${r:-\"it isn${q}t\"}" \
+        "# \"\${X?it${q}s}\" in a comment" 'echo "${y:+fine}"' > "$WORK/quote-standin.sh"
+    found=$(quote_in_expansion "$WORK/quote-standin.sh" | cut -d: -f1 | tr '\n' ' ')
+    [ "$found" = "2 3 " ] || fail "check 5's quote rule finds lines '$found' of its stand-in, not '2 3 '"
+    if [ "$FAILS" = "$mark" ]; then pass "$nscripts scripts parse (/bin/bash -n, macOS's bash $(/bin/bash -c 'echo ${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}'), and sh -n for /bin/sh ones), with no single quote in an expansion's word; a stand-in's two are found"; fi
 }
 check_scripts_parse
 
