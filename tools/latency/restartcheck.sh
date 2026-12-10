@@ -10,7 +10,8 @@ S=$(dirname "$0")
 B="$S/bin"                                   # built by: make latency
 DEV=${SL_DEVICE:-SL 3}                       # CoreAudio device name (substring)
 SUBSYS=${SL_LOG_SUBSYSTEM:-com.rane.sl3}     # the driver's os_log subsystem
-LOOP=${SL_LOOP_CH:-3}                        # the looped-back channel: 3 = Left Deck L (Out to In)
+LOOP_OUT=${SL_LOOP_OUT:-${SL_LOOP_CH:-3}}     # the output the loop starts from: 3 = Left Deck L (hwtest sets it)
+LOOP_IN=${SL_LOOP_IN:-$LOOP_OUT}             # the input it comes back on: the same channel, unless set
 BUNDLE=${SL_DRIVER_BUNDLE:-SL3Device.driver} # the driver's bundle: its host is "Core Audio Driver (<bundle>)"
 start=$(date '+%Y-%m-%d %H:%M:%S')
 fail=0
@@ -25,7 +26,7 @@ host=$("$S/driver-host.sh" "$BUNDLE") || { echo "not run: the driver's host proc
 # Three streams, each measuring round-trip latency with 4 clicks.
 for i in 1 2 3; do
     echo -n "stream $i: "
-    line=$("$B/rtlat" "$DEV" "$LOOP" "$LOOP" 4 128 | grep -E 'mean|not found' | head -1)
+    line=$("$B/rtlat" "$DEV" "$LOOP_OUT" "$LOOP_IN" 4 128 | grep -E 'mean|not found' | head -1)
     echo "$line"
     echo "$line" | grep -q '(4/4 clicks)' || fail=1
 done
