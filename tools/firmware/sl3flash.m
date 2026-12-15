@@ -27,6 +27,7 @@
  *     --yes           don't ask before changing the box (without it, sl3flash asks for a typed "yes",
  *                     and changes nothing when there is no terminal to ask on)
  *
+ *   The last line printed is the verdict, whole: what was done, what --update would do, or why it stopped.
  *   Exit status: 0 done, or nothing to do; 1 failed; 2 bad arguments (no action included); 3
  *   (--check only) the box needs writing.
  *
@@ -56,10 +57,11 @@
  * at 0x3FC0-0x3FC2, beyond the image, and they are left as they are. Before anything is written, the
  * whole EEPROM (16 KiB) is saved to sl3-eeprom-backup-<date>.bin in the current directory.
  *
- * The EEPROM is read first. If it already holds the image, a running box is left alone and a box
- * running the bootstrap is only marked bootable again (0x16), unless --force is given. A box
- * running newer firmware than the image, or running the bootstrap with a newer one of Rane's builds
- * in its EEPROM, is left alone too, unless --force is given. Before it
+ * The box is looked for first, then the images are checked, before anything that can change the box.
+ * The EEPROM is read before anything is written to it. If it already holds the image, a running box
+ * is left alone and a box running the bootstrap is only marked bootable again (0x16), unless --force
+ * is given. A box running newer firmware than the image, or running the bootstrap with a newer one of
+ * Rane's builds in its EEPROM, is left alone too, unless --force is given. Before it
  * loads the bootstrap or changes the EEPROM, sl3flash says what it will do and asks for a typed
  * "yes" (--yes skips the question; --backup-only on a running box doesn't ask). Otherwise
  * every block is written and checked against its read-back, and then the whole image range is read
@@ -413,7 +415,8 @@ static bool program(AudioObjectID hal, const uint8_t *pay) {
     return ok;
 }
 
-/* 0x16, then wait for the box to drop off the bus and come back running the image's firmware. */
+/* 0x16, then wait for the box to drop off the bus and come back running the image's firmware. Prints
+   the verdict. */
 static bool finalize(AudioObjectID hal, const uint8_t *final_hdr) {
     box_t b[4];
     int n = find_boxes(b, 4);
@@ -440,11 +443,11 @@ static bool finalize(AudioObjectID hal, const uint8_t *final_hdr) {
 
     uint8_t maj, min;
     if (!wait_for_answer(&hal, 15, &maj, &min)) { printf("the box is back but does not answer through the driver\n"); return false; }
-    printf("the box is running firmware %u.%02u\n", maj, min);
     if (maj != final_hdr[0x27] || min != final_hdr[0x28]) {
-        printf("expected %u.%02u from the image\n", final_hdr[0x27], final_hdr[0x28]);
+        printf("the box is running firmware %u.%02u, not the image's %u.%02u\n", maj, min, final_hdr[0x27], final_hdr[0x28]);
         return false;
     }
+    printf("done: the box is running firmware %u.%02u\n", maj, min);
     return true;
 }
 
@@ -510,15 +513,6 @@ int main(int argc, char **argv) {
     return 0;
 #endif
 
-    /* The images (a backup needs none, unless the bootstrap has to be loaded to read the EEPROM). */
-    image_t final = {0}, boot = {0};
-    if (!load_images(dir, &final, &boot) && !backup_only) return 1;
-    const uint8_t *hdr = final.data.bytes, *pay = hdr + RANE_HDR;
-    if (final.data && !final.known && !force && !check && !backup_only) {
-        printf("not writing a final image that isn't one of Rane's known builds without --force\n");
-        return 1;
-    }
-
     /* Find the box: a running box answers 0x01 through the driver (the firmware 2.50, or the bootstrap
        2.25 if a previous run loaded it); a box with no firmware is loaded over EP0, but only once the
        driver is there to talk to the bootstrap afterwards. The driver lists its device only while a box
@@ -533,7 +527,8 @@ int main(int argc, char **argv) {
         if (n > 1) { printf("%d SL 3s (or blank FX2s) are connected; connect only the one to flash\n", n); release_boxes(b, n); return 1; }
         if (n == 1 && b[0].vid == FX2_DEFAULT_VID && !blank_ok) {
             printf("a Cypress FX2 with a blank EEPROM (04b4:8613) is connected. It may be an SL 3 whose EEPROM is\n"
-                   "blank, or any other device built on an FX2: if you are sure it is the SL 3, run again with --blank-fx2\n");
+                   "blank, or any other device built on an FX2.\n");
+            printf("not touching it: if you are sure it is the SL 3, run again with --blank-fx2\n");
             release_boxes(b, n);
             return 1;
         }
@@ -546,16 +541,24 @@ int main(int argc, char **argv) {
         /* Out of time: say which of no box, no driver or no answer it was. */
         if (i >= waitsecs * 4) {
             if (seen == 0) printf("no SL 3 found\n");
-            else if (loader) printf("an SL 3 with no firmware is connected, but the SL 3 audio driver, which sl3flash sends its commands\n"
-                                    "through, has no device for it (is it installed?); nothing was loaded into the box\n");
-            else if (hal == kAudioObjectUnknown) printf("the SL 3 is connected, but the SL 3 audio driver, which sl3flash sends its commands\n"
-                                                        "through, has no device for it (is it installed?)\n");
-            else printf("the SL 3 doesn't answer through the driver (if it was just connected, it may still be starting:\n"
-                        "run again with --wait 10)\n");
+            else if (loader) printf("an SL 3 with no firmware is connected, but the SL 3 audio driver has no device for it (is it installed?): nothing loaded into the box\n");
+            else if (hal == kAudioObjectUnknown) printf("the SL 3 is connected, but the SL 3 audio driver has no device for it (is it installed?)\n");
+            else printf("the SL 3 doesn't answer through the driver (if it was just connected, it may still be starting: run again with --wait 10)\n");
             return 1;
         }
         if (i == 0) printf("waiting up to %d s for an SL 3...\n", waitsecs);
         usleep(250000);
+    }
+
+    /* The images, once there is a box to check them against, and before anything that can change it (a
+       backup needs none, unless the bootstrap has to be loaded to read the EEPROM). */
+    image_t final = {0}, boot = {0};
+    if (!load_images(dir, &final, &boot) && !backup_only) { release_boxes(b, n); return 1; }
+    const uint8_t *hdr = final.data.bytes, *pay = hdr + RANE_HDR;
+    if (final.data && !final.known && !force && !check && !backup_only) {
+        printf("not writing a final image that isn't one of Rane's known builds without --force\n");
+        release_boxes(b, n);
+        return 1;
     }
 
     if (running) {
@@ -588,9 +591,9 @@ int main(int argc, char **argv) {
     uint8_t *cur = malloc(SL3_EEPROM_SIZE);
     if (!read_eeprom(hal, cur, SL3_EEPROM_SIZE, "reading the EEPROM")) { free(cur); return 1; }
     if (backup_only) {
+        if (bootstrap) printf("the box runs the bootstrap until it is power-cycled; its EEPROM is unchanged\n");
         bool saved = save_backup(cur);
         free(cur);
-        if (saved && bootstrap) printf("the box runs the bootstrap until it is power-cycled; its EEPROM is unchanged\n");
         return saved ? 0 : 1;
     }
     bool same = memcmp(cur + 1, pay + 1, IMAGE_LEN - 1) == 0;
@@ -611,10 +614,10 @@ int main(int argc, char **argv) {
             free(cur);
             return 0;
         }
-        printf("the EEPROM holds Rane's firmware %u.%02u, newer than the image's %u.%02u: not writing it (--force writes it\n"
-               "anyway). The box runs the bootstrap until it is power-cycled, then comes up with no firmware; sl3flash\n"
-               "with the %u.%02u images marks the EEPROM bootable again.\n",
-               have_maj, have_min, hdr[0x27], hdr[0x28], have_maj, have_min);
+        printf("The box runs the bootstrap until it is power-cycled, then comes up with no firmware; sl3flash with the\n"
+               "%u.%02u images marks the EEPROM bootable again.\n", have_maj, have_min);
+        printf("the EEPROM holds Rane's firmware %u.%02u, newer than the image's %u.%02u: not writing it (--force writes it anyway)\n",
+               have_maj, have_min, hdr[0x27], hdr[0x28]);
         free(cur);
         return 1;
     }
@@ -649,8 +652,6 @@ int main(int argc, char **argv) {
                          : "keeps running until it is power-cycled, then starts with no firmware");
         return 1;
     }
-    if (!finalize(hal, hdr)) return 1;
-    printf("done\n");
-    return 0;
+    return finalize(hal, hdr) ? 0 : 1;
   }
 }

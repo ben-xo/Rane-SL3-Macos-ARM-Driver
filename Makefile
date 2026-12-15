@@ -58,10 +58,16 @@ flashargstest:
 	tools/firmware/test-rane-attached.sh
 
 # flashimagetest: sl3flash refuses an image that isn't Rane's known build, with a copy of the installed image
-# changed here (tools/firmware/test-sl3flash-unknown-image.sh). It runs the real sl3flash, so only with no
-# Rane device attached: the lens-40 guard stops it otherwise.
+# changed here (tools/firmware/test-sl3flash-unknown-image.sh), on a build whose box is a stand-in. It runs
+# --update, so only with no Rane device attached: the lens-40 guard stops it otherwise.
 flashimagetest:
 	tools/firmware/test-sl3flash-unknown-image.sh
+
+# flashstandintest: every way out of sl3flash, its last line and what it would send, on a build whose box is a
+# stand-in. It runs the writing paths, so it refuses while a Rane device is attached
+# (tools/firmware/test-sl3flash-standin.sh).
+flashstandintest:
+	tools/firmware/test-sl3flash-standin.sh
 
 # kittest: the shared test-kit code (the Serato step, the diagnostic's Serato list) and validate's Serato step and
 # driver-log check, with stand-ins: no box, no app opened, nothing installed (tools/kit/kittest.sh)
@@ -117,4 +123,4 @@ clean:
 	rm -f SL3Device Sl3Api sl3panel sl3apitest sl3dump sl3flash
 	rm -rf tools/latency/bin "SL 3 Control Panel.app" build
 
-.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash flashargstest flashimagetest controlpanel package apitest latency hwtest validate clean mixtest kittest
+.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate clean mixtest kittest

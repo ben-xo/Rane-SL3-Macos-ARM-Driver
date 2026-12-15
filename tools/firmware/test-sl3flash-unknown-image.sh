@@ -1,7 +1,9 @@
 #!/bin/bash
 # test-sl3flash-unknown-image.sh [firmware dir] — sl3flash refuses to write a final image that isn't one of
-# Rane's known builds without --force, before it looks for a box. Runs the real sl3flash, so only with no
-# Rane device attached (rane-attached.sh, which also stops when the USB tree can't be read).
+# Rane's known builds without --force. sl3flash looks for the box before it reads the images, so this runs a
+# build of it whose box is a stand-in (test-sl3flash-standin.sh --build), which can't reach a device. As it runs
+# --update, still only with no Rane device attached (rane-attached.sh, which also stops when the USB tree can't
+# be read).
 #
 #   [firmware dir]  where Rane's SL 3 images are (default: /Library/Audio/Plug-Ins/HAL/SL3Device.firmware,
 #                   where sl3-firmware-install.sh puts them)
@@ -11,11 +13,10 @@
 # except Rane's SHA-256. Nothing of Rane's is committed: the copy is made here, from the installed image,
 # and deleted at the end. Then:
 #   - The installed image must be Rane's known build: its SHA-256 is the one sl3flash.m lists. That's
-#     checked by hash, not by running sl3flash on it, since a known image would get past the refusal to
-#     the box lookup.
+#     checked by hash, not by running sl3flash on it, since a known image would get past the refusal.
 #   - `sl3flash --update --firmware <copy>` must say "NOT a known Rane build", refuse with "not writing a
-#     final image that isn't one of Rane's known builds without --force", and exit 1, without looking for
-#     a box. Its input is /dev/null, so even a broken refusal couldn't get past the typed "yes".
+#     final image that isn't one of Rane's known builds without --force", and exit 1, with nothing sent to
+#     the stand-in box. Its input is /dev/null, so even a broken refusal couldn't get past the typed "yes".
 # Prints PASS or FAIL for each check, then the summary; exit status 0 = every check passed.
 set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -32,8 +33,9 @@ fails=0
 pass() { echo "PASS  $*"; }
 fail() { echo "FAIL  $*"; fails=$((fails + 1)); }
 
-# Build sl3flash from this tree.
-make -C "$ROOT" -s flash > "$T/build.out" 2>&1 || { cat "$T/build.out"; echo "FAIL  make flash"; exit 1; }
+# Build sl3flash from this tree, with the stand-in box.
+"$ROOT/tools/firmware/test-sl3flash-standin.sh" --build "$T/sl3flash" || { echo "FAIL  build with stand-ins"; exit 1; }
+head -c 16384 /dev/zero > "$T/eeprom"; : > "$T/wrote"
 
 # The crafted copy: one payload byte past the EEPROM identity flipped, the header's CRC-32 recomputed.
 mkdir "$T/fw"
@@ -62,15 +64,16 @@ orig=$(grep original "$T/craft.out" | awk '{print $3}')
 if grep -q "$orig" "$ROOT/tools/firmware/sl3flash.m"; then pass "the installed image is Rane's known build (sha256 ${orig:0:16}…)"
 else fail "the installed image isn't the build sl3flash knows (sha256 ${orig:0:16}…): the test needs Rane's image"; fi
 
-# sl3flash --update with the crafted copy: refused before any box lookup.
+# sl3flash --update with the crafted copy, and a running box on firmware 2.50 that holds something else.
 if [ -f "$T/fw/sl3_final_firmware.bin" ]; then
-    out=$("$ROOT/sl3flash" --update --firmware "$T/fw" < /dev/null 2>&1); rc=$?
+    out=$(cd "$T" && env BOX=running DRIVER= VERSION=2.50 AFTER=2.50 EEPROM="$T/eeprom" STREAMING= FAIL= WROTE="$T/wrote" \
+        ./sl3flash --update --firmware "$T/fw" < /dev/null 2>&1); rc=$?
     if [ $rc = 1 ] && grep -qF "NOT a known Rane build" <<< "$out" &&
-       grep -qF "not writing a final image that isn't one of Rane's known builds without --force" <<< "$out" &&
-       ! grep -qE "no SL 3 found|SL 3 running|connected" <<< "$out"; then
-        pass "sl3flash --update refuses the unknown image without --force, before looking for a box (exit 1)"
+       [ "$(tail -n 1 <<< "$out")" = "not writing a final image that isn't one of Rane's known builds without --force" ] &&
+       [ ! -s "$T/wrote" ]; then
+        pass "sl3flash --update refuses the unknown image without --force, with nothing sent to the box (exit 1)"
     else
-        fail "sl3flash --update with the unknown image: exit $rc: $(tr '\n' ' ' <<< "$out")"
+        fail "sl3flash --update with the unknown image: exit $rc, sent '$(tr '\n' ' ' < "$T/wrote")': $(tr '\n' ' ' <<< "$out")"
     fi
 fi
 
