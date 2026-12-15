@@ -55,6 +55,9 @@ The box runs with no `0x37` heartbeat: 30 s glitch tests at full level, decks on
   (skipped while something holds a PreventSystemSleep assertion, as Internet Sharing does).
 - **The release build** (`make install`): on firmware 2.50 the box-only tests pass, a 60 s glitch test is
   clean, the round trip at 48 frames / 48 kHz is 8.6 ms (the debug build's), and it logs no `DBG` lines.
+- **A 30-minute soak**: a tone through the loopback for 1798.8 s at 48 kHz, IO buffer 512, firmware 2.50, one
+  USB hub: 0 glitches, 0 level drops, 0 HAL overloads, 0 timestamp gaps and 0 input dropouts. The release
+  build was 1.4.0 from before its code review's fixes; no later build has had a soak.
 - **Firmware 2.50**: the box tested was updated from 2.31 with `sl3flash` (verified against Rane's image,
   phono sensitivities kept). On 2.50 the full `make hwtest ARGS="--loopback"` passes, 24 of 24 (the same
   round trips as on 2.31: 8.5 ms at 48 frames / 48 kHz; the Mac sleep step included), and the `0x39` thru
@@ -113,7 +116,9 @@ here, which counts twice in the round trip; the input safety offset (counted onc
   On a full-speed (USB 1.1) link the box offers only its HID interface, and there is no audio.
 - The driver uses `IOUSBHostPipe` transaction-list transfers of 8 packets, which is 1 ms each.
 - *Implicit feedback* means the box tells the host how many frames to send by how many it sends: OUT
-  packet sizes should follow IN packet sizes.
+  packet sizes should follow IN packet sizes. Linux's `snd-usb-audio` runs the box this way too, the OUT
+  sizes copied from IN: playback and two-deck DVS in Mixxx had no glitches "so far" [reported: #2,
+  firmware 2.50].
 
 **Completion latency.**
 - USB completions are delivered on a dispatch queue in the driver's process. The kernel can hold them before
@@ -924,7 +929,10 @@ What has been confirmed on the hardware is under "Results".
 
 - **Two glitchy runs** (see Results), cause unknown, not reproduced.
 - **Still to confirm on the hardware:** the settle check after a slow DSP boot at connect; the right-hand
-  channels (2, 4, 6) carrying audio; how a box with no firmware enumerates.
+  channels (2, 4, 6) carrying audio, each checked by itself (docs/OPEN-QUESTIONS.md, BOX-05, has what a user
+  reported of the inputs); how a box with no firmware enumerates.
+- **192 transfers still queued at a stop** (entry 37), seen once: whether the abort returned early or the
+  completions came late isn't known. The driver logs what would tell them apart.
 - **The rate at power-up.** The firmware resets it to 44.1 kHz (`0x2259`, docs/SL3-COMMANDS.md), but one box
   on firmware 2.50 read 48000 from `0x30` after a plug-in, before anything sent `0x31` [reported by an SL 3
   user, #2]; a 1 kHz tone also read 919 Hz with the stream declared at 44.1 kHz. Perhaps the box keeps the

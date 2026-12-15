@@ -39,6 +39,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `tools/latency/bin/chrec <device> <seconds> -` only holds a stream open: it counts the frames and keeps none, so its memory stays the same however long it runs.
 - `make kittest` (`tools/kit/kittest.sh`, shared with the SL 2 and SL 4): the test kit's Serato step, the diagnostic's Serato list, and validate's Serato step and driver-log check, with stand-ins; it needs no box and opens no app.
 - The docs record a second SL 3's hardware results, reported on #35 (firmware 2.50, macOS 26.5.2, 48 kHz), in `docs/OPEN-QUESTIONS.md`; the README, the instructions, `docs/COMMUNITY-TESTING.md` and the test results form say "tested on two SL 3s" instead of one.
+- The docs record what an SL 3 user reported on #2 (firmware 2.50 on Linux: the channel order, implicit feedback, the decks' fallback to thru, the clock requests that stall), the rest of #35's results, a 30-minute soak of 2026-11-17, and the diagnostic's time with an SL 3 attached.
 
 ### Fixed
 - The test kit's Serato step found Serato DJ Pro 2.5.5 only under the name "Serato DJ Pro.app", so it skipped a renamed copy; it now finds every copy by its bundle ID, names the 2.5.5 copy in its prompt, and says which versions it found when there is none. The diagnostic lists every copy, with its version (from the SL 2's 398e4b8).

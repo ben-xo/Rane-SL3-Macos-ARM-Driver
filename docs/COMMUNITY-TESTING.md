@@ -123,8 +123,9 @@ names, or network details. Read the files before you attach them: they are plain
   person has seen them, so `LEEME.txt` names no dialog button but "Abrir igualmente". `README.txt` ("IF MACOS
   BLOCKS IT"), `LEEME.txt` ("SI MACOS LO BLOQUEA") and the release notes give the steps.
 - Timings, from real runs only. The whole kit is not yet timed on this model. The diagnostic took about 1 s on
-  a Mac with no SL 3 attached (4 Dec 2026, the download's `Diagnostic-Capture.command`); with one attached,
-  not yet timed. The kit's own fixed parts: the silent stream is 10 s, as `sl3panel stream` is told.
+  a Mac with no SL 3 attached (4 Dec 2026, the download's `Diagnostic-Capture.command`); with one
+  attached, 1.43 s (9 Dec 2026, as the kit runs it: driver and kit 1.4.4, macOS 27.0.1).
+  The kit's own fixed parts: the silent stream is 10 s, as `sl3panel stream` is told.
 - The kit's design is `docs/TEST-DESIGN.md`'s: automatic checks first, prompts that lead with the instruction,
   generous waits, SKIP for a step nobody did, results printed as they come, and one zip.
 - The kit's shared parts are the same in every SL driver's (`tools/kit/sl3kit.sh` and `sl3diag.sh`): the SL
