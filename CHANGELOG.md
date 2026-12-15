@@ -5,7 +5,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 ## [Unreleased]
 
 ### Changed
-- `make package` (check-package, check 5) fails on a script with a single quote in the word of a `${NAME:-word}` expansion (any of `-`, `=`, `?` and `+`, with or without the colon) outside a double-quoted part of it: macOS's bash 3.2 reads it as an opening quote, and the script can still parse, as something else.
+- `make package` (check-package, check 5) fails on a script with a single quote in the word of a `${NAME:-word}` expansion (any of `-`, `=`, `?` and `+`, with or without the colon) outside a double-quoted part of it and outside a `$(...)` in it: macOS's bash 3.2 reads it as an opening quote, and the script can still parse, as something else.
 - `restartcheck.sh` and `dptest.sh` take the loopback as `SL_LOOP_OUT` and `SL_LOOP_IN`, the output played into and the input it comes back on, each alone; `SL_LOOP_CH` still sets both.
 - `sl3panel status` gives the box's "Serial Number" (its USB serial string, the same on every SL 3), as the SL 2's panel does.
 - `make hwtest` records its results under the names the four Rane drivers share, listed in `tools/hwtest-tests.txt`; `check-package.sh` (check 11) fails if hwtest records a name the list doesn't have. Results from before this change used these names:
