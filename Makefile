@@ -8,6 +8,8 @@ CFLAGS = -fobjc-arc -O2 -mmacosx-version-min=12.0 -DSL3_VERSION=\"$(VERSION)\"
 # make plugin DEBUG=1 builds the driver with its streaming diagnostics and its debug commands
 # (tools/latency/bin/sl3dbg: test hooks); make install DEBUG=1 also installs it
 PLUGIN_DEFS = $(if $(DEBUG),-DSL3_DEBUG=1)
+# the device's file-name prefix, as in tools/kit/<SLUG>kit.sh (make kittest)
+SLUG = sl3
 
 all: plugin api panel dump flash controlpanel
 
@@ -55,6 +57,11 @@ flashargstest:
 # Rane device attached: the lens-40 guard stops it otherwise.
 flashimagetest:
 	tools/firmware/test-sl3flash-unknown-image.sh
+
+# kittest: the shared test-kit code (the Serato step, the diagnostic's Serato list) and validate's Serato step and
+# driver-log check, with stand-ins: no box, no app opened, nothing installed (tools/kit/kittest.sh)
+kittest:
+	tools/kit/kittest.sh $(SLUG)
 
 # mixtest: what the driver does to the clients' mix (plugin/SL3Mix.h: data that isn't audio silenced,
 # the conversion to the box's samples), on the host: no box needed (tools/test-mix.c)
@@ -105,4 +112,4 @@ clean:
 	rm -f SL3Device Sl3Api sl3panel sl3apitest sl3dump sl3flash
 	rm -rf tools/latency/bin "SL 3 Control Panel.app" build
 
-.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash flashargstest flashimagetest controlpanel package apitest latency hwtest validate clean mixtest
+.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash flashargstest flashimagetest controlpanel package apitest latency hwtest validate clean mixtest kittest
