@@ -58,6 +58,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `make package` (check-package, check 2) names an Api framework that is missing from the package, instead of stopping there with no message.
 - `sl3panel stream` shows a NaN at an input wherever it is in a buffer; an ordinary sample after it, in the buffer or on the pair's other channel, hid it, so `make hwtest`'s "input peaks" could pass with a NaN at an input. `make paneltest` checks it with no box.
 - `make hwtest`'s "sample rate" fails when the driver's rate can't be read, and says so; it gave another reason.
+- `make validate` reports a build or an install that fails as a FAIL with make's last line, not as a step "not run". With an older package still in `build/`, a failed package build could end in PASS, that older package tested; now nothing is installed. A failed debug install is no longer said to be the box not coming back.
 
 ## [1.4.4] — 2026-12-09
 
