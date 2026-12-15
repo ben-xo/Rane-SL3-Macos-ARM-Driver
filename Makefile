@@ -8,8 +8,13 @@ CFLAGS = -fobjc-arc -O2 -mmacosx-version-min=12.0 -DSL3_VERSION=\"$(VERSION)\"
 # make plugin DEBUG=1 builds the driver with its streaming diagnostics and its debug commands
 # (tools/latency/bin/sl3dbg: test hooks); make install DEBUG=1 also installs it
 PLUGIN_DEFS = $(if $(DEBUG),-DSL3_DEBUG=1)
-# the device's file-name prefix, as in tools/kit/<SLUG>kit.sh (make kittest)
-SLUG = sl3
+# the device's slug (its file names, as tools/kit/<SLUG>kit.sh: make kittest) and its package's file, from
+# tools/device.sh
+SLUG := $(shell . tools/device.sh && echo "$$SLUG")
+PKG_FILE := $(shell . tools/device.sh && echo "$$PKG_FILE")
+ifeq ($(SLUG),)
+$(error no slug: tools/device.sh is missing or sets no SLUG)
+endif
 
 all: plugin api panel dump flash controlpanel
 
@@ -77,7 +82,7 @@ controlpanel:
 # end-user scripts' messages, the instructions in both languages). Installs nothing.
 package:
 	Installer/build-pkg.sh $(VERSION)
-	tools/check-package.sh build/RaneSL3-macOS-Universal.pkg $(VERSION)
+	tools/check-package.sh build/$(PKG_FILE) $(VERSION)
 
 # sl3apitest: checks Sl3Api as Serato DJ Pro 2.5.5 uses it (run the x86_64 slice with arch -x86_64)
 apitest:
