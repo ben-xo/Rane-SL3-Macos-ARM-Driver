@@ -76,7 +76,7 @@ find "$P" -type f -exec sh -c 'file -b "$1" | grep -q Mach-O || exit 0; printf "
     "$(lipo -archs "$1")" "$(vtool -show-build "$1" | awk "/minos/{print \$2}" | sort -u | tr "\n" " ")"' _ {} "$P" \;
 strings "$P/Library/Audio/Plug-Ins/HAL/SL3Device.driver/Contents/MacOS/SL3Device" | grep -c 'DBG '   # 0: a release build
 grep -h 'class="sub"' /tmp/pkgcheck/Resources/*/Welcome.html                            # X.Y.Z in English and Spanish
-unzip -l build/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip   # Rane-SL3-Installer/, with Español/, tools/firmware and tools/kit
+unzip -l build/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip   # Rane-SL3-Installer/, with Español/, tools/firmware, tools/kit and tools/device.sh
 ```
 
 The zip takes `tools/firmware` from the files git tracks, so no extracted firmware (Rane's) can get into

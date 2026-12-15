@@ -44,6 +44,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `make package` (check-package, check 16) prints a NOTE, and passes, when a file the four drivers share was changed; it fails in the maintainers' strict mode (`git config rane.maintainer true`, or `make package STRICT=1`).
 - `make validate`'s summary gives the home folder as `~`, so it can be pasted without the Mac's user name, and marks its lines about times as for the maintainers.
 - `CONTRIBUTING.md` starts with how to test the driver, asks a contributor to change this repository only, and no longer asks for signed commits. The flasher's read-only `sl3flash --check` may run with a box attached (`AGENTS.md`, "Safety first").
+- The download has `tools/device.sh`, the SL 3's details (its names, USB IDs and the driver's files), which the test kit and the diagnostic read; `make validate` and `make hwtest` read the same file.
 - `sl3flash` looks for the box before it reads the firmware images, so with no SL 3 attached it says "no SL 3 found" whether or not the images are installed; and the last line it prints is its whole verdict. `make flashstandintest` runs it against a stand-in box.
 
 ### Fixed
