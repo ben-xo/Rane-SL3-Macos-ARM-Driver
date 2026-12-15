@@ -39,20 +39,21 @@ make package STRICT=1   # build/RaneSL3-macOS-Universal.pkg and build/Rane-SL3-I
 For a test package with its own numeric version, pass it without changing `VERSION` (for example,
 `make package VERSION=1.4.5`). The package, driver, tools, control panel and test kit all receive that version.
 
-`build-pkg.sh` builds everything from source (the release driver, no debug code), fills the version into
-the installer's pages, and draws the installer's background. On macOS 27, `pkgbuild` prints "write:
-Permission denied" four times on every build, even for a one-file payload; it exits 0 and the package
-checks out, so the lines are harmless. `make package` then runs `tools/check-package.sh` (checks 2, 3, 5,
-6, 7, 8, 9, 11, 12, 13 and 14 of the list the four drivers share: every part having the package's version;
-every binary's architectures, macOS and signature in every slice; every script parsing in macOS's own
-`/bin/bash`; the tools and the zip's contents; the language checks of `docs/LOCALISATION.md`; hwtest's and the kit's prompts; the one-line
-CHANGELOG; the commands' screen clear; the download's layout), and fails if one does. Among the language
-checks: that the English commands' ui-lang snippet speaks Spanish only when an `Español/` command runs it,
-that every copy is the same and prints each message in both languages, and that
-`Diagnostic-Capture.command` is English only (check 8); that `README.txt` and `Español/LEEME.txt` each
-name the other and every command in its language (check 9); and that the zip is the download layout
-exactly (one folder, `Rane-SL3-Installer`), with each `Español/` command only setting the language and
-running its English twin (check 14).
+`build-pkg.sh` builds everything from source (the release driver, no debug code), fills the version into the
+installer's pages, and draws the installer's background. On macOS 27, `pkgbuild` prints "write: Permission
+denied" four times on every build, even for a one-file payload; it exits 0 and the package checks out, so
+the lines are harmless. `make package` then runs `tools/check-package.sh` (its header lists the checks, the
+same in the four drivers: the payload being exactly `Installer/package/payload.txt`, check 1, so a file
+added to the package is added there too; every part having the package's version; the stub kext's version
+passing Serato DJ Pro 2.5.5's check, check 4; every binary's architectures, macOS and signature in every
+slice; every script parsing in macOS's own `/bin/bash`; the tools and the zip's contents; the language
+checks of `docs/LOCALISATION.md`; hwtest's and the kit's prompts; the one-line CHANGELOG; the commands'
+screen clear; the download's layout), and fails if one does. Among the language checks: that the English
+commands' ui-lang snippet speaks Spanish only when an `Español/` command runs it, that every copy is the
+same and prints each message in both languages, and that `Diagnostic-Capture.command` is English only (check
+8); that `README.txt` and `Español/LEEME.txt` each name the other and every command in its language (check
+9); and that the zip is the download layout exactly (one folder, `Rane-SL3-Installer`), with each `Español/`
+command only setting the language and running its English twin (check 14).
 
 `STRICT=1` makes the shared-file check fail on a difference, whatever this Mac's setting
 (`docs/MAINTAINING.md`, section 1).
@@ -60,24 +61,6 @@ running its English twin (check 14).
 Go on only if the last line `make package` prints is `check-package: PASS`, and its check 16 line says
 `the shared files (strict)`. Never pipe `make package` through
 `grep`, `tee` or `head`: the pipe hides its exit status (`docs/TEST-DESIGN.md`, goal 13).
-
-Before committing the result, check it:
-
-```bash
-pkgutil --expand-full build/RaneSL3-macOS-Universal.pkg /tmp/pkgcheck
-P=/tmp/pkgcheck/RaneSL3-Core.pkg/Payload
-find "$P" -type f                                   # 17 files: driver, Sl3Api, kext Info.plist, app (with its firmware script), 3 tools
-defaults read "$P/Library/Audio/Plug-Ins/HAL/SL3Device.driver/Contents/Info.plist" CFBundleShortVersionString
-defaults read "$P/Applications/SL 3 Control Panel.app/Contents/Info.plist" CFBundleShortVersionString
-"$P/usr/local/bin/sl3panel" --version
-# Every binary: both architectures, and the macOS it needs (12.0, the app included). A build host's SDK
-# default would show here as a newer minos.
-find "$P" -type f -exec sh -c 'file -b "$1" | grep -q Mach-O || exit 0; printf "%s: %s, minos %s\n" "${1#$2}" \
-    "$(lipo -archs "$1")" "$(vtool -show-build "$1" | awk "/minos/{print \$2}" | sort -u | tr "\n" " ")"' _ {} "$P" \;
-strings "$P/Library/Audio/Plug-Ins/HAL/SL3Device.driver/Contents/MacOS/SL3Device" | grep -c 'DBG '   # 0: a release build
-grep -h 'class="sub"' /tmp/pkgcheck/Resources/*/Welcome.html                            # X.Y.Z in English and Spanish
-unzip -l build/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip   # Rane-SL3-Installer/, with Español/, tools/firmware, tools/kit and tools/device.sh
-```
 
 The zip takes `tools/firmware` from the files git tracks, so no extracted firmware (Rane's) can get into
 it. Then copy the results over the committed installers and commit them on their own:

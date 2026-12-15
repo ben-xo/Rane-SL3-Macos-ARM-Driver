@@ -1,0 +1,48 @@
+.
+./Applications
+./Applications/SL 3 Control Panel.app
+./Applications/SL 3 Control Panel.app/Contents
+./Applications/SL 3 Control Panel.app/Contents/Info.plist
+./Applications/SL 3 Control Panel.app/Contents/MacOS
+./Applications/SL 3 Control Panel.app/Contents/MacOS/SL3ControlPanel
+./Applications/SL 3 Control Panel.app/Contents/Resources
+./Applications/SL 3 Control Panel.app/Contents/Resources/AppIcon.icns
+./Applications/SL 3 Control Panel.app/Contents/Resources/Firmware
+./Applications/SL 3 Control Panel.app/Contents/Resources/Firmware/Update-Firmware.command
+./Applications/SL 3 Control Panel.app/Contents/Resources/Firmware/extract-sl3-firmware.py
+./Applications/SL 3 Control Panel.app/Contents/Resources/Firmware/sl3-firmware-install.sh
+./Applications/SL 3 Control Panel.app/Contents/_CodeSignature
+./Applications/SL 3 Control Panel.app/Contents/_CodeSignature/CodeResources
+./Library
+./Library/Audio
+./Library/Audio/Plug-Ins
+./Library/Audio/Plug-Ins/HAL
+./Library/Audio/Plug-Ins/HAL/SL3Device.driver
+./Library/Audio/Plug-Ins/HAL/SL3Device.driver/Contents
+./Library/Audio/Plug-Ins/HAL/SL3Device.driver/Contents/Info.plist
+./Library/Audio/Plug-Ins/HAL/SL3Device.driver/Contents/MacOS
+./Library/Audio/Plug-Ins/HAL/SL3Device.driver/Contents/MacOS/SL3Device
+./Library/Audio/Plug-Ins/HAL/SL3Device.driver/Contents/_CodeSignature
+./Library/Audio/Plug-Ins/HAL/SL3Device.driver/Contents/_CodeSignature/CodeResources
+./Library/Extensions
+./Library/Extensions/Sl3Driver.10.9.kext
+./Library/Extensions/Sl3Driver.10.9.kext/Contents
+./Library/Extensions/Sl3Driver.10.9.kext/Contents/Info.plist
+./Library/Frameworks
+./Library/Frameworks/Sl3Api.framework
+./Library/Frameworks/Sl3Api.framework/Resources
+./Library/Frameworks/Sl3Api.framework/Sl3Api
+./Library/Frameworks/Sl3Api.framework/Versions
+./Library/Frameworks/Sl3Api.framework/Versions/A
+./Library/Frameworks/Sl3Api.framework/Versions/A/Resources
+./Library/Frameworks/Sl3Api.framework/Versions/A/Resources/Info.plist
+./Library/Frameworks/Sl3Api.framework/Versions/A/Sl3Api
+./Library/Frameworks/Sl3Api.framework/Versions/A/_CodeSignature
+./Library/Frameworks/Sl3Api.framework/Versions/A/_CodeSignature/CodeResources
+./Library/Frameworks/Sl3Api.framework/Versions/Current
+./usr
+./usr/local
+./usr/local/bin
+./usr/local/bin/sl3dump
+./usr/local/bin/sl3flash
+./usr/local/bin/sl3panel
