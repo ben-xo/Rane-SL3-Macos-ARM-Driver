@@ -45,15 +45,16 @@ USB_BOOT_BCD=""                              # a bcdDevice meaning no firmware (
 TOOLS="panel apitest latency dump flash"     # make targets built first, before the pre-checks
 PANEL=./sl3panel                             # the status tool (make panel): "Driver Build : release|DEBUG"
 LOOPBACK="a cable from LEFT (3-4) Out L to LEFT (3-4) In L, with the LEFT (3-4) LINE/PHONO switch on LINE"   # for the prologue
-# When the person is needed, in minutes from the run's start. AT_BOX_FOR_MIN measured in
-# build/validate-20261208-190118 (SL 3, 48 kHz, 2026-12-08): the steps at the box took 2.5 min (19:17:54 to
+# When the person is needed, in minutes from the run's start, without the wait for someone to reach the box.
+# AT_BOX_AFTER_MIN and RUN_MIN measured in build/validate-20261212-105410 (SL 3, firmware 2.50, 2026-12-12): the
+# steps at the box began 13.1 min in, and the run took 15.4 min without its Serato step (0.6 min). AT_BOX_FOR_MIN
+# from build/validate-20261208-190118 (SL 3, 48 kHz, 2026-12-08): the steps at the box took 2.5 min (19:17:54 to
 # 19:20:23, with a person who was waiting), of which about 0.7 min were hwtest's 1000 status reads, with the volume
-# check before them (19:19:24 to 19:20:06), which run after the last step at the box: 1.8 min at the box.
-# AT_BOX_AFTER_MIN and RUN_MIN: not yet timed with hwtest testing both rates in one run (and no second debug
-# hwtest). The prologue rounds them (about_min); "": not yet timed.
-AT_BOX_AFTER_MIN=""
+# check before them (19:19:24 to 19:20:06), which run after the last step at the box: 1.8 min at the box (1.6 min
+# in build/validate-20261212-105410). The prologue rounds them (about_min); "": not yet timed.
+AT_BOX_AFTER_MIN=13.1
 AT_BOX_FOR_MIN=1.8
-RUN_MIN=""
+RUN_MIN=15.4
 RTLAT_ARGS=(3 3 20 48)                       # rtlat's out channel, in channel, clicks and IO buffer
 RTLAT_REF="8.5 ms"                           # the round trip measured at that buffer, to compare with
 # Commands run first; any failure stops the run. With SL3_EEPROM_IMAGE set to an image of the box's EEPROM

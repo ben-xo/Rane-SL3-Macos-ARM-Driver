@@ -128,25 +128,31 @@ loop_describe() {
 LOOP_GAIN_RANGE="-3 3"              # the gain through the loopback on LINE, in dB: lowest and highest
 # When the person is needed, with --loopback ("" = not yet timed): the minutes of automatic tests before the
 # steps at the box, in a release and a debug build, since the rate-dependent tests run at each rate; and how long
-# the steps at the box take. Not yet timed with this body: the next SL 3 run measures them.
-AT_BOX_AFTER_MIN_RELEASE=""
-AT_BOX_AFTER_MIN_DEBUG=""
-AT_BOX_TAKES=""
+# the steps at the box take, from the first change made there to the end of the last step. Measured in
+# build/validate-20261212-105410 (SL 3, firmware 2.50, 2026-12-12): the release package's hwtest gave its first
+# prompt at the box 3.8 min in, and the steps took 93 s; the debug build's hwtest, run with --no-physical, ended
+# its automatic tests 8.6 min in, where its steps at the box would begin.
+AT_BOX_AFTER_MIN_RELEASE=3.8
+AT_BOX_AFTER_MIN_DEBUG=8.6
+AT_BOX_TAKES="93 s"
 # The progress labels' times, each "<N> s" or "<N> min", "" = not yet timed; those run at each rate are one
-# rate's. Not yet timed with this body: the next SL 3 run measures them.
-T_RESTARTS=""                       # restarts, at one rate
-T_STALE=""                          # stale audio at stream start, at one rate
-T_DPTEST=""                         # glitch test idle and under memory load, at one rate
-T_IO_SIZES=""                       # IO buffer sizes, 7 sizes, at one rate
-T_VOLUME=""                         # output volume and mute
-T_PEAKS=""                          # input peaks: the panel's stream, 5 s
-T_PACKETS=""                        # capture packet sizes, at one rate
-T_EARLY=""                          # early capture read under a 20 ms stall, at one rate
-T_FAULTS=""                         # fault hooks: a USB stall, errored capture packets, at one rate
-T_STOPS=""                          # streams stopped under stress
-T_READS=""                          # 1000 status reads
-T_FWCHECK=""                        # the flasher's check of the box's firmware (reads the whole EEPROM)
-T_RATETHRU=""                       # thru across a rate change mid-stream
+# rate's. Measured in build/validate-20261212-105410's hwtest timings (SL 3, firmware 2.50, 2026-12-12, its debug
+# and release passes, at 44.1 and 48 kHz), the same within a second in each, apart from the two noted.
+T_RESTARTS="14 s"                   # restarts, at one rate
+T_STALE="9 s"                       # stale audio at stream start, at one rate
+T_DPTEST="66 s"                     # glitch test idle and under memory load, at one rate
+T_IO_SIZES="27 s"                   # IO buffer sizes, 7 sizes, at one rate
+T_VOLUME="25 s"                     # output volume and mute (22 s in a release build, without the debug
+                                    # build's early-read check)
+T_PEAKS="6 s"                       # input peaks: the panel's stream, 5 s
+T_PACKETS="4 s"                     # capture packet sizes, at one rate
+T_EARLY="13 s"                      # early capture read under a 20 ms stall, at one rate
+T_FAULTS="26 s"                     # fault hooks: a USB stall, errored capture packets, at one rate
+T_STOPS="70 s"                      # streams stopped under stress
+T_READS="43 s"                      # 1000 status reads
+T_FWCHECK="2 s"                     # the flasher's check of the box's firmware (reads the whole EEPROM; 1 s in
+                                    # the release pass)
+T_RATETHRU="16 s"                   # thru across a rate change mid-stream
 
 # The input switches, numbered 1 to SWITCHES_REPORTED, for the steps at the box:
 #   switch_pos <n>          its position, as the panel reports it (one of SWITCH_POSITIONS);
