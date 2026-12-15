@@ -67,7 +67,7 @@ saved).
 
 ## Usage
 
-```
+```bash
 tools/firmware/extract-sl3-firmware.py RaneSL3_2.0.1f2.pkg          # into sl3-fw-out/
 sudo tools/firmware/sl3-firmware-install.sh sl3-fw-out/sl3_*_firmware.bin
 make flash dump
