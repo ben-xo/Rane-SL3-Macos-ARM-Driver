@@ -44,9 +44,10 @@ When Apple transitioned to **Apple Silicon (M1 / M2 / M3 / M4)** and modern macO
 4. Approve it when macOS asks (with your Mac's password or Touch ID).
 5. **Done!** The audio engine (coreaudiod) restarts by itself. No restart needed. Plug in your Rane SL3 via USB!
 
-> ℹ️ **Tested on one SL 3 so far.** Firmware 2.31, then 2.50, on an Apple Silicon Mac. If you have an SL 3, the test kit in
-> the download (`Test-Kit.command`) checks it (not yet timed on this model): see `docs/COMMUNITY-TESTING.md`. Run
-> `Diagnostic-Capture.command` for when something's wrong: no questions, one text file on your Desktop to attach to a Bug report.
+> ℹ️ **Tested on two SL 3s so far.** One on firmware 2.31, then 2.50, and one on 2.50, on two Apple Silicon Macs. If you
+> have an SL 3, the test kit in the download (`Test-Kit.command`) checks it (not yet timed on this model): see
+> `docs/COMMUNITY-TESTING.md`. Run `Diagnostic-Capture.command` for when something's wrong: no questions, one text file
+> on your Desktop to attach to a Bug report.
 
 Working on the code: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -104,8 +105,9 @@ Tienes dos formas de instalarlo, y ambas instalan exactamente lo mismo. **No hac
 * Instala **Serato DJ Pro 2.5.5**. Serato DJ Pro 2.5.5 es la última versión oficial compatible con la SL 3.
 * Conecta tu Rane SL3 por USB y abre Serato DJ Pro 2.5.5: detectará la tarjeta al instante y activará los dos platos con control por vinilo/CDJ (DVS).
 
-> ℹ️ **De momento, probado con una SL 3.** Firmware 2.31 y después 2.50, en un Mac Apple Silicon. Si tienes una SL 3, el kit
-> de pruebas de la descarga (`Español/Pruebas.command`) la comprueba (aún sin cronometrar en este modelo): mira `docs/COMMUNITY-TESTING.md`.
+> ℹ️ **De momento, probado con dos SL 3.** Una con firmware 2.31 y después 2.50, y otra con 2.50, en dos Mac Apple
+> Silicon. Si tienes una SL 3, el kit de pruebas de la descarga (`Español/Pruebas.command`) la comprueba (aún sin
+> cronometrar en este modelo): mira `docs/COMMUNITY-TESTING.md`.
 
 #### Canales de Audio (6 Entradas / 6 Salidas a 24-bit, 44.1 / 48 kHz)
 * **Canales 1–2:** Aux (Entrada / Salida Auxiliar)

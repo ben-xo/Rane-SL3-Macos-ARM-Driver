@@ -182,7 +182,7 @@ OPCIÓN B (Con el asistente gráfico RaneSL3-macOS-Universal.pkg):
 
 6. AYUDAR A PROBAR EL DRIVER
 ----------------------------
-De momento, probado con una SL 3. Puedes ayudar ejecutando el kit de
+De momento, probado con dos SL 3. Puedes ayudar ejecutando el kit de
 pruebas con la tuya. Nunca pruebes antes de una actuación.
 1. Instala el driver (sección 3) y conecta la SL3. Mantén bajos el master,
    la cabina y los auriculares del mezclador.
