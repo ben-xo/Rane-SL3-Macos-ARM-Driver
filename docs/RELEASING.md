@@ -42,10 +42,10 @@ For a test package with its own numeric version, pass it without changing `VERSI
 `build-pkg.sh` builds everything from source (the release driver, no debug code), fills the version into
 the installer's pages, and draws the installer's background. On macOS 27, `pkgbuild` prints "write:
 Permission denied" four times on every build, even for a one-file payload; it exits 0 and the package
-checks out, so the lines are harmless. `make package` then runs `tools/check-package.sh` (checks 3, 4, 5,
-6, 7, 8, 9, 11, 12, 13 and 14 of the list the four drivers share: every binary's architectures, macOS and
-signature in every slice; every part having the package's version; every script parsing in macOS's own `/bin/bash`; the tools and the zip's
-contents; the language checks of `docs/LOCALISATION.md`; hwtest's and the kit's prompts; the one-line
+checks out, so the lines are harmless. `make package` then runs `tools/check-package.sh` (checks 2, 3, 5,
+6, 7, 8, 9, 11, 12, 13 and 14 of the list the four drivers share: every part having the package's version;
+every binary's architectures, macOS and signature in every slice; every script parsing in macOS's own
+`/bin/bash`; the tools and the zip's contents; the language checks of `docs/LOCALISATION.md`; hwtest's and the kit's prompts; the one-line
 CHANGELOG; the commands' screen clear; the download's layout), and fails if one does. Among the language
 checks: that the English commands' ui-lang snippet speaks Spanish only when an `Español/` command runs it,
 that every copy is the same and prints each message in both languages, and that
