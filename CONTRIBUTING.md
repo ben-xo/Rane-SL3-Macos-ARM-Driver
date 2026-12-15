@@ -45,7 +45,6 @@ it plays a loud tone, restarts the Mac's audio and asks you to sleep the Mac. <!
 3. Send the summary: everything from `== validate summary` to the end. Put it in
    [an issue](https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/issues/new/choose) (SL 3 test report), or in the pull request
    you're testing. <!-- per-device: the link and the form -->
-   Its paths can show your Mac's user name: replace it first if you'd rather not share it.
 4. The run leaves this checkout's driver installed. To go back to the release, see section 3.
 
 That's all. SKIP is normal, and a time marked "not yet timed" or different from the expected one is for the
