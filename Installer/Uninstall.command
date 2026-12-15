@@ -18,8 +18,8 @@ msg "   RANE SL3 DRIVER UNINSTALLER                            " \
     "   DESINSTALADOR DRIVER RANE SL3                          "
 echo "=========================================================="
 echo ""
-msg "This removes the SL3Device.driver driver, the installed firmware, Sl3Api.framework," \
-    "Se eliminarán el driver SL3Device.driver, el firmware instalado, Sl3Api.framework,"
+msg "This removes the SL3Device.driver driver, the firmware image on this Mac, Sl3Api.framework," \
+    "Se eliminarán el driver SL3Device.driver, la imagen de firmware de este Mac, Sl3Api.framework,"
 msg "the SL 3 Control Panel app and the Terminal tools." \
     "la app SL 3 Control Panel y las utilidades de Terminal."
 msg "(Approve it when macOS asks: with your Mac's password or Touch ID.)" \

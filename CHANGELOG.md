@@ -48,6 +48,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - The test kit's Serato step found Serato DJ Pro 2.5.5 only under the name "Serato DJ Pro.app", so it skipped a renamed copy; it now finds every copy by its bundle ID, names the 2.5.5 copy in its prompt, and says which versions it found when there is none. The diagnostic lists every copy, with its version (from the SL 2's 398e4b8).
 - `make hwtest`'s "thru switching" waits for the previous test's thru restore, and for every deck on thru, before it switches them to USB audio; that restore could land inside the test, which then passed even if `sl3panel usb` did nothing, or failed though it worked (found by the SL 4 and SL 3; from the SL 2).
 - `make package VERSION=x.y.z`, and `Installer/build-pkg.sh x.y.z` run by itself, give every part that version: the control panel app, and run by itself the driver, `sl3panel` and Sl3Api too, kept the `VERSION` file's. `make package` (check-package, check 2) fails on a package whose parts disagree (reported by pepeleedj on #35).
+- `Uninstall.command` says it removes "the firmware image on this Mac" ("la imagen de firmware de este Mac"), not "the installed firmware", which could be read as the firmware in the SL 3. What it removes is the same.
 
 ## [1.4.4] — 2026-12-09
 
