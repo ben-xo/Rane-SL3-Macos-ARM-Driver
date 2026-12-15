@@ -57,6 +57,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `Uninstall.command` says it removes "the firmware image on this Mac" ("la imagen de firmware de este Mac"), not "the installed firmware", which could be read as the firmware in the SL 3. What it removes is the same.
 - `make package` (check-package, check 2) names an Api framework that is missing from the package, instead of stopping there with no message.
 - `sl3panel stream` shows a NaN at an input wherever it is in a buffer; an ordinary sample after it, in the buffer or on the pair's other channel, hid it, so `make hwtest`'s "input peaks" could pass with a NaN at an input. `make paneltest` checks it with no box.
+- `make hwtest`'s "sample rate" fails when the driver's rate can't be read, and says so; it gave another reason.
 
 ## [1.4.4] — 2026-12-09
 
