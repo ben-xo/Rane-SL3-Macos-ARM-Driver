@@ -1,9 +1,9 @@
 #!/bin/bash
-# check-package.sh <package> [zip] — static checks of a built installer package and its download zip
+# check-package.sh <package> [version] [zip] — static checks of a built installer package and its download zip
 # (default: Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip beside the package), run by `make package`. Nothing is
 # installed or run: the package is only expanded, and the zip unpacked, into a temporary folder.
 # The checks are numbered as in the list the SL 2, SL 3, SL 4 and Sixty-series drivers share
-# (docs/LOCALISATION.md, section 6); the package's contents and versions (checks 1, 2 and 4 of that list) are
+# (docs/LOCALISATION.md, section 6); the package's contents (checks 1 and 2 of that list) are
 # docs/RELEASING.md step 3's. Check 3 is here since a release shipped tools with an unsigned x86_64 slice, 5
 # since a newer bash passed a script macOS's own can't parse, and 6 and 11 since the download carries the
 # community test kit.
@@ -11,6 +11,8 @@
 #      valid signature, each slice signed (the linker signs only arm64, so a tool left unsigned by build-pkg.sh
 #      fails here, naming the slice); the driver is a release build (no debug log lines); the driver, Sl3Api
 #      and the control panel app each have a valid bundle signature.
+#   4. Every part has the version asked for: the driver, sl3panel and Sl3Api, in both slices; the driver's and the
+#      control panel app's Info.plists; the package, its Distribution and its Welcome pages; and the test kit.
 #   5. /bin/bash -n passes on every script in Installer/, tools/ and the package (and sh -n on /bin/sh ones):
 #      macOS's own bash, 3.2, which a tester's Terminal runs, whatever bash is first on this Mac's PATH. (A
 #      newer bash parses a case pattern without its opening parenthesis inside $(...); 3.2 doesn't.) And no
@@ -89,8 +91,10 @@
 # Prints PASS or FAIL for each check, and exits 1 if any failed.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-PKG=${1:?usage: check-package.sh <package> [zip]}
-ZIP=${2:-$(dirname "$PKG")/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip}
+PKG=${1:?usage: check-package.sh <package> [version] [zip]}
+VERSION=${2:-$(tr -d '[:space:]' 2>/dev/null < "$ROOT/VERSION" || true)}
+ZIP=${3:-$(dirname "$PKG")/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip}
+[ -n "$VERSION" ] || { echo "check-package.sh: no version: $ROOT/VERSION is missing or empty" >&2; exit 1; }
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 FAILS=0
@@ -136,6 +140,39 @@ check_binaries() {
     if [ "$FAILS" = "$mark" ]; then pass "$n Mach-O files: arm64 and x86_64, macOS 12.0, both slices signed; the driver is a release build"; fi
 }
 check_binaries
+
+# 4. Every part has the version asked for.
+# same_version <part> <its version>: fails, naming the part, if it isn't the one asked for.
+same_version() { [ "$2" = "$VERSION" ] || fail "$1: version ${2:-unknown}, not $VERSION"; }
+check_versions() {
+    local mark=$FAILS a b f k v
+    # The version a tool prints or logs, from its binary: SL3_VERSION is a string of its own there.
+    for b in "Library/Audio/Plug-Ins/HAL/SL3Device.driver/Contents/MacOS/SL3Device" usr/local/bin/sl3panel; do
+        for a in arm64 x86_64; do
+            v=$(strings -arch "$a" "$P/$b" 2>/dev/null || true)
+            if grep -qxF -- "$VERSION" <<< "$v"; then v=$VERSION; else v=$(grep -xE '[0-9]+\.[0-9]+\.[0-9]+' <<< "$v" | sort -u | tr '\n' ' ' || true); fi
+            same_version "$b ($a)" "${v% }"
+        done
+    done
+    b=Library/Frameworks/Sl3Api.framework/Versions/A/Sl3Api
+    for a in arm64 x86_64; do
+        v=$(otool -arch "$a" -l "$P/$b" 2>/dev/null | awk '/LC_ID_DYLIB/ { p = 1 } p && /current version/ { print $3; p = 0 }')
+        same_version "$b ($a)" "$v"
+    done
+    for b in "Library/Audio/Plug-Ins/HAL/SL3Device.driver" "Applications/SL 3 Control Panel.app"; do
+        for k in CFBundleShortVersionString CFBundleVersion; do
+            same_version "$b, $k" "$(plutil -extract "$k" raw "$P/$b/Contents/Info.plist" 2>/dev/null || true)"
+        done
+    done
+    same_version "the package's receipt" "$(sed -nE '/<pkg-info /s/.* version="([^"]*)".*/\1/p' "$COMP/PackageInfo")"
+    same_version "Distribution's package" "$(sed -nE '/<pkg-ref .*version=/s/.* version="([^"]*)".*/\1/p' "$WORK/x/Distribution" | sort -u | tr '\n' ' ' | sed 's/ $//')"
+    for f in "$WORK/x/Resources"/*.lproj/Welcome.html; do
+        grep -qF -- "$VERSION" "$f" || fail "${f#"$WORK/x/"}: doesn't say $VERSION"
+    done
+    same_version "the zip's tools/kit/${SLUG}kit.sh" "$(sed -nE 's/^KIT_VERSION=//p' "$TOP/tools/kit/${SLUG}kit.sh" 2>/dev/null | head -n 1)"
+    if [ "$FAILS" = "$mark" ]; then pass "every part is version $VERSION: the driver, sl3panel, Sl3Api, the control panel app, the package and its pages, and the test kit"; fi
+}
+check_versions
 
 # 5. Every script parses, in macOS's own bash.
 # quote_in_expansion <script>: its lines, numbered, with a single quote in a ${NAME:-word} expansion's word before

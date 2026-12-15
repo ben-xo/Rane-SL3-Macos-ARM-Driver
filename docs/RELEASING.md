@@ -36,12 +36,15 @@ In `CHANGELOG.md`, turn `## [Unreleased]` into `## [X.Y.Z] — unreleased`, and 
 make package        # build/RaneSL3-macOS-Universal.pkg and build/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip
 ```
 
+For a test package with its own numeric version, pass it without changing `VERSION` (for example,
+`make package VERSION=1.4.5`). The package, driver, tools, control panel and test kit all receive that version.
+
 `build-pkg.sh` builds everything from source (the release driver, no debug code), fills the version into
 the installer's pages, and draws the installer's background. On macOS 27, `pkgbuild` prints "write:
 Permission denied" four times on every build, even for a one-file payload; it exits 0 and the package
-checks out, so the lines are harmless. `make package` then runs `tools/check-package.sh` (checks 3, 5, 6,
-7, 8, 9, 11, 12, 13 and 14 of the list the four drivers share: every binary's architectures, macOS and
-signature in every slice; every script parsing in macOS's own `/bin/bash`; the tools and the zip's
+checks out, so the lines are harmless. `make package` then runs `tools/check-package.sh` (checks 3, 4, 5,
+6, 7, 8, 9, 11, 12, 13 and 14 of the list the four drivers share: every binary's architectures, macOS and
+signature in every slice; every part having the package's version; every script parsing in macOS's own `/bin/bash`; the tools and the zip's
 contents; the language checks of `docs/LOCALISATION.md`; hwtest's and the kit's prompts; the one-line
 CHANGELOG; the commands' screen clear; the download's layout), and fails if one does. Among the language
 checks: that the English commands' ui-lang snippet speaks Spanish only when an `Español/` command runs it,

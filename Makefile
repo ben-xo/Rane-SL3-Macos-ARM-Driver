@@ -77,7 +77,7 @@ controlpanel:
 # end-user scripts' messages, the instructions in both languages). Installs nothing.
 package:
 	Installer/build-pkg.sh $(VERSION)
-	tools/check-package.sh build/RaneSL3-macOS-Universal.pkg
+	tools/check-package.sh build/RaneSL3-macOS-Universal.pkg $(VERSION)
 
 # sl3apitest: checks Sl3Api as Serato DJ Pro 2.5.5 uses it (run the x86_64 slice with arch -x86_64)
 apitest:
