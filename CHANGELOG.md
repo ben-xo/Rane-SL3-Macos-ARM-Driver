@@ -40,6 +40,9 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `make kittest` (`tools/kit/kittest.sh`, shared with the SL 2 and SL 4): the test kit's Serato step, the diagnostic's Serato list, and validate's Serato step and driver-log check, with stand-ins; it needs no box and opens no app.
 - The docs record a second SL 3's hardware results, reported on #35 (firmware 2.50, macOS 26.5.2, 48 kHz), in `docs/OPEN-QUESTIONS.md`; the README, the instructions, `docs/COMMUNITY-TESTING.md` and the test results form say "tested on two SL 3s" instead of one.
 - The docs record what an SL 3 user reported on #2 (firmware 2.50 on Linux: the channel order, implicit feedback, the decks' fallback to thru, the clock requests that stall), the rest of #35's results, a 30-minute soak of 2026-11-17, and the diagnostic's time with an SL 3 attached.
+- `docs/MAINTAINING.md`, for the maintainers of the four Rane drivers: how a change to a shared file gets into all four, box runs, and reviewing a pull request. A pull request template asks what changed, what it was tested on, and for `make validate`'s summary, which the test report form takes too.
+- `make package` (check-package, check 16) prints a NOTE, and passes, when a file the four drivers share was changed; it fails in the maintainers' strict mode (`git config rane.maintainer true`, or `make package STRICT=1`).
+- `make validate`'s Timings block marks its lines about times as for the maintainers.
 
 ### Fixed
 - The test kit's Serato step found Serato DJ Pro 2.5.5 only under the name "Serato DJ Pro.app", so it skipped a renamed copy; it now finds every copy by its bundle ID, names the 2.5.5 copy in its prompt, and says which versions it found when there is none. The diagnostic lists every copy, with its version (from the SL 2's 398e4b8).

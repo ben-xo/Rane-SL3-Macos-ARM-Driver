@@ -33,7 +33,7 @@ In `CHANGELOG.md`, turn `## [Unreleased]` into `## [X.Y.Z] — unreleased`, and 
 ## 3. Build and check the installers
 
 ```
-make package        # build/RaneSL3-macOS-Universal.pkg and build/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip
+make package STRICT=1   # build/RaneSL3-macOS-Universal.pkg and build/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip
 ```
 
 For a test package with its own numeric version, pass it without changing `VERSION` (for example,
@@ -54,7 +54,11 @@ name the other and every command in its language (check 9); and that the zip is 
 exactly (one folder, `Rane-SL3-Installer`), with each `Español/` command only setting the language and
 running its English twin (check 14).
 
-Go on only if the last line `make package` prints is `check-package: PASS`. Never pipe `make package` through
+`STRICT=1` makes the shared-file check fail on a difference, whatever this Mac's setting
+(`docs/MAINTAINING.md`, section 1).
+
+Go on only if the last line `make package` prints is `check-package: PASS`, and its check 16 line says
+`the shared files (strict)`. Never pipe `make package` through
 `grep`, `tee` or `head`: the pipe hides its exit status (`docs/TEST-DESIGN.md`, goal 13).
 
 Before committing the result, check it:
