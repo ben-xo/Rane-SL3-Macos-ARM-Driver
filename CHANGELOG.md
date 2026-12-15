@@ -33,6 +33,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `make hwtest` switches the three decks to USB audio and back to analogue thru with `sl3panel usb` and `sl3panel thru`, the status following each way ("thru switching", from the SL 4).
 - `make hwtest --loopback` streams with `sl3panel stream` as the test kit does, the looped-back deck's input carrying its quiet tone every second, and no input NaN ("input peaks", from the SL 4).
 - `tools/hwtest.sh`'s body (all but its device block) is the same in the four Rane drivers: `tools/shared.txt` lists it, with the names its device block sets, and `tools/hwtest-tests.txt`, so `check-package.sh` (check 16) fails on a mismatch. Its header names when the steps at the box come in one line, "not yet timed on this model" where the device block has no times, and check 11 asks for that one line.
+- The test kit's Serato step asks for Serato DJ Pro 2.5.5 to be opened, by the copy's name, then for a track to be played; a copy already open stays open. Finding and opening it is now the same code in the SL 2, SL 3 and SL 4 kits.
 
 ### Fixed
 - The test kit's Serato step found Serato DJ Pro 2.5.5 only under the name "Serato DJ Pro.app", so it skipped a renamed copy; it now finds every copy by its bundle ID, names the 2.5.5 copy in its prompt, and says which versions it found when there is none. The diagnostic lists every copy, with its version (from the SL 2's 398e4b8).
