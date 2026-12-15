@@ -189,9 +189,10 @@ PD4 low is external power [read, and inferred from it]: the flag the firmware ke
 (`0x251A`) is byte 21, which Rane's Sl3Api calls "extPower" (`0x0235`, `0x0644`); and with it set the
 firmware keeps the audio side powered (PD1) through USB suspend (`0x052E`) and powers it up without a
 high-speed host (`0x1BA1`), which a box on USB power alone couldn't do. The board's wiring of PD4 hasn't
-been seen. One box powered up with Aux = USB, Left/Right = Analog [reported by an SL 3 user, #2]; its power
-source wasn't stated, but that routing (and its decks falling back to thru when USB power went) is the
-external-power case.
+been seen. With no power supply connected, byte 21 ("Ext. Power") reads 0, as this predicts [measured: one box;
+reported: #35, a second]; no box has been read with one connected. One box powered up with Aux = USB,
+Left/Right = Analog [reported by an SL 3 user, #2]; its power source wasn't stated, but that routing (and its
+decks falling back to thru when USB power went) is the external-power case.
 The DSP receives index *i* at DSP address *i* + 1 (block header `00 00 01` for the full block,
 `00 00 0F` for index 14 alone, `00 00 15` for index 20 alone; `0x1823`). What the DSP does with
 them is in the DSP program in the EEPROM (`0x2800` onwards), which was not disassembled.

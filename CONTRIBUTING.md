@@ -51,9 +51,10 @@ make                  # everything, release build: driver, Sl3Api, sl3panel, sl3
 make mixtest          # the driver's handling of the clients' mix, on the host
 make flashargstest    # sl3flash's argument rules; reads no image and touches no device
 make flashimagetest   # sl3flash refuses an image that isn't Rane's known build; only with no Rane device attached
+make kittest          # the test kit's shared steps and validate's checks, with stand-ins; opens no app
 make package          # the installer package and zip, into build/, then tools/check-package.sh
 ```
-<!-- per-device: the host-side test targets (SL 2: flashargstest; SL 3: flashargstest flashimagetest;
+<!-- per-device: the host-side test targets (SL 2: flashargstest kittest; SL 3: flashargstest flashimagetest kittest;
      Sixty: captest sixctest apisettest miditest midipushtest kittest sixstest simtest mixtest flashargstest
      usbmatchtest) and the list of what make builds -->
 
@@ -102,7 +103,8 @@ A release build logs only connects, disconnects, stream starts and stops, rate c
 the box has more than one rate), retries, refusals and errors. A debug build logs much more.
 
 During a hardware run, stream the log to a file with a periodic sync, so a kernel panic can't take the last
-seconds with it. `make validate` does this itself. For anything else, in one terminal:
+seconds with it. `make validate` and `make hwtest` do this themselves (hwtest names its file when it starts and
+again at the end). For anything else, in one terminal:
 
 ```
 script -q -F sl3.log /usr/bin/log stream --level debug --predicate 'subsystem == "com.rane.sl3"'
@@ -154,12 +156,12 @@ make validate
 
 Before it: the box attached and a released driver installed once (section 3). It starts by listing the
 setup (the loopback, and any switch it needs), says when the steps at the box come and how long the run
-takes, and waits for ENTER. It then asks for administrator approval once, checks the setup (any switch the
+takes, and waits for Return. It then asks for administrator approval once, checks the setup (any switch the
 box reports, then a tone through the loopback), and:
 
 - streams the driver's log to disk, with a periodic sync;
-- builds and installs the debug build, and runs hwtest at the box's rate (and at the other rate, where the Mac
-  can set it) and the device's extra checks, if it has any;
+- builds and installs the debug build, and runs hwtest (which runs its rate-dependent tests at each of the box's
+  rates itself) and the device's extra checks, if it has any;
 - builds this checkout's release package, installs it, measures the round trip, and runs hwtest with the steps
   at the box last;
 - checks the driver's log, and prints one summary to paste into the pull request.
@@ -220,6 +222,11 @@ prompts.
 - A fix to the audio engine, connect and status handling or the client interfaces adds an entry to the bug
   catalogue in `docs/SL3-AUDIO-ENGINE.md`. <!-- per-device: engine doc -->
 - Comments, code and docs follow `AGENTS.md`, "Coding standards".
+- A reference from one file to another, in docs, comments and any other text in the repository, names the file
+  and a marker in it that a search finds: a heading, a bug catalogue entry, a function or key name, or a quoted
+  string. Never a line number (`file.m:<n>`, "line <n>", `#L<n>`): it goes stale when the file above it changes.
+  Commit messages and pull request descriptions are history, and keep what they have. `make package` checks
+  it (check-package, check 17).
 
 ## 9. Pull requests
 
@@ -259,10 +266,10 @@ The four Rane drivers share their engine and tools:
 [Sixty-series](https://github.com/ben-xo/Rane-SL2-SL3-SL4-Sixty-macOS-ARM-Driver).
 
 `tools/shared.txt` lists the files that are the same in all four: word for word, or except a device block
-between `# ====` lines (`tools/validate.sh`, and the SL drivers' kit and diagnostic), each with its md5 and the
-names its device block must set. `make package` fails on a mismatch (check-package's check 16), so a shared
-file changes in all four in the same round, with its line in `tools/shared.txt`. `CONTRIBUTING.md` is shared
-too, except the lines marked per-device.
+between `# ====` lines (`tools/validate.sh`, `tools/hwtest.sh`, and the SL drivers' kit and diagnostic), each
+with its md5 and the names its device block must set. `make package` fails on a mismatch (check-package's check
+16), so a shared file changes in all four in the same round, with its line in `tools/shared.txt`.
+`CONTRIBUTING.md` is shared too, except the lines marked per-device.
 
 A change to one of them starts in the SL 2's repository, which is the reference, wherever the problem was
 found. The other three then copy it unchanged, apart from their device block, with the same commit message,

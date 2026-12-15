@@ -1,23 +1,23 @@
 # Testing the SL 3 driver: how you can help
 
-This driver has been tested on one SL 3, on one Mac. Much of what it relies on was worked out from Rane's
+Tested on two SL 3s so far, on two Macs. Much of what the driver relies on was worked out from Rane's
 old driver and the SL 3's firmware, not seen on a box. If you have an SL 3, the test kit in the download
 checks the driver on yours and asks you a few short questions (how long it takes is not yet timed on
 this model). You send back one zip file. Every answer settles a question in `docs/OPEN-QUESTIONS.md`.
 
-**Never test before a gig.** Keep your mixer's master, booth and headphone levels low: the kit plays quiet
+**Never test before a gig.** Keep the mixer's master, booth and headphone levels low. The kit plays quiet
 tones.
 
 ## 1. What we want to find out, and why
 
 | We want to know | Why it matters | Who can answer |
 |---|---|---|
-| Does it work on your Mac, your macOS and your USB ports and hubs? | It has run on one setup only | everyone |
+| Does it work on your Mac, your macOS and your USB ports and hubs? | Tested on two SL 3s so far, on two Macs | everyone |
 | Does audio come out of the SL 3? | The basics, on a box other than ours | everyone |
-| Is the SL 3's power supply plugged in, and what does the box report for it ("Ext. Power")? | The box powers up with its decks on thru or on USB by it, and nobody has checked it on a box | everyone |
+| Is the SL 3's power supply plugged in, and what does the box report for it ("Ext. Power")? | The box powers up with its decks on thru or on USB by it. Two boxes with no power supply connected reported 0; nobody has checked one with it | everyone |
 | Which firmware does your SL 3 run? | Boxes run 2.31 or 2.50 that we know of | everyone (automatic) |
 | Does Serato DJ Pro 2.5.5 play through the SL 3 without the driver missing any capture? | Now and then a millisecond goes missing, and we don't yet know why | Serato DJ Pro 2.5.5 users |
-| Was the installer in your Mac's language? | Only the installer tool's lookup has been checked | everyone |
+| Was the installer in your Mac's language? | It was on two Macs so far, one in Spanish and one in English | everyone |
 | Does it work on an Intel Mac? | Only Apple silicon has been tested | Intel Mac owners |
 
 What we don't ask of testers, and why:
@@ -43,7 +43,7 @@ You need:
 2. A Terminal window opens. The kit speaks English, or Spanish when run from `Español/Pruebas.command`.
 3. First it checks things by itself. You don't need to do anything yet.
 4. Then it asks you short questions, one at a time. Each starts with `>>>`, and the line under it says how
-   long it waits. Type your answer and press Enter. **To skip a question, just press Enter.** A question you
+   long it waits. Type your answer and press Return. **Press Return without typing anything to skip a question.** A question you
    skip, or don't answer in time, is marked SKIP: that's fine.
 5. At the end it writes **one zip on your Desktop**, named `rane-sl3-results-<date>.zip`, and opens a Finder
    window with the zip selected.
@@ -57,7 +57,7 @@ If you close the window or press Control-C, the kit stops and still writes the z
 | Automatic checks | Lines starting `DONE`: your Mac, the driver, the SL 3's firmware and USB link, its state, then 10 seconds of silence played through the driver | All `DONE`. A `FAIL` line says what went wrong |
 | The tone | The kit plays a quiet tone on the SL 3's **LEFT (3-4)** output. Turn that mixer channel all the way down, then up a little. Type **y** if you hear it, **n** if not | You hear a steady tone |
 | Power supply | Type **y** or **n**: is the SL 3's power supply plugged in? | Either |
-| Serato (only if Serato DJ Pro 2.5.5 is installed) | If Serato is playing through the SL 3: let it play for a few minutes, as you would in a set, then type **y** | Serato plays on as usual: the kit reads what the driver logged |
+| Serato (only if Serato DJ Pro 2.5.5 is installed) | Open Serato DJ Pro 2.5.5, if it isn't open, and play a track through the SL 3: type **y** when it's playing. Let it play for a few minutes, as you would in a set, then type **y** again | Serato plays on as usual: the kit reads what the driver logged |
 | The installer | Type **y** or **n**: was the installer's window in your Mac's language? | Yes |
 
 The SL 3 has no THRU lamps. If you want to see a deck's thru, listen at the mixer, look at Serato's deck, or
@@ -70,9 +70,9 @@ open the SL 3 Control Panel: the kit doesn't ask.
 2. Fill in the short form: your setup, and anything you noticed.
 3. Drag the zip from your Desktop into the form's box for it, and submit.
 
-Something wrong outside the kit? Double-click **`Diagnostic-Capture.command`** (English only). It writes one
-text file on your Desktop, `rane-sl3-diagnostic-<date>.txt`, and opens it. Open a **Bug report** issue, say
-what happened, and attach that file.
+Double-click **`Diagnostic-Capture.command`** (English only) for when something's wrong: no questions, one text
+file on your Desktop to attach to a Bug report. It writes `rane-sl3-diagnostic-<date>.txt` and opens it. Open a
+**Bug report** issue, say what happened, and attach that file.
 
 ## 6. What the zip holds, and what it never holds
 
