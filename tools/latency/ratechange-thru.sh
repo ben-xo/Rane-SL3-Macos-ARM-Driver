@@ -28,8 +28,9 @@ thru_count() { "$PANEL" status 2>/dev/null | grep -cE "$THRU"; }
 echo "$DEV at $rate Hz (read once); changing to $other Hz mid-stream, then back"
 start=$(date '+%Y-%m-%d %H:%M:%S')
 
-# The stream, the change 2 s in, and the routing read back throughout.
-"$B/chrec" "$DEV" 6 "$TMP/rate.wav" >"$TMP/chrec.out" 2>&1 &
+# The stream (chrec with "-", which a rate change doesn't stop), the change 2 s in, and the routing read back
+# throughout.
+"$B/chrec" "$DEV" 6 - >"$TMP/chrec.out" 2>&1 &
 rec=$!
 sleep 1
 ( while :; do thru_count >> "$TMP/samples"; sleep 0.05; done ) &

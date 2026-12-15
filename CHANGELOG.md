@@ -47,6 +47,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - The download has `tools/device.sh`, the SL 3's details (its names, USB IDs and the driver's files), which the test kit and the diagnostic read; `make validate` and `make hwtest` read the same file.
 - `make package` also checks the package's list of files (`Installer/package/payload.txt`), its receipt, its pages and the version of the kext `Info.plist` Serato DJ Pro 2.5.5 looks for; its checks are now the same script in all four drivers.
 - `sl3flash` looks for the box before it reads the firmware images, so with no SL 3 attached it says "no SL 3 found" whether or not the images are installed; and the last line it prints is its whole verdict. `make flashstandintest` runs it against a stand-in box.
+- The latency tools stop, saying so (exit status 3), if the device goes away or its sample rate changes while they measure; Ctrl-C ends a run early and keeps its results so far; `meters` can print a line per interval; and `chrec` is the same file in all four drivers.
 
 ### Fixed
 - The test kit's Serato step found Serato DJ Pro 2.5.5 only under the name "Serato DJ Pro.app", so it skipped a renamed copy; it now finds every copy by its bundle ID, names the 2.5.5 copy in its prompt, and says which versions it found when there is none. The diagnostic lists every copy, with its version (from the SL 2's 398e4b8).
