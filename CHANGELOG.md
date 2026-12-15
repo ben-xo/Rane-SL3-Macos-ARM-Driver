@@ -43,6 +43,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `docs/MAINTAINING.md`, for the maintainers of the four Rane drivers: how a change to a shared file gets into all four, box runs, and reviewing a pull request. A pull request template asks what changed, what it was tested on, and for `make validate`'s summary, which the test report form takes too.
 - `make package` (check-package, check 16) prints a NOTE, and passes, when a file the four drivers share was changed; it fails in the maintainers' strict mode (`git config rane.maintainer true`, or `make package STRICT=1`).
 - `make validate`'s Timings block marks its lines about times as for the maintainers.
+- `CONTRIBUTING.md` starts with how to test the driver, asks a contributor to change this repository only, and no longer asks for signed commits. The flasher's read-only `sl3flash --check` may run with a box attached (`AGENTS.md`, "Safety first").
 
 ### Fixed
 - The test kit's Serato step found Serato DJ Pro 2.5.5 only under the name "Serato DJ Pro.app", so it skipped a renamed copy; it now finds every copy by its bundle ID, names the 2.5.5 copy in its prompt, and says which versions it found when there is none. The diagnostic lists every copy, with its version (from the SL 2's 398e4b8).
