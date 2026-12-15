@@ -59,6 +59,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `sl3panel stream` shows a NaN at an input wherever it is in a buffer; an ordinary sample after it, in the buffer or on the pair's other channel, hid it, so `make hwtest`'s "input peaks" could pass with a NaN at an input. `make paneltest` checks it with no box.
 - `make hwtest`'s "sample rate" fails when the driver's rate can't be read, and says so; it gave another reason.
 - `make validate` reports a build or an install that fails as a FAIL with make's last line, not as a step "not run". With an older package still in `build/`, a failed package build could end in PASS, that older package tested; now nothing is installed. A failed debug install is no longer said to be the box not coming back.
+- The check that the driver's transaction lists can't cross a memory page (`make check-txlists`, run by `make plugin` and `make hwtest`) fails if it can't read the driver, or if either of its two slices is missing; it passed with nothing checked. `make validate` fails if the installed driver fails it, and no longer counts that hwtest as "not run", which could end in PASS.
 
 ## [1.4.4] — 2026-12-09
 
