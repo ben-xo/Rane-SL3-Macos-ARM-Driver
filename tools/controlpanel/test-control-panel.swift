@@ -1,6 +1,6 @@
-// test-control-panel.swift — the control panel's external power row, on a stand-in driver (make controlpaneltest):
-// no box and no CoreAudio. test-control-panel.sh builds it with the app's own source, where the functions below take
-// the place of CoreAudio's, as a module's own do over an imported one's.
+// test-control-panel.swift — the control panel on a stand-in driver (make controlpaneltest): its external power row, and
+// what it says when a deck doesn't switch. No box and no CoreAudio: test-control-panel.sh builds it with the app's own
+// source, where the functions below take the place of CoreAudio's, as a module's own do over an imported one's.
 //   (no arguments)         the checks; PASS or FAIL for each, exit 1 if any failed
 //   --picture yes|no <png> the window as it looks with the supply in or out
 
@@ -17,6 +17,7 @@ enum Standin {
     static var stored = false           // the driver's copy of the box's power input, in its status
     static var deviceID = AudioObjectID(77)
     static var asked = 0
+    static var source: [UInt8] = [0, 0, 0]   // each deck's output: 1 = USB audio, 0 = thru
     static var reply: [UInt8]?
 
     /// The supply plugged in or out: firmware 2.50 reports it by itself, so the driver's copy follows; 2.31 doesn't.
@@ -41,7 +42,7 @@ enum Standin {
         case kAudioDevicePropertyStreams: return give(AudioObjectID(6), size, out)
         case SL3Driver.propStatus:
             var p = SL3StatusPacket()
-            p.connected = 1; p.sample_rate = 48000; p.version_maj = 2; p.version_min = firmware; p.usb_state = 2; p.thru = (1, 1, 1, 0)
+            p.connected = 1; p.sample_rate = 48000; p.version_maj = 2; p.version_min = firmware; p.usb_state = 2; p.thru = (1 - source[0], 1 - source[1], 1 - source[2], 0)
             p.in_safety_us = 1500; p.early_read = 1; p.hub_depth = 1; p.ext_power = stored ? 1 : 0
             withUnsafeMutableBytes(of: &p.serial) { $0.copyBytes(from: Array("SL3.01.00".utf8)) }
             return give(data(withUnsafeBytes(of: &p) { [UInt8]($0) }), size, out)
@@ -54,8 +55,13 @@ enum Standin {
     static func set(_ s: AudioObjectPropertySelector, _ value: UnsafeRawPointer) -> OSStatus {
         guard s == SL3Driver.propHID else { return noErr }
         let command = [UInt8](value.load(as: Unmanaged<CFData>.self).takeUnretainedValue() as Data)
-        // Nothing here changes a setting, so the app may only read the control bytes: this box's other commands can
+        // The app may read the control bytes and switch a deck's output, nothing else: this box's other commands can
         // write to it.
+        if command[0] == 0x33, command[6] == 1, [8, 14, 20].contains(command[5]), command[7] <= 1 {
+            if answers { source[Int(command[5] - 8) / 6] = command[7] }
+            reply = answers ? Array(command[0..<5]) + [UInt8](repeating: 0, count: 59) : [UInt8](repeating: 0, count: 64)
+            return noErr
+        }
         guard command[0] == 0x32 else { fatalError("sent the box command \(command[0])") }
         asked += 1
         var r = [UInt8](repeating: 0, count: 64)   // all zero, as the driver gives where the box doesn't answer
@@ -121,6 +127,17 @@ enum ControlPanelTest {
             Standin.answers = false; Standin.unplug(); wait(0.8); Standin.plug(power: true); wait(0.8); check("\(name): back, the box not answering", row(m), "—")
             Standin.answers = true; wait(2.8); check("\(name): then answering", row(m), "Yes")
         }
+        // A deck the box doesn't switch says so, by its name, for 5 s; one it switches says nothing.
+        Standin.answers = true; Standin.plug(power: false)
+        let m = PanelModel(); wait(0.3)
+        m.setThru(deck: 1, on: false); wait(0.3); check("a deck switched: what it says", m.notice ?? "nothing", "nothing")
+        check("and it switched", "\(Standin.source)", "[0, 1, 0]")
+        Standin.answers = false
+        for (deck, name) in ["Aux", "The left deck", "The right deck"].enumerated() {
+            m.setThru(deck: deck, on: true); check("deck \(deck) not switched", m.notice ?? "nothing", "\(name) wasn't switched: the SL 3 didn't take the command.")
+        }
+        wait(3); m.setThru(deck: 0, on: true); wait(2.5); check("a newer message keeps its own 5 s", m.notice == nil ? "gone" : "shown", "shown")
+        wait(3); check("then goes", m.notice == nil ? "gone" : "shown", "gone")
         print("controlpaneltest: \(failed == 0 ? "PASS" : "FAIL")"); exit(failed == 0 ? 0 : 1)
     }
     /// The window's content, drawn into a PNG without showing it.

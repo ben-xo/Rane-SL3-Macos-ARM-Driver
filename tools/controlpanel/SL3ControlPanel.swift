@@ -327,6 +327,7 @@ final class PanelModel: ObservableObject {
     @Published var driverVersion: String?
     /// A short-lived message about something the user just tried (shown with the warnings).
     @Published var notice: String?
+    private var noticeGeneration = 0
     /// The level meters, which read the device this model finds (not published: they redraw alone).
     let meters = MeterModel()
     private var timer: Timer?
@@ -465,11 +466,23 @@ final class PanelModel: ObservableObject {
         SL3Driver.setMuted(dev, muted)
     }
 
+    /// Show a message for 5 s. A newer one replaces it and has its own 5 s.
+    func show(_ text: String) {
+        notice = text
+        noticeGeneration += 1
+        let generation = noticeGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+            if self.noticeGeneration == generation { self.notice = nil }
+        }
+    }
+
     /// Switch a deck's output (0 Aux, 1 Left, 2 Right) to analogue thru or USB audio, then show what
-    /// the box reports.
+    /// the box reports. Says so if the box didn't take it.
     func setThru(deck: Int, on: Bool) {
         guard let dev = device else { return }
-        SL3Driver.setControl(dev, SL3Driver.ctlSource(deck), on ? 0 : 1)
+        if !SL3Driver.setControl(dev, SL3Driver.ctlSource(deck), on ? 0 : 1) {
+            show("\(["Aux", "The left deck", "The right deck"][deck]) wasn't switched: the SL 3 didn't take the command.")
+        }
         // The box confirms the change with a report within a few milliseconds; the driver keeps it in
         // its status.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.refresh() }
@@ -490,8 +503,7 @@ final class PanelModel: ObservableObject {
         guard let dev = device else { return }
         // Refused if an app started using the SL 3 since the window last looked: say so, for a while.
         if !SL3Driver.setInputSafety(dev, us) {
-            notice = "The input safety offset wasn't changed: an app is using the SL 3."
-            DispatchQueue.main.asyncAfter(deadline: .now() + 5) { self.notice = nil }
+            show("The input safety offset wasn't changed: an app is using the SL 3.")
             refresh()
             return
         }
@@ -660,10 +672,10 @@ struct PanelView: View {
                         text: "Install the Rane SL 3 driver package, then open this app again.")
             case .noBox:
                 Message(symbol: "cable.connector", title: "No SL 3 connected",
-                        text: "Connect the SL 3 by USB, directly or through a single hub.")
+                        text: "Connect the SL 3 by USB.")
             case .bootloader:
-                Message(symbol: "exclamationmark.triangle", title: "The SL 3 has no firmware running",
-                        text: "The box started without its firmware and passes no audio until its firmware is restored.") {
+                Message(symbol: "exclamationmark.triangle", title: "The SL 3's firmware isn't running",
+                        text: "It passes no audio until its firmware is restored.") {
                     if SL3Driver.firmwareScript != nil {
                         Button("Restore Firmware…") { SL3Driver.updateFirmware() }
                     }

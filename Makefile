@@ -92,7 +92,7 @@ paneltest:
 	$(CC) $(CFLAGS) -framework Foundation -framework CoreAudio -framework IOKit -Iplugin -Itools tools/test-panel-watch.m -o build/test-panel-watch
 	build/test-panel-watch
 
-# controlpaneltest: the control panel's external power row, on a stand-in driver (tools/controlpanel/test-control-panel.sh)
+# controlpaneltest: the control panel's external power row, and a deck that doesn't switch, on a stand-in driver (tools/controlpanel/test-control-panel.sh)
 controlpaneltest:
 	tools/controlpanel/test-control-panel.sh
 
