@@ -3,7 +3,7 @@
  * sl3panel.m — Rane SL 3 status and control from the command line
  *
  * Works while CoreAudio / Serato is streaming: everything goes through the SL3Device HAL plug-in
- * ('sl3s' status, 'sl3h' commands, 'sl3i' input safety offset), which holds the box.
+ * ('sl3s' status, 'sl3h' commands, 'sl3q' the box's reports, 'sl3i' input safety offset), which holds the box.
  *
  *   sl3panel [status]                    the box's and the driver's state
  *   sl3panel usb|thru [aux|left|right]   each deck's (or one deck's) output: USB audio or analogue thru
@@ -11,6 +11,7 @@
  *                                        (kept in the box's EEPROM, as Rane's control panel does)
  *   sl3panel sr 44100|48000              the sample rate (through CoreAudio, so the HAL follows)
  *   sl3panel safety [ms]                 the input safety offset setting
+ *   sl3panel watch [seconds]             the box's reports as they arrive (default 60 s), after its state now
  *   sl3panel stream [seconds] [aux|left|right]
  *                                        stream for that long (default 10 s): silence, or a quiet tone on one
  *                                        of the box's outputs (printed AUX, LEFT, RIGHT); each input's peak
@@ -25,11 +26,13 @@
 #include <math.h>
 #include <signal.h>
 #include <stdatomic.h>
+#include <unistd.h>
 
 #ifndef SL3_VERSION
 #error "SL3_VERSION is set by the Makefile, from VERSION"
 #endif
 #define kSL3PropStatus      'sl3s'
+#define kSL3PropUnsolQueue  'sl3q'
 #define kSL3PropInSafety    'sl3i'
 
 /* The control block: a block of six per deck, Aux, Left, Right (docs/SL3-COMMANDS.md). */
@@ -37,6 +40,13 @@
 #define CTL_SENSITIVITY(d)  (3 + 6 * (d))          /* 3, 9, 15 */
 #define CTL_SOURCE(d)       (3 + 6 * (d) + 5)      /* 8, 14, 20: 1 = USB, 0 = thru */
 #define CTL_EXT_POWER       21
+
+/* The box's own reports, and the driver's, as 'sl3q' gives them (docs/SL3-COMMANDS.md, "Unsolicited reports"). */
+#define REPORT_OVERLOAD     0x34   /* [5..10] six overload flags */
+#define REPORT_LINE_PHONO   0x38   /* [5..7] control bytes 0-2 (1 = PHONO) */
+#define REPORT_OUTPUTS      0x39   /* [5..8] control bytes 8, 14, 20 (1 = USB audio, 0 = thru) and 21; not from firmware 2.31 */
+#define EVT_RATE            0x4F   /* [5..7] the driver's own: the new rate, big-endian */
+#define CMD_GET_OVERLOAD    0x35   /* reply [5..10] the six overload flags */
 static const char *const kDeckNames[3] = { "aux", "left", "right" };
 static const char *const kDeckLabels[3] = { "Aux       ", "Left Deck ", "Right Deck" };
 
@@ -125,8 +135,112 @@ static void print_status(AudioObjectID dev) {
 static int usage(void) {
     printf("Usage: sl3panel [status | usb [aux|left|right] | thru [aux|left|right] |\n"
            "                sens aux|left|right <mV> | sr 44100|48000 | safety [ms] |\n"
-           "                stream [seconds] [aux|left|right]]\n");
+           "                watch [seconds] | stream [seconds] [aux|left|right]]\n"
+           "watch: an SL 3 on firmware 2.31 reports its LINE/PHONO switches and overload, but not its\n"
+           "       power supply or its decks' outputs. \"sl3panel status\" reads those at any time.\n");
     return 2;
+}
+
+static const char *warn_on(void)  { return isatty(STDOUT_FILENO) ? "\033[31m" : ""; }
+static const char *warn_off(void) { return isatty(STDOUT_FILENO) ? "\033[0m" : ""; }
+
+/* This process's reports queued by the driver since its last read ('sl3q'), or NULL if the device can't be read:
+   the box has left. The first read registers this process and returns nothing: its queue starts then. */
+static CFDataRef read_reports(AudioObjectID dev) {
+    AudioObjectPropertyAddress a = { kSL3PropUnsolQueue, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
+    CFDataRef d = NULL;
+    UInt32 sz = sizeof d;
+    if (AudioObjectGetPropertyData(dev, &a, 0, NULL, &sz, &d) != noErr) return NULL;
+    return d;
+}
+
+/* What the box last said of its switches (1 = PHONO), its outputs (1 = USB audio) and its external-power input, to
+   show what changed. -1: not known. */
+static struct { int phono[3], usb[3], power; } g_seen;
+
+static const char *const kPrinted[3] = { "AUX", "LEFT", "RIGHT" };   /* as on the box's switches and sockets */
+
+/* "now", and " (was before)" if it was something else; *seen becomes v. */
+static void say_change(int *seen, int v, const char *off, const char *on) {
+    printf("%s", v ? on : off);
+    if (*seen >= 0 && *seen != v) printf(" (was %s)", *seen ? on : off);
+    *seen = v;
+}
+static void say_power(int v) { printf("external power "); say_change(&g_seen.power, v, "off", "ON"); printf("  "); }
+static void say_switches(const uint8_t *b) {
+    printf("switches: ");
+    for (int k = 0; k < 3; k++) { printf("%s ", kPrinted[k]); say_change(&g_seen.phono[k], b[k] != 0, "LINE", "PHONO"); printf(k < 2 ? ", " : "  "); }
+}
+static void say_outputs(const uint8_t *b) {
+    printf("outputs: ");
+    for (int k = 0; k < 3; k++) { printf("%s ", kPrinted[k]); say_change(&g_seen.usb[k], b[k] != 0, "thru", "USB audio"); printf(k < 2 ? ", " : "  "); }
+}
+/* The six flags by number: they are probably the six inputs, channels 1-6, but only 3 has been seen to be one. */
+static void say_overload(const uint8_t *b) {
+    int on = 0;
+    printf("overload: ");
+    for (int i = 0; i < 6; i++) if (b[i]) printf("%sflag %d", on++ ? ", " : "", i + 1);
+    printf("%s  ", on ? "" : "none");
+}
+
+static void print_time(void) {
+    struct timeval tv; gettimeofday(&tv, NULL);
+    char ts[16]; strftime(ts, sizeof ts, "%H:%M:%S", localtime(&tv.tv_sec));
+    printf("%s.%03d  ", ts, (int)(tv.tv_usec / 1000));
+}
+
+/* One report, on one line: the time, its bytes, and what it says, with what a thing was before where it changed. */
+static void print_report(const uint8_t *b) {
+    int len = b[0] == REPORT_OVERLOAD ? 11 : b[0] == REPORT_LINE_PHONO || b[0] == EVT_RATE ? 8 : b[0] == REPORT_OUTPUTS ? 9 : 16;
+    char hex[3 * 16 + 1] = ""; int o = 0;
+    for (int i = 0; i < len; i++) o += snprintf(hex + o, sizeof hex - (size_t)o, "%02X ", b[i]);
+    print_time();
+    printf("%-33s ", hex);
+    switch (b[0]) {
+        case REPORT_OVERLOAD:   say_overload(b + 5); break;
+        case REPORT_LINE_PHONO: say_switches(b + 5); break;
+        case REPORT_OUTPUTS:    say_power(b[8] != 0); say_outputs(b + 5); break;
+        case EVT_RATE:          printf("sample rate changed: %u Hz", (unsigned)b[5] << 16 | (unsigned)b[6] << 8 | b[7]); break;
+        default:                printf("%sreport type %02X: NOT A KNOWN SL 3 REPORT%s", warn_on(), b[0], warn_off()); break;
+    }
+    printf("\n");
+    fflush(stdout);
+}
+
+/* "watch [seconds]": read the box's state (0x32, the control bytes, and 0x35, the overload flags), then print every
+   report it sends, as it arrives. It only reads: neither command changes anything on the box. The driver passes on
+   report types 0x34, 0x38 and 0x39, and its own 0x4F; the box sends no others. It stops, exit status 3, if the box
+   leaves USB. */
+static int watch(AudioObjectID dev, double secs) {
+    memset(&g_seen, 0xFF, sizeof g_seen);   /* nothing known: every field -1 */
+    CFDataRef first = read_reports(dev);   /* registers this process: its queue starts now */
+    if (first) CFRelease(first);
+    printf("Watching the SL 3's reports for %.0f s (Ctrl-C to stop). First, its state, read from the box now:\n", secs);
+    uint8_t c[SL3_CONTROLS_LEN], req[SL3_REPORT] = { CMD_GET_OVERLOAD }, reply[SL3_REPORT], maj = 0, min = 0;
+    print_time();
+    if (sl3h_get_controls(dev, c)) {
+        const uint8_t out[3] = { c[CTL_SOURCE(0)], c[CTL_SOURCE(1)], c[CTL_SOURCE(2)] };
+        say_power(c[CTL_EXT_POWER] != 0);
+        say_switches(c + CTL_LINE_PHONO(0));
+        say_outputs(out);
+    } else printf("(the box did not answer)  ");
+    if (sl3h_command(dev, req, reply)) say_overload(reply + 5);
+    printf("\n");
+    if (sl3h_version(dev, &maj, &min) && maj == 2 && min == 31)
+        printf("This box runs firmware 2.31: no report will come for its power supply or its outputs (sl3panel status reads them).\n");
+    fflush(stdout);
+    struct timeval t0, t;
+    gettimeofday(&t0, NULL);
+    do {
+        CFDataRef d = read_reports(dev);
+        if (!d) { print_time(); printf("the SL 3 left USB: stopped.\n"); return 3; }
+        const uint8_t *p = CFDataGetBytePtr(d);
+        for (CFIndex i = 0; i + SL3_REPORT <= CFDataGetLength(d); i += SL3_REPORT) print_report(p + i);
+        CFRelease(d);
+        usleep(10000);
+        gettimeofday(&t, NULL);
+    } while ((double)(t.tv_sec - t0.tv_sec) + (t.tv_usec - t0.tv_usec) / 1e6 < secs);
+    return 0;
 }
 
 /* ---- "stream": a stream through the driver, for a test (the community test kit, docs/COMMUNITY-TESTING.md).
@@ -220,8 +334,7 @@ static double stream_rate(AudioObjectID dev) {
 
 /* The pair's printed name: AUX (channels 1-2), LEFT (3-4), RIGHT (5-6), as on the box's sockets. */
 static const char *pair_name(int pair) {
-    static const char *names[] = { "AUX", "LEFT", "RIGHT" };
-    return pair >= 0 && pair < STREAM_PAIRS ? names[pair] : "?";
+    return pair >= 0 && pair < STREAM_PAIRS ? kPrinted[pair] : "?";
 }
 
 static int stream(AudioObjectID dev, double secs, int pair) {
@@ -344,6 +457,11 @@ int main(int argc, const char *argv[]) {
             };
             if (AudioObjectSetPropertyData(dev, &a, 0, NULL, sizeof(Float64), &sr)) { printf("Refused: 44100 or 48000.\n"); return 1; }
             printf("Set Sample Rate to %.0f Hz.\n", sr);
+        } else if (strcmp(argv[1], "watch") == 0) {
+            /* "watch [seconds]": the box's reports as they arrive, after its state now. */
+            double secs = argc >= 3 ? atof(argv[2]) : 60;
+            if (secs <= 0 || argc > 3) { printf("Usage: sl3panel watch [seconds]\n"); return 2; }
+            return watch(dev, secs);
         } else if (strcmp(argv[1], "stream") == 0) {
             /* "stream [seconds] [aux|left|right]": silence, or a quiet tone on one output, with the inputs' peaks. */
             double secs = argc >= 3 ? atof(argv[2]) : 10;

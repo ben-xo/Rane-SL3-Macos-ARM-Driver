@@ -6,6 +6,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ### Added
 - `make hwtest`'s audio section checks both channels of the looped deck ("loopback channels"): a different tone on L and R at the same time, each of which must come back on its own input, at the loop's gain, and on no other. It catches a silent, swapped or misplaced channel, which no other test shows. The setup check names the lead at fault, and every text asks for a stereo cable from the deck's output to its input. `tools/latency/bin/chancheck` does the measuring.
+- `sl3panel watch [seconds]` shows the SL 3's state, then each report the box sends as it arrives, with its time, its bytes and what it says: the power supply going in or out, the LINE/PHONO switches, the decks' outputs and the overload flags. It only reads. A box on firmware 2.31 sends no report for its power supply or its outputs.
 
 ### Changed
 - `make package` (check-package, check 5) fails on a script with a single quote in the word of a `${NAME:-word}` expansion (any of `-`, `=`, `?` and `+`, with or without the colon) outside a double-quoted part of it and outside a `$(...)` in it: macOS's bash 3.2 reads it as an opening quote, and the script can still parse, as something else.
