@@ -880,6 +880,18 @@ setting or early read (44), and the heartbeat below.
     - Ported from the SL 2's `506b4f3` (its entry 87).
     - Test: `make plugin` before and after gives the same file, byte for byte. Not yet run on a box, so what a clean
       stream counts isn't measured.
+39. **A report from the box that the driver doesn't know left no trace.**
+    - Symptom: none seen, which is the fault. Firmware 2.31 and 2.50 can send only the three reports the driver knows
+      [read: every place in both that starts one], but one from other firmware, or from a fault, would have gone
+      unnoticed.
+    - Cause: `hid_read` dropped a report that isn't `0x34`, `0x38` or `0x39` as if it were a late reply.
+    - Fix: one of an unknown type is logged once a connection, in every build. Its bytes 1 to 3 are zero, where a reply
+      has the low bytes of its tag. It still goes to no client. The code runs only when the box sends a report, so the
+      audio path is as it was: in the release build only `hid_read`'s completion and `usb_open_hid` have different
+      instructions [measured: both slices' disassembly, before and after].
+    - Ported from the SL 2's `cb582fb` (its entry 88), which also logs unknown notes. The SL 3's reports have none.
+    - Test: `make reporttest` (`tools/test-reports.m`, the driver's own source on a stand-in for the box). Not run on a
+      box.
 
 ## Testing
 

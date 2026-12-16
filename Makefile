@@ -79,6 +79,13 @@ kittest:
 mixtest:
 	@T=$$(mktemp -d) && $(CC) -O2 -Wall -Werror -Iplugin tools/test-mix.c -o $$T/test-mix && $$T/test-mix; rc=$$?; rm -rf $$T; exit $$rc
 
+# reporttest: what the driver does with the reports the box sends, on a stand-in for its HID interface: one it doesn't know
+# is logged once a connection, and a late reply isn't taken for one (tools/test-reports.m)
+reporttest:
+	@mkdir -p build
+	$(CC) $(CFLAGS) -framework Foundation -framework CoreAudio -framework IOKit -framework IOUSBHost -Iplugin tools/test-reports.m -o build/test-reports
+	build/test-reports
+
 # paneltest: on the panel's own code with CoreAudio's calls replaced, so no box is needed: `sl3panel stream` shows a
 # NaN at an input wherever it is in a buffer, which hwtest's "input peaks" relies on (tools/test-panel-peaks.m); each
 # command's output and exit status (tools/test-panel-commands.m); and `sl3panel watch` names what each of the box's
@@ -147,4 +154,4 @@ clean:
 	rm -f SL3Device Sl3Api sl3panel sl3apitest sl3dump sl3flash
 	rm -rf tools/latency/bin "SL 3 Control Panel.app" build
 
-.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together clean mixtest paneltest controlpaneltest kittest
+.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together clean mixtest reporttest paneltest controlpaneltest kittest
