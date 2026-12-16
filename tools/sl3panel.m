@@ -99,7 +99,9 @@ static void print_status(AudioObjectID dev) {
     printf("  USB Link      : %s\n", s.usb_state == 2 ? "high speed" : s.usb_state == 1 ? "FULL SPEED (no audio: use a USB 2.0 port)" : "?");
     /* The USB serial string, which is the same on every SL 3 (the box has no per-unit serial). */
     printf("  Serial Number : %s\n", s.serial[0] ? (const char *)s.serial : "N/A");
-    /* The phono sensitivities are only in the control block: ask the box. */
+    /* Ask the box for its control block: the phono sensitivities are only there, and its external-power input is
+       read as it is now. The driver's copy of that input is only as new as its last 0x39 report, and firmware 2.31
+       sends none, so it is for a box that doesn't answer. */
     uint8_t c[SL3_CONTROLS_LEN];
     bool have_c = s.connected && sl3h_get_controls(dev, c);
     for (int k = 0; k < 3; k++) {
@@ -108,7 +110,7 @@ static void print_status(AudioObjectID dev) {
         printf("\n");
     }
     printf("  Overload      : %u %u %u %u %u %u\n", s.overload[0], s.overload[1], s.overload[2], s.overload[3], s.overload[4], s.overload[5]);
-    printf("  Ext. Power    : %u\n", s.ext_power);
+    printf("  Ext. Power    : %u\n", have_c ? c[CTL_EXT_POWER] : s.ext_power);
     printf("  Captured Frms : %llu\n", s.cap_frames);
     printf("  Playback Frms : %llu\n", s.play_frames);
     if (s.in_safety_us) {

@@ -65,8 +65,8 @@ RTLAT_ARGS=(3 3 20 48)                       # rtlat's out channel, in channel, 
 # The round trip measured before at that buffer, at each rate: "<Hz>:<ms> ...". 48 kHz: build/validate-20261208-190118
 # (8.6 in the two runs of 2026-12-09); 44.1 kHz: build/validate-20261212-105410 (8.9 in build/validate-20261216-092355).
 RTLAT_REF="48000:8.5 44100:8.8"
-# What the box reports for its power supply: "1" or "0", the status's Ext. Power, from report 0x39
-# (docs/OPEN-QUESTIONS.md, BOX-01).
+# What the box reports for its power supply: "1" or "0", the status's Ext. Power, which each call asks the box for
+# (control byte 21, a 0x32 read; docs/OPEN-QUESTIONS.md, BOX-01).
 POWER_READ="./sl3panel status | sed -nE 's/^ *Ext\\. Power +: ([0-9]+)\$/\\1/p'"
 # Commands run first; any failure stops the run. With SL3_EEPROM_IMAGE set to an image of the box's EEPROM
 # (Rane's, from extract-sl3-firmware.py; never committed), the EEPROM must match it and be bootable.

@@ -191,7 +191,8 @@ PD4 low is external power [read, and inferred from it]: the flag the firmware ke
 firmware keeps the audio side powered (PD1) through USB suspend (`0x052E`) and powers it up without a
 high-speed host (`0x1BA1`), which a box on USB power alone couldn't do. The board's wiring of PD4 hasn't
 been seen. With no power supply connected, byte 21 ("Ext. Power") reads 0, as this predicts [measured: one box;
-reported: #35, a second]; no box has been read with one connected. One box powered up with Aux = USB,
+reported: #35, a second]. With a 7.5 V supply plugged in, the first of those, on firmware 2.50, read 1 [measured:
+2026-12-16]; its return to 0 with the supply unplugged hasn't been read. One box powered up with Aux = USB,
 Left/Right = Analog [reported by an SL 3 user, #2]; its power source wasn't stated, but that routing (and its
 decks falling back to thru when USB power went) is the external-power case. The same report has that fallback
 on a Linux laptop on battery, where USB autosuspend is more aggressive: afterwards Aux read USB and both decks
