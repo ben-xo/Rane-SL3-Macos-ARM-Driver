@@ -74,7 +74,7 @@ cp build/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip .
 
 Test the package you committed in step 3 with one validation run (`tools/validate.sh`; `docs/TEST-DESIGN.md`,
 goal 1a). Before it: the box attached and a released package installed once. It starts by listing the setup
-(the loopback cable, LEFT (3-4) Out L to LEFT (3-4) In L, with the LEFT (3-4) LINE/PHONO switch on LINE), says
+(the stereo loopback cable, LEFT (3-4) Out to LEFT (3-4) In, with the LEFT (3-4) LINE/PHONO switch on LINE), says
 when the steps at the box come and how long the run takes, and waits for Return; it then asks for
 administrator approval once and checks the setup.
 

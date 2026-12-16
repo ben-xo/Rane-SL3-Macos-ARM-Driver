@@ -4,6 +4,9 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
+### Added
+- `make hwtest`'s audio section checks both channels of the looped deck ("loopback channels"): a different tone on L and R at the same time, each of which must come back on its own input, at the loop's gain, and on no other. It catches a silent, swapped or misplaced channel, which no other test shows. The setup check names the lead at fault, and every text asks for a stereo cable from the deck's output to its input. `tools/latency/bin/chancheck` does the measuring.
+
 ### Changed
 - `make package` (check-package, check 5) fails on a script with a single quote in the word of a `${NAME:-word}` expansion (any of `-`, `=`, `?` and `+`, with or without the colon) outside a double-quoted part of it and outside a `$(...)` in it: macOS's bash 3.2 reads it as an opening quote, and the script can still parse, as something else.
 - `make package` (check-package, check 17) fails on a tracked text file that cites a source or doc file by line number (`file.m:<n>`, `#L<n>`, "line <n>" with a file name, "(:<n>)"), which goes stale; `docs/OPEN-QUESTIONS.md` cites each place by a heading, catalogue entry, function, name or quoted phrase.

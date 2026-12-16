@@ -102,7 +102,7 @@ apitest:
 	$(CC) $(ARCH) -O2 tools/sl3apitest.c -o sl3apitest
 
 # latency and glitch test tools (tools/latency/README.md), built into tools/latency/bin
-LATENCY_TOOLS = rtlat sinetest chtone chrec devprobe setrate sl3dbg volctl meters startcheck memload
+LATENCY_TOOLS = rtlat sinetest chancheck chtone chrec devprobe setrate sl3dbg volctl meters startcheck memload
 latency: $(addprefix tools/latency/bin/,$(LATENCY_TOOLS))
 
 tools/latency/bin/%: tools/latency/%.c tools/latency/common.h tools/latency/run.h
@@ -127,7 +127,7 @@ validate-together:
 
 # the hardware tests in one run (tools/hwtest.sh), on the installed driver with a box attached
 # (install a debug build first, make install DEBUG=1, to also run the debug-only tests):
-#   make hwtest ARGS="--loopback"   with the loopback cable in (Left Deck Out L to In L); add
+#   make hwtest ARGS="--loopback"   with the stereo loopback cable in (LEFT (3-4) Out to In); add
 #                                   --no-physical to leave out the steps that need someone at the box
 #                                   (each deck's LINE/PHONO switch, unplug and replug)
 hwtest: panel apitest latency flash

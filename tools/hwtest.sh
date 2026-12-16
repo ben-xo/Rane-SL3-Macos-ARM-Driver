@@ -99,8 +99,9 @@ PANEL_STREAM=yes                    # the panel has a stream command (the test k
 PAD_BYTE=no                         # each capture sample is packed 24-bit, with no pad byte
 SWITCHES_REPORTED=3                 # input switches the box reports: one LINE/PHONO switch per deck
 SWITCH_POSITIONS="LINE PHONO"       # their positions, as the panel reports them: the loopback's first
-# The loopback's channel unless SL_LOOP_CH gives another: 3 = Left Deck L. The body makes it LOOP_OUT, the output
-# the tests play into, and LOOP_IN, the input it comes back on, the same channel on the SL 3.
+# The loopback is a stereo cable from a deck's output to its input. The tests that need one channel use this one,
+# unless SL_LOOP_CH gives another: 3 = Left Deck L. The body makes it LOOP_OUT, the output the tests play into, and
+# LOOP_IN, the input it comes back on, the same channel on the SL 3.
 LOOP_CH=3
 # The decks, numbered 1 to 3 as the switch table below numbers its switches: channels 1-2 are Aux, 3-4 the Left
 # Deck, 5-6 the Right Deck. Each has its own LINE/PHONO switch, printed on the box with the deck's sockets' label.
@@ -111,11 +112,10 @@ SWITCHES=("" "AUX (1-2)" "LEFT (3-4)" "RIGHT (5-6)")   # each deck's switch and 
 # take), LOOP_NAME (that deck as printed on the box, for results) and LOOP_SWITCH (the number of the input switch in
 # the loop, 1 to SWITCHES_REPORTED: the loop's deck's).
 loop_describe() {
-    local sw side
+    local sw
     LOOP_SWITCH=$(( (LOOP_OUT + 1) / 2 ))
     sw=${SWITCHES[$LOOP_SWITCH]}
-    side=$([ $((LOOP_OUT % 2)) = 1 ] && echo L || echo R)
-    LOOPBACK="a cable from $sw Out $side to $sw In $side, with the $sw LINE/PHONO switch on LINE"
+    LOOPBACK="a stereo cable from $sw Out to $sw In, with the $sw LINE/PHONO switch on LINE"
     LOUD_FIX="Set the $sw LINE/PHONO switch to LINE."
     LOOP_PAIR=$(echo "${DECKS[$LOOP_SWITCH]}" | cut -d' ' -f1 | tr '[:upper:]' '[:lower:]')
     LOOP_NAME=$sw
@@ -218,6 +218,14 @@ LOOP_OUT=${LOOP_OUT:-${SL_LOOP_CH:-$LOOP_CH}}
 LOOP_IN=${LOOP_IN:-$LOOP_OUT}
 case $LOOP_OUT in '' | *[!0-9]*) OTHER="" ;; *) OTHER=$(( LOOP_OUT % 2 ? LOOP_OUT + 1 : LOOP_OUT - 1 )) ;; esac
 LOOP_GAIN_NONE=-40
+# The looped deck's two channels, left then right, for "loopback channels": its outputs, and the inputs they come back on.
+# The pair LOOP_OUT and LOOP_IN are in, unless the block set them; "" where only one channel is looped.
+pair_of() { case $1 in '' | *[!0-9]*) ;; *) echo "$(( ($1 - 1) / 2 * 2 + 1 )) $(( ($1 - 1) / 2 * 2 + 2 ))" ;; esac; }
+LOOP_OUTS=${LOOP_OUTS-$(pair_of "$LOOP_OUT")}
+LOOP_INS=${LOOP_INS-$(pair_of "$LOOP_IN")}
+# A tone on an input it doesn't belong on is a misplaced channel from this gain up (dB). One that is misplaced comes
+# back at about the loop's own gain; what only leaks into an input is far lower, even where that input is on PHONO.
+LOOP_STRAY=-20
 # The installed driver's binary; the status line the panel prints only when the box answers
 # a live HID command (the block may name another).
 DRIVER_BIN=$DRIVER_PATH/Contents/MacOS/$DRIVER
@@ -567,11 +575,44 @@ gain_now() {
     else echo "OK|gain $g dB through the loopback (expected $lo to $hi dB)"
     fi
 }
-# The setup as it is now: what the box reports first, then the loop's gain.
+# The looped deck's two channels, one line as gain_now's: a different tone on each output at the same time (chancheck),
+# and each has to come back on its own input, at the loop's gain, and on no other input. It needs the output at 0 dB.
+channels_now() {
+    local out lo hi
+    out=$("$B/chancheck" "$DEV" $LOOP_OUTS "$NCH_IN" 2>&1) || { echo "SKIP|chancheck: $(printf '%s\n' "$out" | tail -1)"; return; }
+    read -r lo hi <<< "$LOOP_GAIN_RANGE"
+    printf '%s\n' "$out" | awk -v ins="$LOOP_INS" -v lo="$lo" -v hi="$hi" -v none="$LOOP_GAIN_NONE" -v stray="$LOOP_STRAY" \
+        -v name="$LOOP_NAME" -v loop="$LOOPBACK" -v loud="$LOUD_FIX" '
+        function say(what, fix) { print what "|" fix; exit }
+        function db(v,   s) { s = sprintf("%.1f", v); return s == "-0.0" ? "0.0" : s }
+        # path: "from <output> to <input>", for a prompt about one lead.
+        BEGIN { path = loop; sub(/^a stereo cable /, "", path); sub(/, with .*/, "", path); split(ins, own, " "); side[1] = "L"; side[2] = "R"; colour[1] = "white"; colour[2] = "red" }
+        /^out [0-9]+:/ { t++; for (i = 3; i <= NF; i++) { g[t, i - 2] = $i + 0; if (i - 2 != own[t] && (far == "" || $i + 0 > far)) far = $i + 0 }; n = NF - 2 }
+        END {
+            if (t != 2) say("SKIP", "chancheck gave no levels")
+            for (t = 1; t <= 2; t++) { o = 3 - t; mine[t] = g[t, own[t]]; silent[t] = (mine[t] <= none); cross[t] = (g[t, own[o]] >= stray)
+                wrong[t] = 0; for (c = 1; c <= n; c++) if (c != own[t] && g[t, c] >= stray) { wrong[t] = c; if (c != own[o]) break } }
+            if (silent[1] && silent[2] && cross[1] && cross[2])
+                say("L and R are swapped: each tone came back on the other channel of " name, "Swap the two leads at one end of the cable, so that L (white) goes to L and R (red) to R.")
+            for (t = 1; t <= 2; t++) if (wrong[t])
+                say("the " side[t] " tone came back on input channel " wrong[t] (silent[t] ? ", not on " own[t] : " as well as on " own[t]), "Check both leads, " path ".")
+            if (silent[1] && silent[2]) say("no signal through the loopback, on L or R", "Connect " loop ".")
+            for (t = 1; t <= 2; t++) if (silent[t])
+                say(side[t] " is silent: its tone did not come back (gain " db(mine[t]) " dB)", "Check the " side[t] " lead (" colour[t] "), " path ".")
+            for (t = 1; t <= 2; t++) if (mine[t] < lo) say("a weak signal on " side[t] " (gain " db(mine[t]) " dB, not " lo " to " hi " dB)", "Check the " side[t] " lead (" colour[t] "), " path ".")
+            for (t = 1; t <= 2; t++) if (mine[t] > hi && loud != "") say(side[t] " is louder than it should be (gain " db(mine[t]) " dB, not " lo " to " hi " dB)", loud)
+            printf "OK|%s L and R (channels %d and %d): each tone came back on its own input, at %s and %s dB, and on no other input (%.0f dB at most); no other deck is tested\n", name, own[1], own[2], db(mine[1]), db(mine[2]), far
+        }'
+}
+# The setup as it is now: what the box reports first, then the loop: its gain, then both its channels, where both are
+# looped. The gain comes first, as it tells a box that gives no sound at all from a loop with nothing in it; but a
+# problem with both channels looped is told by the channels, which name the lead.
 setup_now() {
-    local r
+    local r g
     r=$(setup_reported 2>/dev/null)
-    if [ -n "$r" ]; then echo "$r"; else gain_now; fi
+    if [ -n "$r" ]; then echo "$r"; return; fi
+    g=$(gain_now)
+    case ${g%%|*} in SKIP) echo "$g" ;; *) if [ -n "$LOOP_OUTS" ]; then channels_now; else echo "$g"; fi ;; esac
 }
 # --check-setup: each problem said once as an instruction, in the shared prompt format, and measured again
 # every few seconds until it's right, for up to WAIT_S.
@@ -599,6 +640,7 @@ echo "$DEV hardware tests, $(date)"
 # has an output volume (VOLUME=yes).
 tools=("$PANEL" "$B/rtlat" "$B/sinetest" "$B/setrate" "$DBG" "$B/chrec" "$B/meters" "$B/startcheck" "$B/memload" "$B/devprobe")
 [ -n "$API_NAMES" ] && tools+=("$APITEST")
+[ -n "$LOOP_OUTS" ] && tools+=("$B/chancheck")
 [ "$VOLUME" = yes ] && tools+=("$B/volctl")
 for tool in "${tools[@]}"; do
     [ -x "$tool" ] || { echo "missing $tool: run make hwtest (it builds the tools)"; exit 2; }
@@ -640,8 +682,11 @@ else
 fi
 # --check-setup: only that, then out.
 if [ $SETUP_ONLY = 1 ]; then
-    check_setup
-    exit $?
+    # The tones at full level, whatever the output volume is: it is put back after.
+    have_volume=0; if save_volume; then have_volume=1; neutral_volume; fi
+    check_setup; rc=$?
+    [ $have_volume = 0 ] || restore_volume
+    exit $rc
 fi
 # The driver's log, streamed to a file for the whole run with a sync every second (docs/TEST-DESIGN.md, goal 12),
 # beside the run's log; under validate, validate's stream (HWTEST_DRIVER_LOG). A watcher stops the stream once
@@ -916,6 +961,19 @@ if asked audio; then
         SKIP) record SKIP "loopback gain" "${lg#*|}" ;;
         *) record FAIL "loopback gain" "${lg%%|*}: ${lg#*|}" ;;
     esac
+
+    # Both channels of the looped deck: each output on its own input, and on no other. The tests after this use one
+    # channel, as every channel travels in the same packets, so nothing else would show one that is silent, swapped or
+    # in another's place. Both leads were asked for, so a silent one is a FAIL.
+    if [ -z "$LOOP_OUTS" ]; then record SKIP "loopback channels" "only one channel is looped"
+    else
+        lc=$(channels_now)
+        case ${lc%%|*} in
+            OK) record PASS "loopback channels" "${lc#*|}" ;;
+            SKIP) record FAIL "loopback channels" "not measured: ${lc#*|}" ;;
+            *) record FAIL "loopback channels" "${lc%%|*}. ${lc#*|} If the leads are right, it's the driver or the $UNIT." ;;
+        esac
+    fi
 
     # A stream as the community test kit runs it (docs/COMMUNITY-TESTING.md): the panel's stream plays a quiet
     # tone (-30 dBFS) on the looped-back pair (LOOP_PAIR) for 5 s and prints each input pair's peak every second

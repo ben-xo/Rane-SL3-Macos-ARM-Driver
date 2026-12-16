@@ -9,7 +9,7 @@ stand, and this document gives the SL 3's differences and its own catalogue. The
 
 > **Fixing a playback or capture bug? Start here.**
 > 1. Build and install a debug driver: `make install DEBUG=1`, and the test tools: `make latency`.
-> 2. Connect a loopback cable from Left Deck Out L to Left Deck In L (channel 3), with the Left deck's
+> 2. Connect a stereo loopback cable from Left Deck Out to Left Deck In (channels 3 and 4), with the Left deck's
 >    LINE/PHONO switch on **LINE** (`tools/latency/README.md`).
 > 3. Run `tools/latency/restartcheck.sh` and `tools/latency/dptest.sh 60`. Both print PASS or FAIL. The driver's
 >    counters should read as in [Testing](#testing).
@@ -884,11 +884,11 @@ setting or early read (44), and the heartbeat below.
 ## Testing
 
 `make hwtest` runs the hardware tests in one go, in the order that needs the fewest physical steps, and
-ends with a PASS / FAIL / SKIP summary (`ARGS="--loopback"` with the loopback cable in, Left Deck Out L
-to Left Deck In L: channel 3). It covers the status, Sl3Api as Serato calls it, the firmware `sl3flash`
+ends with a PASS / FAIL / SKIP summary (`ARGS="--loopback"` with the stereo loopback cable in, Left Deck Out
+to Left Deck In: channels 3 and 4). It covers the status, Sl3Api as Serato calls it, the firmware `sl3flash`
 would write, the channels, rate switching, thru switching, thru across a rate change, the phono
-sensitivity, the input safety offset setting, the early capture read working (no cable needed), the input
-peaks; at each rate, set in turn: restarts, no stale audio at stream start, glitches with no 0x37 heartbeat
+sensitivity, the input safety offset setting, the early capture read working (no cable needed), both of the
+loopback's channels, the input peaks; at each rate, set in turn: restarts, no stale audio at stream start, glitches with no 0x37 heartbeat
 sent (idle and under memory load), IO buffer sizes, the capture packet sizes, the early capture read and
 the fault hooks; then the output volume and mute (and that they survive a replug), the level meters,
 streams stopped under stress, each deck's LINE/PHONO switch, thru and the rate after a Mac sleep, and
