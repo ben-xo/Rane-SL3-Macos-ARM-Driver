@@ -89,6 +89,10 @@ paneltest:
 	$(CC) $(CFLAGS) -framework Foundation -framework CoreAudio -framework IOKit -Iplugin -Itools tools/test-panel-watch.m -o build/test-panel-watch
 	build/test-panel-watch
 
+# controlpaneltest: the control panel's external power row, on a stand-in driver (tools/controlpanel/test-control-panel.sh)
+controlpaneltest:
+	tools/controlpanel/test-control-panel.sh
+
 # SL 3 Control Panel.app (SwiftUI, universal, macOS 12+), in the repository root
 controlpanel:
 	tools/controlpanel/build-app.sh
@@ -140,4 +144,4 @@ clean:
 	rm -f SL3Device Sl3Api sl3panel sl3apitest sl3dump sl3flash
 	rm -rf tools/latency/bin "SL 3 Control Panel.app" build
 
-.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together clean mixtest paneltest kittest
+.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together clean mixtest paneltest controlpaneltest kittest
