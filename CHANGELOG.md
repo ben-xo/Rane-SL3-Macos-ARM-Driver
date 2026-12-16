@@ -68,6 +68,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `make validate-together`'s power supply step asks for a 7.5 V power supply, as one fits all three SL boxes. It reads the box again after a stream, so a supply that the box reports late isn't taken for one being unplugged, and it says so if the reading comes and goes.
 - `sl3panel` has the same commands as the other SL drivers' panels. `rate` shows or sets the sample rate (`sr` still works); `sens` alone, or with a deck, shows the phono sensitivity; `--help` lists everything; and `status` says "yes", "no" or "not known" for the SL 3's power supply ("Ext. Power"; it was 1 or 0). `rate` and `sens` check that the box did it. Wrong usage exits with 2, no box or a refusal with 1, and a box that goes away with 3.
 - The installer's first page lists the macOS versions the driver is for, Monterey (12) to Golden Gate (27), and `LEEME.txt` says how to uninstall it, as `README.txt` does.
+- The installer, README.txt and LEEME.txt say that an Intel Mac that had Rane's original driver loaded needs a restart.
 - The diagnostic covers the last 24 hours, not 30 minutes, and adds the USB hubs between the SL 3 and the Mac, the process that runs the driver, and that process's errors. It still keeps no names.
 
 ### Fixed
