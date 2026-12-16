@@ -315,7 +315,7 @@ func repeatingTimer(every interval: TimeInterval, _ body: @escaping @MainActor (
     return timer
 }
 
-/// A window of the app's can be seen: not hidden, minimised or covered.
+/// A window of the app can be seen: not hidden, minimised or covered. What only a person looking needs waits for it.
 @MainActor
 func windowVisible() -> Bool {
     NSApp.windows.contains { $0.isVisible && $0.occlusionState.contains(.visible) }
@@ -338,6 +338,7 @@ final class PanelModel: ObservableObject {
     private var externalPower: Bool?
     private var controlsRead = false
     private var controlsReadAt = Date.distantPast
+    var visible: () -> Bool = windowVisible
     /// The device whose volume and mute changes we are told of, and the listener that hears them.
     private var watched: AudioObjectID?
     private lazy var volumeListener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
@@ -392,7 +393,7 @@ final class PanelModel: ObservableObject {
     /// window can be seen: soon enough for someone watching the row as they plug the supply in, and one short
     /// command to the box, which it answers in a few milliseconds.
     private func readControlsAgain(_ dev: AudioObjectID, powerReported: Bool) {
-        guard !powerReported || externalPower == nil, windowVisible(),
+        guard !powerReported || externalPower == nil, visible(),
               Date().timeIntervalSince(controlsReadAt) >= 2 else { return }
         readControls(dev)
     }

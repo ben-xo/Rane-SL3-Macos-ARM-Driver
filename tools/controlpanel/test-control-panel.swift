@@ -15,7 +15,6 @@ enum Standin {
     static var power = false
     static var firmware: UInt32 = 50    // 2.50, or 31 for 2.31
     static var stored = false           // the driver's copy of the box's power input, in its status
-    static var windowSeen = true        // what the app's windowVisible() says (test-control-panel.sh)
     static var deviceID = AudioObjectID(77)
     static var asked = 0
     static var reply: [UInt8]?
@@ -109,13 +108,14 @@ enum ControlPanelTest {
                 check("\(name): opened with the supply \(on ? "in" : "out")", row(m), on ? "Yes" : "No")
             }
             Standin.supply(true)
-            let m = PanelModel(); wait(0.3); check("\(name): plugged in since the box connected, then opened", row(m), "Yes")
+            // The box is asked again only while the window can be seen; the test shows none, so it says so itself.
+            let m = PanelModel(); m.visible = { true }; wait(0.3); check("\(name): plugged in since the box connected, then opened", row(m), "Yes")
             Standin.supply(false); wait(soon); check("\(name): plugged out while open", row(m), "No")
             Standin.supply(true); wait(soon); check("\(name): plugged in again", row(m), "Yes")
             Standin.asked = 0; wait(5); check("\(name): asks the box again only where it must", Standin.asked > 0 ? "asks" : "doesn't ask", firmware == 31 ? "asks" : "doesn't ask")
             check("\(name): and at most every 2 s", Standin.asked <= 3 ? "yes" : "\(Standin.asked) times in 5 s", "yes")
-            Standin.windowSeen = false; Standin.asked = 0; wait(3); check("\(name): the window hidden, times it asks", "\(Standin.asked)", "0")
-            Standin.windowSeen = true
+            m.visible = { false }; Standin.asked = 0; wait(3); check("\(name): the window hidden, times it asks", "\(Standin.asked)", "0")
+            m.visible = { true }
             Standin.unplug(); wait(0.8); check("\(name): the box unplugged", row(m), "no box")
             Standin.plug(power: false); wait(0.8); check("\(name): back, with the supply out", row(m), "No")
             Standin.answers = false; Standin.unplug(); wait(0.8); Standin.plug(power: true); wait(0.8); check("\(name): back, the box not answering", row(m), "—")
