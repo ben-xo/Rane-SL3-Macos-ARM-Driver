@@ -46,10 +46,9 @@ diagnostics and debug commands.
   the whole image before it sends `0x16`; keep those guarantees in any change to it. It has updated an
   SL 3 from firmware 2.31 to 2.50; it has not yet been run on a box with no firmware (Rane's loader path).
 - **A read-only flasher action (`--check`, with `--wait`) may run with a box attached or not.** Anything that
-  can write (`--update`, `--force`, a dump tool's write mode), and `--backup-only`, which loads Rane's loader
-  into a box with no firmware, runs only as a step in an approved run plan, and never as a test on a working
-  box. Scripts that exercise the flasher's other paths still source `tools/firmware/rane-attached.sh` and
-  refuse while a box is attached.
+  can write (`--update`, `--force`), and `--backup-only`, which loads Rane's loader into a box with no firmware,
+  runs only as a step in an approved run plan, and never as a test on a working box. Scripts that exercise
+  the flasher's other paths still source `tools/firmware/rane-attached.sh` and refuse while a box is attached.
 - **Don't add gates the official software doesn't have.** The passthrough forwards these commands as
   Rane's driver does; protection belongs in documentation and in the tools, not in a driver-side filter.
 - **Never commit Rane's firmware or binaries**: extracted images, disassembly, `Sl3Api` binaries, EEPROM
