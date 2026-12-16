@@ -21,7 +21,7 @@ The Makefile passes it to the driver and `sl3panel` (`-DSL3_VERSION`). `Installe
 Info.plists they install or package; the repo copies (`plugin/Device-Info.plist`,
 `tools/controlpanel/Info.plist`) hold `0.0.0`. All of them stop if `VERSION` is missing.
 
-```
+```bash
 echo X.Y.Z > VERSION
 git grep -n 'OLD' -- ':!CHANGELOG.md' ':!docs'     # nothing should be left
 ```
@@ -32,50 +32,40 @@ In `CHANGELOG.md`, turn `## [Unreleased]` into `## [X.Y.Z] — unreleased`, and 
 
 ## 3. Build and check the installers
 
-```
-make package        # build/RaneSL3-macOS-Universal.pkg and build/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip
+```bash
+make package STRICT=1   # build/RaneSL3-macOS-Universal.pkg and build/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip
 ```
 
-`build-pkg.sh` builds everything from source (the release driver, no debug code), fills the version into
-the installer's pages, and draws the installer's background. On macOS 27, `pkgbuild` prints "write:
-Permission denied" four times on every build, even for a one-file payload; it exits 0 and the package
-checks out, so the lines are harmless. `make package` then runs `tools/check-package.sh` (checks 3, 5, 6,
-7, 8, 9, 11, 12, 13 and 14 of the list the four drivers share: every binary's architectures, macOS and
-signature in every slice; every script parsing in macOS's own `/bin/bash`; the tools and the zip's
-contents; the language checks of `docs/LOCALISATION.md`; hwtest's and the kit's prompts; the one-line
-CHANGELOG; the commands' screen clear; the download's layout), and fails if one does. Among the language
-checks: that the English commands' ui-lang snippet speaks Spanish only when an `Español/` command runs it,
-that every copy is the same and prints each message in both languages, and that
-`Diagnostic-Capture.command` is English only (check 8); that `README.txt` and `Español/LEEME.txt` each
-name the other and every command in its language (check 9); and that the zip is the download layout
-exactly (one folder, `Rane-SL3-Installer`), with each `Español/` command only setting the language and
-running its English twin (check 14).
+For a test package with its own numeric version, pass it without changing `VERSION` (for example,
+`make package VERSION=1.4.5`). The package, driver, tools, control panel and test kit all receive that version.
 
-Go on only if the last line `make package` prints is `check-package: PASS`. Never pipe `make package` through
+`build-pkg.sh` builds everything from source (the release driver, no debug code), fills the version into the
+installer's pages, and draws the installer's background. On macOS 27, `pkgbuild` prints "write: Permission
+denied" four times on every build, even for a one-file payload; it exits 0 and the package checks out, so
+the lines are harmless. `make package` then runs `tools/check-package.sh` (its header lists the checks, the
+same in the four drivers: the payload being exactly `Installer/package/payload.txt`, check 1, so a file
+added to the package is added there too; every part having the package's version; the stub kext's version
+passing Serato DJ Pro 2.5.5's check, check 4; every binary's architectures, macOS and signature in every
+slice; every script parsing in macOS's own `/bin/bash`; the tools and the zip's contents; the language
+checks of `docs/LOCALISATION.md`; hwtest's and the kit's prompts; the one-line CHANGELOG; the commands'
+screen clear; the download's layout), and fails if one does. Among the language checks: that the English
+commands' ui-lang snippet speaks Spanish only when an `Español/` command runs it, that every copy is the
+same and prints each message in both languages, and that `Diagnostic-Capture.command` is English only (check
+8); that `README.txt` and `Español/LEEME.txt` each name the other and every command in its language (check
+9); and that the zip is the download layout exactly (one folder, `Rane-SL3-Installer`), with each `Español/`
+command only setting the language and running its English twin (check 14).
+
+`STRICT=1` makes the shared-file check fail on a difference, whatever this Mac's setting
+(`docs/MAINTAINING.md`, section 1).
+
+Go on only if the last line `make package` prints is `check-package: PASS`, and its check 16 line says
+`the shared files (strict)`. Never pipe `make package` through
 `grep`, `tee` or `head`: the pipe hides its exit status (`docs/TEST-DESIGN.md`, goal 13).
-
-Before committing the result, check it:
-
-```
-pkgutil --expand-full build/RaneSL3-macOS-Universal.pkg /tmp/pkgcheck
-P=/tmp/pkgcheck/RaneSL3-Core.pkg/Payload
-find "$P" -type f                                   # 17 files: driver, Sl3Api, kext Info.plist, app (with its firmware script), 3 tools
-defaults read "$P/Library/Audio/Plug-Ins/HAL/SL3Device.driver/Contents/Info.plist" CFBundleShortVersionString
-defaults read "$P/Applications/SL 3 Control Panel.app/Contents/Info.plist" CFBundleShortVersionString
-"$P/usr/local/bin/sl3panel" --version
-# Every binary: both architectures, and the macOS it needs (12.0, the app included). A build host's SDK
-# default would show here as a newer minos.
-find "$P" -type f -exec sh -c 'file -b "$1" | grep -q Mach-O || exit 0; printf "%s: %s, minos %s\n" "${1#$2}" \
-    "$(lipo -archs "$1")" "$(vtool -show-build "$1" | awk "/minos/{print \$2}" | sort -u | tr "\n" " ")"' _ {} "$P" \;
-strings "$P/Library/Audio/Plug-Ins/HAL/SL3Device.driver/Contents/MacOS/SL3Device" | grep -c 'DBG '   # 0: a release build
-grep -h 'class="sub"' /tmp/pkgcheck/Resources/*/Welcome.html                            # X.Y.Z in English and Spanish
-unzip -l build/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip   # Rane-SL3-Installer/, with Español/, tools/firmware and tools/kit
-```
 
 The zip takes `tools/firmware` from the files git tracks, so no extracted firmware (Rane's) can get into
 it. Then copy the results over the committed installers and commit them on their own:
 
-```
+```bash
 cp build/RaneSL3-macOS-Universal.pkg Installer/
 cp build/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip .
 ```
@@ -84,17 +74,18 @@ cp build/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip .
 
 Test the package you committed in step 3 with one validation run (`tools/validate.sh`; `docs/TEST-DESIGN.md`,
 goal 1a). Before it: the box attached and a released package installed once. It starts by listing the setup
-(the loopback cable, LEFT (3-4) Out L to LEFT (3-4) In L, with the LEFT (3-4) LINE/PHONO switch on LINE), says
+(the stereo loopback cable, LEFT (3-4) Out to LEFT (3-4) In, with the LEFT (3-4) LINE/PHONO switch on LINE), says
 when the steps at the box come and how long the run takes, and waits for Return; it then asks for
 administrator approval once and checks the setup.
 
     make validate ARGS="--package Installer/RaneSL3-macOS-Universal.pkg"
 
 It installs the debug build and runs hwtest (which covers both rates by itself) and the extra checks, then
-installs the package and runs hwtest again with the steps at the box last, checks the driver's log, and prints
-one summary. It must end in `PASS`. When the release changes the audio, rate or thru path, add Serato DJ Pro 2.5.5:
-`ARGS="--package Installer/RaneSL3-macOS-Universal.pkg --serato"`. Paste the summary into the PR description:
-it gives the test configuration and what wasn't tested. The run's output and the driver's log stay in
+installs the package and runs hwtest again with the steps at the box last, asks for Serato DJ Pro 2.5.5, checks
+the driver's log, and prints one summary. A plain `PASS` means everything ran. Otherwise the last line names each
+section that was left out or wasn't done, such as "PASS, but sleep wasn't done (not a full validation)": whether a
+missing one matters for this release is for you to judge. Paste the summary into the PR description: it gives the
+test configuration and what wasn't tested. The run's output and the driver's log stay in
 `build/validate-<date>-<time>/`.
 
 Then run the test kit once from the zip, as a tester would:
@@ -108,7 +99,7 @@ Just before merging, set the version's CHANGELOG date to the day of the merge. M
 After the merge, check the merge commit holds what was tested, then tag it. Tags are annotated and
 signed, like the commits.
 
-```
+```bash
 git fetch upstream
 C=$(gh pr view N -R pepeleedj/Rane-SL3-Macos-ARM-Driver --json mergeCommit -q .mergeCommit.oid)
 git diff --stat $C origin/<release branch>          # nothing: the merge holds the tested tree
@@ -121,7 +112,7 @@ git push origin vX.Y.Z
 The release's files come from the merge commit, so they are exactly what is committed. Its notes are an
 install line, the version's CHANGELOG section and the files' SHA-256:
 
-```
+```bash
 D=$(mktemp -d)
 git show $C:Installer/RaneSL3-macOS-Universal.pkg > $D/RaneSL3-macOS-Universal.pkg
 git show $C:Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip > $D/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip

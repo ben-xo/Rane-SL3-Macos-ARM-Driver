@@ -39,11 +39,11 @@ question, with how a run answers it. It is the specification of the community te
 
 | ID | Question | Current belief | Used in | How a run answers it | Kit step |
 |---|---|---|---|---|---|
-| BOX-01 | Is input PD4 low exactly when the box's power supply is plugged in, so "Ext. Power" reads 1 then, and the box powers up with Aux on USB and Left and Right on thru (and every deck on USB without it)? | The routing by PD4 [read: `0x2274`, table `0x242C`]; PD4 low = external power [inferred from the read: the flag keeps the audio side powered through suspend, `0x052E`, `0x1BA1`; the board's wiring not seen]; "Ext. Power" 0 with no power supply connected [measured: one box, the kit run of 2026-12-09; reported: #35, the routing at power-up not stated], and with one [unknown]; one box powered up the external-power way [reported: #2, power source not stated] | `docs/SL3-COMMANDS.md`, "Control bytes (`0x32` / `0x33`)", "output routing Aux / Left / Right"; `docs/SL3-COMMANDS.md`, "Control bytes (`0x32` / `0x33`)", "the firmware's special cases read naturally"; `docs/SL3-AUDIO-ENGINE.md`, "6. Connect, disconnect and status", "The box powers up with every deck on USB audio on USB"; `plugin/SL3Device.m`, "The box powers up with every deck on USB"; `tools/sl3panel.m`, `print_status()`, "Ext. Power" | guided: "is the SL 3's power supply plugged in?"; `sl3panel`'s "Ext. Power". The routing at power-up isn't asked: the driver routes the box as soon as it is open | `auto.status`, `guided.power` |
+| BOX-01 | Is input PD4 low exactly when the box's power supply is plugged in, so "Ext. Power" reads 1 then, and the box powers up with Aux on USB and Left and Right on thru (and every deck on USB without it)? | The routing by PD4 [read: `0x2274`, table `0x242C`]; PD4 low = external power [inferred from the read: the flag keeps the audio side powered through suspend, `0x052E`, `0x1BA1`; the board's wiring not seen]; "Ext. Power" 0 with no power supply connected [measured: one box, the kit run of 2026-12-09; reported: #35, the routing at power-up not stated], 1 with a 7.5 V one plugged in and 0 again once it is unplugged, each reported with no delay to notice [measured: one box on firmware 2.50, 2026-12-16]; the routing at power-up with a supply in not seen; one box powered up the external-power way [reported: #2, power source not stated] | `docs/SL3-COMMANDS.md`, "Control bytes (`0x32` / `0x33`)", "output routing Aux / Left / Right"; `docs/SL3-COMMANDS.md`, "Control bytes (`0x32` / `0x33`)", "the firmware's special cases read naturally"; `docs/SL3-AUDIO-ENGINE.md`, "6. Connect, disconnect and status", "The box powers up with every deck on USB audio on USB"; `plugin/SL3Device.m`, "The box powers up with every deck on USB"; `tools/sl3panel.m`, `print_status()`, "Ext. Power" | guided: "is the SL 3's power supply plugged in?"; `sl3panel`'s "Ext. Power". The routing at power-up isn't asked: the driver routes the box as soon as it is open | `auto.status`, `guided.power` |
 | BOX-02 | What rate does the box come up at: 44.1 kHz, as the firmware sets it, or the last one set? | 44.1 kHz [read: `0x2259`]; one box on 2.50 read 48 kHz before any `0x31` [reported: #2] | `docs/SL3-COMMANDS.md`, "Commands (running firmware)", "Reset to 44100 at every power-up"; `docs/SL3-COMMANDS.md`, "Control bytes (`0x32` / `0x33`)", "so the rate's reset is open"; `docs/SL3-AUDIO-ENGINE.md`, "Still open", "The rate at power-up"; `AGENTS.md`, "Facts about the box", "The firmware also resets the rate to 44.1 kHz"; `plugin/SL3Device.m`, `connect_box()`, "the box powers up at 44.1 kHz" | none: the driver sets the rate at every connect, before anything else can read it; a maintainer's build that reads `0x30` first. No behaviour depends on it | — |
 | BOX-03 | Are the six overload flags the six inputs, in channel order? | Probably [inferred]; flag 3 is the Left deck's left input [measured: one box] | `docs/SL3-COMMANDS.md`, "Unsolicited reports (device → host)", "six overload flags"; `docs/SL3-COMMANDS.md`, "Firmware 2.31", "six flags are the six inputs in channel order"; `docs/SL3-AUDIO-ENGINE.md`, "Still open", "The overload flags"; `tools/sl3panel.m`, `print_status()`, "Overload" | special (loopback cable): a deck's output looped to its input, with that deck on thru, sets the flag of the input looped; one input at a time | — (not in the kit) |
 | BOX-04 | With the audio side unpowered (PD1 low: no host, or unconfigured), is every deck on analogue thru? | Yes [inferred, consistent with the OpenSL3 project's probing] | `docs/SL3-COMMANDS.md`, "Thru, USB mode and the audio-side enable (PD1)", "PD1 low = analog thru on every deck" | none: it is the state with no driver; a tester's run has the driver loaded | — |
-| BOX-05 | Do the right-hand channels (2, 4, 6) carry audio both ways, as the left ones do? | Yes [inferred: one routing for each deck's pair; only the left ones measured, with a loopback cable] | `docs/SL3-AUDIO-ENGINE.md`, "Still open", "channels (2, 4, 6) carrying audio"; `AGENTS.md`, "Facts about the box", "Channels 1-2 Aux, 3-4 Left deck, 5-6 Right deck" | special (loopback cable): the cable on each deck's Out R to In R. The kit's tone plays on both channels of a pair, so a tester's ear can't tell the right one alone | — (not in the kit) |
+| BOX-05 | Do the right-hand channels (2, 4, 6) carry audio both ways, as the left ones do? | Yes [inferred: one routing for each deck's pair; only the left ones measured, with a loopback cable]. Inputs: a 1 kHz timecode tone read on both channels, the deck not stated, and two-deck DVS worked in Mixxx on Linux [reported: #2]. Outputs: no report tells the right one from the left | `docs/SL3-AUDIO-ENGINE.md`, "Still open", "channels (2, 4, 6) carrying audio"; `AGENTS.md`, "Facts about the box", "Channels 1-2 Aux, 3-4 Left deck, 5-6 Right deck" | special (loopback cable): the cable on each deck's Out R to In R. The kit's tone plays on both channels of a pair, so a tester's ear can't tell the right one alone | — (not in the kit) |
 
 ## CTL: the control bytes
 
@@ -100,10 +100,9 @@ question, with how a run answers it. It is the specification of the community te
 
 | ID | Question | Current belief | Used in | How a run answers it | Kit step |
 |---|---|---|---|---|---|
-| SYS-01 | Does the driver work on other Macs, macOS versions (12 and later), USB ports and hubs than the setups tested? | Yes [inferred] | `README.md`, "Why does this exist?"; `Installer/package/Distribution.xml`, `allowed-os-versions` | auto: every run records the Mac, macOS, the link and the hub depth with its results | `auto.mac`, `auto.stream`, `guided.tone`; every record has the configuration |
+| SYS-01 | Does the driver work on other Macs, macOS versions (12 and later), USB ports and hubs than the setups tested? | Yes [inferred]. A second setup works: a Macmini9,1 (Apple silicon) on macOS 26.5.2, two hubs, firmware 2.50, 48 kHz, the release build of #35: 10 s of silence with 0 dropouts, a 45 s tone on LEFT (3-4) heard clear and steady with 0 dropouts, and `hwtest --no-physical` without a loopback cable 8 PASS, 0 FAIL, 19 SKIP [reported: #35] | `README.md`, "Why does this exist?"; `Installer/package/Distribution.xml`, `allowed-os-versions` | auto: every run records the Mac, macOS, the link and the hub depth with its results | `auto.mac`, `auto.stream`, `guided.tone`; every record has the configuration |
 | SYS-02 | Does the driver work on an Intel Mac? | Yes [inferred: every binary has an Intel slice, built for macOS 12; Sl3Api's measured under Rosetta] | `README.md`, "Why does this exist?"; `Makefile`, `ARCH`; `docs/RELEASING.md`, "lipo -archs" | special (Intel Mac): a whole run | `special.intel` (the whole run) |
 | SYS-03 | Does each macOS load the driver in a host process of its own ("Core Audio Driver (SL3Device.driver)")? | Yes on macOS 27 [measured] and 26.5.2 [reported: #35]; older macOS [unknown] | `tools/latency/driver-host.sh`, "loads drivers into coreaudiod" | auto: whether that process exists, with the macOS version | `auto.host` |
-| SYS-04 | Does the installer show its title in the Mac's language (Spanish or English)? | Yes: Spanish on a Spanish macOS 26.5.2 [reported: #35]; English on an English macOS 27.0.1 [measured: the tester's answer in the kit run of 2026-12-09] | `docs/LOCALISATION.md`, "1. The package's pages and title", "How Installer picks" | guided: "was the installer's window in your Mac's language?" | `guided.installer` |
 
 ## Answered
 
@@ -111,7 +110,8 @@ Kept for their IDs and where the answer is recorded:
 
 - Each deck's thru is its output-source control byte, 8, 14 or 20, 1 = USB audio, 0 = thru (`AGENTS.md`, "Facts about the box", "Each deck's thru is its output-source control byte";
   also reported by an SL 3 user, #2).
-- The channels: 1-2 Aux, 3-4 Left, 5-6 Right, on the left channel of each pair (`AGENTS.md`, "Facts about the box", "Channels 1-2 Aux, 3-4 Left deck, 5-6 Right deck").
+- The channels: 1-2 Aux, 3-4 Left, 5-6 Right, on the left channel of each pair (`AGENTS.md`, "Facts about the box", "Channels 1-2 Aux, 3-4 Left deck, 5-6 Right deck");
+  the order of the pairs, on output and input, also reported by an SL 3 user, #2.
 - The box doesn't check the `0x37` heartbeat (`AGENTS.md`, "Facts about the box", "The box doesn't check the `0x37` heartbeat").
 - The power-up routing by PD4, from the firmware (`docs/SL3-COMMANDS.md`, "Control bytes (`0x32` / `0x33`)", "the firmware's special cases read naturally"); BOX-01 asks that PD4 is the
   power supply.
@@ -119,6 +119,9 @@ Kept for their IDs and where the answer is recorded:
 - Odd-length capture packets: none on the SL 3 (`docs/SL3-AUDIO-ENGINE.md`, entry 30, "The odd-length packets the SL 2 and SL 4 show were not seen").
 - The 1 s thru wait holds with Serato DJ Pro 2.5.5 on an SL 3: no thru restore while it ran, one after it quit
   (the 1.4.3 validation run, 2026-12-04, PR #34).
+- SYS-04: the installer follows the Mac's language: Spanish on a Spanish macOS 26.5.2 [reported: #35], English on
+  an English macOS 27.0.1 [measured: the tester's answer in the kit run of 2026-12-09]. How it picks is in
+  `docs/LOCALISATION.md`, "How Installer picks". The kit's `guided.installer` still asks it.
 
 ## Counts
 
@@ -133,8 +136,8 @@ Kept for their IDs and where the answer is recorded:
 | LDR | 3 | 0 | 0 | 0 | 3 | 0 |
 | SERATO | 1 | 0 | 1 | 0 | 0 | 0 |
 | ENG | 4 | 0 | 0 | 2 | 0 | 2 |
-| SYS | 4 | 2 | 1 | 1 | 0 | 0 |
-| **All** | **28** | **5** | **3** | **6** | **5** | **9** |
+| SYS | 3 | 2 | 0 | 1 | 0 | 0 |
+| **All** | **27** | **5** | **2** | **6** | **5** | **9** |
 
 A row is counted by the first way its answer column gives. USB-02 also has an optional special step (a USB 1.1
 hub).

@@ -125,7 +125,8 @@ string is a constant, `"SL3.01.00"`, in the descriptor (same on every box).
   (`EP0CS` bit 0: 2.50 `0x208D`, 2.31 `0x2000`), as is a request with another `wValue` or `wIndex`.
   (c.f. the SL 4, whose FX2 handles the same request differently.)
   Every other class or vendor request on EP0 stalls (so do the UAC 2.0 clock requests, which the
-  descriptors' shape suggests).
+  descriptors' shape suggests; also reported: #2, on 2.50, where GET CUR and GET RANGE on clock 5 failed
+  with EPIPE on Linux).
 - **`0x0a`** gates nothing by itself, but the dispatcher only runs while configured, so a host never
   sees 0.
 - **EEPROM commands.** The running firmware implements `0x02`/`0x03`/`0x16`/`0x17` exactly like the
@@ -190,9 +191,12 @@ PD4 low is external power [read, and inferred from it]: the flag the firmware ke
 firmware keeps the audio side powered (PD1) through USB suspend (`0x052E`) and powers it up without a
 high-speed host (`0x1BA1`), which a box on USB power alone couldn't do. The board's wiring of PD4 hasn't
 been seen. With no power supply connected, byte 21 ("Ext. Power") reads 0, as this predicts [measured: one box;
-reported: #35, a second]; no box has been read with one connected. One box powered up with Aux = USB,
+reported: #35, a second]. The first of those, on firmware 2.50, reads 1 with a 7.5 V supply plugged in and 0 once it is
+unplugged, and sends a `0x39` report with no delay to notice each time [measured: 2026-12-16]. One box powered up with Aux = USB,
 Left/Right = Analog [reported by an SL 3 user, #2]; its power source wasn't stated, but that routing (and its
-decks falling back to thru when USB power went) is the external-power case.
+decks falling back to thru when USB power went) is the external-power case. The same report has that fallback
+on a Linux laptop on battery, where USB autosuspend is more aggressive: afterwards Aux read USB and both decks
+read thru.
 The DSP receives index *i* at DSP address *i* + 1 (block header `00 00 01` for the full block,
 `00 00 0F` for index 14 alone, `00 00 15` for index 20 alone; `0x1823`). What the DSP does with
 them is in the DSP program in the EEPROM (`0x2800` onwards), which was not disassembled.
@@ -238,7 +242,8 @@ unplugged — the 8051 has no timeout that would undo it.
   are decided by the DSP/FIFO side and cannot be read from the 8051 code; Rane's prefPane labels the
   channels **1/2 Aux, 3/4 Left deck, 5/6 Right deck** (the order of the control blocks too). Measured
   with a loopback cable on each deck: 1 = Aux L, 3 = Left Deck L, 5 = Right Deck L (the right-hand
-  channels 2, 4 and 6 not yet checked with signals). Whether any byte is constant is unknown from the
+  channels 2, 4 and 6 not yet checked by themselves). The same order of pairs, on output and input, is
+  reported on a second box (#2). Whether any byte is constant is unknown from the
   firmware, and Rane's kext checks none. The DSP56300 is a 24-bit machine, so there is no reason to expect a
   constant padding byte (the 3-byte subslot leaves no room for one, unlike the SL 2's 4-byte
   slots); treat "detect arrival via a zero byte" as unavailable on the SL3.

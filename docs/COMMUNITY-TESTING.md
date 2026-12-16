@@ -14,7 +14,7 @@ tones.
 |---|---|---|
 | Does it work on your Mac, your macOS and your USB ports and hubs? | Tested on two SL 3s so far, on two Macs | everyone |
 | Does audio come out of the SL 3? | The basics, on a box other than ours | everyone |
-| Is the SL 3's power supply plugged in, and what does the box report for it ("Ext. Power")? | The box powers up with its decks on thru or on USB by it. Two boxes with no power supply connected reported 0; nobody has checked one with it | everyone |
+| Is the SL 3's power supply plugged in, and what does the box report for it ("Ext. Power")? | The box powers up with its decks on thru or on USB by it. Two boxes with no power supply connected reported 0, and one of them 1 with it plugged in | everyone |
 | Which firmware does your SL 3 run? | Boxes run 2.31 or 2.50 that we know of | everyone (automatic) |
 | Does Serato DJ Pro 2.5.5 play through the SL 3 without the driver missing any capture? | Now and then a millisecond goes missing, and we don't yet know why | Serato DJ Pro 2.5.5 users |
 | Was the installer in your Mac's language? | It was on two Macs so far, one in Spanish and one in English | everyone |
@@ -123,8 +123,9 @@ names, or network details. Read the files before you attach them: they are plain
   person has seen them, so `LEEME.txt` names no dialog button but "Abrir igualmente". `README.txt` ("IF MACOS
   BLOCKS IT"), `LEEME.txt` ("SI MACOS LO BLOQUEA") and the release notes give the steps.
 - Timings, from real runs only. The whole kit is not yet timed on this model. The diagnostic took about 1 s on
-  a Mac with no SL 3 attached (4 Dec 2026, the download's `Diagnostic-Capture.command`); with one attached,
-  not yet timed. The kit's own fixed parts: the silent stream is 10 s, as `sl3panel stream` is told.
+  a Mac with no SL 3 attached (4 Dec 2026, the download's `Diagnostic-Capture.command`); with one
+  attached, 1.43 s (9 Dec 2026, as the kit runs it: driver and kit 1.4.4, macOS 27.0.1).
+  The kit's own fixed parts: the silent stream is 10 s, as `sl3panel stream` is told.
 - The kit's design is `docs/TEST-DESIGN.md`'s: automatic checks first, prompts that lead with the instruction,
   generous waits, SKIP for a step nobody did, results printed as they come, and one zip.
 - The kit's shared parts are the same in every SL driver's (`tools/kit/sl3kit.sh` and `sl3diag.sh`): the SL

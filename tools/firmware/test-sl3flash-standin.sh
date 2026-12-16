@@ -1,0 +1,97 @@
+#!/bin/bash
+# test-sl3flash-standin.sh [--build <file>]: every way out of sl3flash, on a build with stand-ins for the
+# USB registry and the driver (test-sl3flash-standin.m), so it can't reach a device, and with made-up images:
+# - The box is looked for before the images are read, and the images are checked before anything is written.
+# - Every way out ends on its verdict, whole on the last line, with the right exit status; and nothing is
+#   written to the box but by an --update that goes ahead.
+# Not covered: loading the bootstrap into a box with no firmware, which opens the device itself, and what needs
+# one of Rane's images (a box on the bootstrap with a newer build in its EEPROM).
+# It runs the flasher's writing paths, so it refuses while a Rane device is attached (rane-attached.sh).
+# With --build it only builds sl3flash with the stand-ins, as <file> (for test-sl3flash-unknown-image.sh).
+# Prints PASS or FAIL for each case, then the summary; exit status 0 = every case passed.
+set -u
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+. "$ROOT/tools/firmware/rane-attached.sh" && no_rane_attached "test-sl3flash-standin" || exit 1
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+fails=0
+
+clang -fobjc-arc -O0 -DSL3_VERSION=\"stand-in\" -I"$ROOT/tools" -DIOServiceGetMatchingServices=fake_match \
+    -DIOIteratorNext=fake_next -DIOObjectRelease=fake_release -DIORegistryEntryGetRegistryEntryID=fake_id \
+    -DIORegistryEntryCreateCFProperty=fake_prop -framework Foundation -framework CoreAudio -framework IOKit \
+    -framework IOUSBHost "$ROOT/tools/firmware/sl3flash.m" "$ROOT/tools/firmware/test-sl3flash-standin.m" \
+    -o "$T/standin" || { echo "FAIL: build with stand-ins"; exit 1; }
+[ "${1:-}" = --build ] && { cp "$T/standin" "$2"; exit; }
+# Made-up images in Rane's format, and EEPROMs: the image's (bootable, and not), and another.
+mkdir "$T/fw" "$T/none" "$T/bad" "$T/run"
+python3 - "$T" <<'PY' || { echo "FAIL: the made-up images"; exit 1; }
+import struct, sys, zlib
+t = sys.argv[1]
+pay = bytearray(bytes([0xC0, 0xC5, 0x1C, 0x01, 0x00]) + bytes(i * 7 & 255 for i in range(0x38C0 - 5)))
+rest = bytes(0x4000 - 0x38C0)                # beyond the image: the phono sensitivities are there
+hdr = bytearray(0x40)
+hdr[0:12] = b"Copyright 20"
+hdr[0x20:0x26] = bytes([1, 0x1C, 0xC5, 0, 1, 0])
+hdr[0x27], hdr[0x28] = 2, 50
+hdr[0x38:0x40] = struct.pack(">II", len(pay), zlib.crc32(pay))
+open(t + "/fw/final.bin", "wb").write(hdr + pay)
+hdr[0x3F] ^= 1
+open(t + "/bad/final.bin", "wb").write(hdr + pay)
+open(t + "/noboot", "wb").write(pay + rest)
+open(t + "/same", "wb").write(b"\xC2" + pay[1:] + rest)
+open(t + "/other", "wb").write(b"\xC2" + pay[1:-1] + b"\x00" + rest)
+PY
+# run_ <want exit> <the last line, a pattern> <writes: the commands sent, in order, or ""> <VAR=value...> -- <args...>
+run_() {
+    local want=$1 last=$2 writes=$3 rc got w vars=(); shift 3
+    while [ "$1" != -- ]; do vars+=("$1"); shift; done; shift
+    : > "$T/wrote"
+    (cd "$T/run" && env BOX=running DRIVER= VERSION=2.50 AFTER=2.50 EEPROM="$T/same" STREAMING= FAIL= WROTE="$T/wrote" \
+        "${vars[@]}" "$T/standin" "$@") > "$T/out" 2>&1 </dev/null; rc=$?
+    got=$(tail -n 1 "$T/out"); w=$(tr '\n' ' ' < "$T/wrote")
+    if [ "$rc" = "$want" ] && printf '%s\n' "$got" | grep -qE "^$last\$" && [ "${w% }" = "$writes" ]; then
+        echo "PASS  ${vars[*]/$T\//} sl3flash ${*/$T\//}  -> exit $rc: $got"
+    else
+        echo "FAIL  ${vars[*]/$T\//} sl3flash ${*/$T\//}  -> exit $rc (want $want), sent '${w% }' (want '$writes'), last line: $got"
+        fails=$((fails + 1))
+    fi
+}
+F="--firmware $T/fw"
+# No box, with images and without: the box first, for every action.
+for a in --check --update --backup-only; do
+    run_ 1 "no SL 3 found" "" BOX=none -- $a $F
+    run_ 1 "no SL 3 found" "" BOX=none -- $a --firmware "$T/missing"
+done
+run_ 1 "no SL 3 found" "" BOX=none -- --check $F --wait 1
+# A box that can't be used.
+run_ 1 "2 SL 3s .* connect only the one to flash" "" BOX=two -- --check $F
+run_ 1 "not touching it: .* --blank-fx2" "" BOX=blank -- --check $F
+run_ 1 "an SL 3 with no firmware is connected, .*: nothing loaded into the box" "" BOX=loader DRIVER=no -- --update $F --yes
+run_ 1 "the SL 3 is connected, but the SL 3 audio driver has no device for it .*" "" DRIVER=no -- --check $F
+run_ 1 "the SL 3 doesn't answer through the driver .* --wait 10\)" "" VERSION= -- --check $F
+run_ 1 "the SL 3 is in use for audio; .*" "" STREAMING=yes -- --update $F --force --yes
+# The images, once there is a box: missing, damaged, not one of Rane's; nothing is written.
+run_ 1 "cannot read the firmware directory .*" "" X= -- --update --firmware "$T/missing" --yes
+run_ 1 "no final firmware image .*" "" X= -- --check --firmware "$T/none"
+run_ 1 "final.bin: CRC .* does not match its header .*" "" X= -- --update --firmware "$T/bad" --force --yes
+run_ 1 "not writing a final image that isn't one of Rane's known builds without --force" "" "EEPROM=$T/other" -- --update $F --yes
+run_ 1 "no bootstrap image in .*" "" BOX=loader -- --check $F
+# --check's answers.
+run_ 0 "nothing to do .*" "" X= -- --check $F
+run_ 3 "check: would program the EEPROM" "" "EEPROM=$T/other" -- --check $F
+run_ 3 "check: would mark the EEPROM bootable" "" "EEPROM=$T/noboot" -- --check $F
+run_ 3 "check: would mark the EEPROM bootable" "" VERSION=2.25 -- --check $F
+run_ 0 "the box runs firmware 2.60, newer than the image's 2.50: not writing it .*" "" VERSION=2.60 "EEPROM=$T/other" -- --check $F
+run_ 1 "EEPROM read failed at 0x2000" "" FAIL=read -- --check $F
+# --backup-only: read, saved, nothing written.
+run_ 0 "saved the EEPROM as it was to sl3-eeprom-backup-.*" "" X= -- --backup-only --firmware "$T/missing"
+run_ 0 "saved the EEPROM as it was to sl3-eeprom-backup-.*" "" VERSION=2.25 -- --backup-only $F
+# --update: without a yes, done, and each way it can fail.
+run_ 1 "nothing changed" "" "EEPROM=$T/other" -- --update $F --force
+run_ 0 "done: the box is running firmware 2.50" "0x17 0x02 0x16" "EEPROM=$T/other" -- --update $F --force --yes
+run_ 1 "FAILED before the EEPROM was marked bootable.*run sl3flash --update again." "0x17 0x02" "EEPROM=$T/other" FAIL=write -- --update $F --force --yes
+run_ 1 "FAILED before the EEPROM was marked bootable.*run sl3flash --update again." "0x17 0x02" "EEPROM=$T/other" FAIL=verify -- --update $F --force --yes
+run_ 1 "the box is running firmware 2.31, not the image's 2.50" "0x17 0x02 0x16" "EEPROM=$T/other" AFTER=2.31 -- --update $F --force --yes
+run_ 1 "the box did not come back within 30 s" "0x17 0x02 0x16" "EEPROM=$T/other" FAIL=restart -- --update $F --force --yes
+
+[ $fails = 0 ] && echo "test-sl3flash-standin: PASS" || { echo "test-sl3flash-standin: FAIL ($fails)"; exit 1; }

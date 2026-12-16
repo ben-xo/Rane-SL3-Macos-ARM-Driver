@@ -18,7 +18,7 @@
 #      firmware, asks before writing it. sl3flash saves the EEPROM first, and never writes older
 #      firmware than the box runs.
 # Nothing else from the download is installed or kept, and a zip found in ~/Downloads is left
-# untouched. Uninstall.command removes the installed firmware with the driver.
+# untouched. Uninstall.command removes the firmware image on this Mac with the driver.
 #
 # It needs the SL 3 audio driver installed (Install.command). It runs from the download (tools from
 # its tools/firmware), from the control panel app, which carries it with those tools ("Update

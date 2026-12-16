@@ -99,7 +99,9 @@ static void print_status(AudioObjectID dev) {
     printf("  USB Link      : %s\n", s.usb_state == 2 ? "high speed" : s.usb_state == 1 ? "FULL SPEED (no audio: use a USB 2.0 port)" : "?");
     /* The USB serial string, which is the same on every SL 3 (the box has no per-unit serial). */
     printf("  Serial Number : %s\n", s.serial[0] ? (const char *)s.serial : "N/A");
-    /* The phono sensitivities are only in the control block: ask the box. */
+    /* Ask the box for its control block: the phono sensitivities are only there, and its external-power input is
+       read as it is now. The driver's copy of that input is only as new as its last 0x39 report, and firmware 2.31
+       sends none, so it is for a box that doesn't answer. */
     uint8_t c[SL3_CONTROLS_LEN];
     bool have_c = s.connected && sl3h_get_controls(dev, c);
     for (int k = 0; k < 3; k++) {
@@ -108,7 +110,7 @@ static void print_status(AudioObjectID dev) {
         printf("\n");
     }
     printf("  Overload      : %u %u %u %u %u %u\n", s.overload[0], s.overload[1], s.overload[2], s.overload[3], s.overload[4], s.overload[5]);
-    printf("  Ext. Power    : %u\n", s.ext_power);
+    printf("  Ext. Power    : %u\n", have_c ? c[CTL_EXT_POWER] : s.ext_power);
     printf("  Captured Frms : %llu\n", s.cap_frames);
     printf("  Playback Frms : %llu\n", s.play_frames);
     if (s.in_safety_us) {
@@ -143,6 +145,10 @@ static float g_tone_amp;
 static _Atomic int g_stream_change;                   /* 1 the rate changed, 2 the device went away */
 static volatile sig_atomic_t g_stream_stop;
 
+/* The higher of a peak and a sample's size; a NaN, once met, stays. */
+static float peak_of(float pk, float v) { return isnan(pk) || v <= pk ? pk : v; }
+
+/* A NaN's bits are above every number's, so it stays here too. */
 static void stream_note_peak(int ch, float v) {
     uint32_t nb, cur;
     memcpy(&nb, &v, sizeof nb);
@@ -164,10 +170,7 @@ static OSStatus stream_io(AudioObjectID d, const AudioTimeStamp *now, const Audi
             const float *x = b->mData;
             for (UInt32 c = 0; c < nc && ch0 + (int)c < STREAM_MAX_CH; c++) {
                 float pk = 0;
-                for (UInt32 f = 0; f < frames; f++) {
-                    float v = fabsf(x[f * nc + c]);
-                    if (!(v <= pk)) pk = v;   /* a NaN is kept, to show */
-                }
+                for (UInt32 f = 0; f < frames; f++) pk = peak_of(pk, fabsf(x[f * nc + c]));
                 stream_note_peak(ch0 + (int)c, pk);
             }
         }
@@ -272,7 +275,7 @@ static int stream(AudioObjectID dev, double secs, int pair) {
                 uint32_t nb = atomic_exchange(&g_peak_bits[c], 0);
                 float v;
                 memcpy(&v, &nb, sizeof v);
-                if (!(v <= pk)) pk = v;
+                pk = peak_of(pk, v);
             }
             if (isnan(pk))      o += snprintf(line + o, sizeof line - o, "  %s NaN", pair_name(p));
             else if (pk <= 0)   o += snprintf(line + o, sizeof line - o, "  %s silent", pair_name(p));

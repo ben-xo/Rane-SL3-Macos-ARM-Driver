@@ -1,13 +1,15 @@
 #!/bin/bash
-# kittest.sh <slug>: the shared test-kit code and validate's checks, with stand-ins: no box, no app opened, no
-# audio, nothing installed. <slug> is the device's file-name prefix (sl2, sl3, sl4: make kittest passes the
-# Makefile's SLUG). Prints PASS or FAIL per case and "kittest: PASS" or "kittest: FAIL (<n>)"; exit 0 or 1.
+# kittest.sh: the shared test-kit code and validate's checks, with stand-ins: no box, no app opened, no
+# audio, nothing installed. The device's names come from tools/device.sh. Prints PASS or FAIL per case and "kittest: PASS" or "kittest: FAIL (<n>)"; exit 0 or 1.
 #   1. Serato DJ Pro: the kit's, the diagnostic's and validate's copies of the finder are the same; the finder on
 #      fixture app bundles; the kit's Serato step (serato_step) with the box's hook (serato_check, SERATO_FRESH);
 #      the diagnostic's list; validate's Serato step.
 #   2. validate's check of the driver's log (check_driver_log, with tools/stoplog.sh) on made-up logs.
-SLUG=${1:?usage: kittest.sh <slug>, e.g. sl2}
+#   3. The kit and the diagnostic find tools/device.sh in a checkout and in the download's folder, and stop with one
+#      line, in English or Spanish, without it. Only the kit's opening lines run, up to its helpers.
 R=$(cd "$(dirname "$0")/../.." && pwd)
+[ -r "$R/tools/device.sh" ] || { echo "kittest: no tools/device.sh"; exit 1; }
+. "$R/tools/device.sh"
 KIT=$R/tools/kit/${SLUG}kit.sh; DIAG=$R/tools/kit/${SLUG}diag.sh; V=$R/tools/validate.sh; H=$R/tools/hwtest.sh
 for f in "$KIT" "$DIAG" "$V" "$H"; do [ -f "$f" ] || { echo "kittest: no $f"; exit 1; }; done
 # The fixtures live in a .noindex folder, so Spotlight never indexes their bundles (a tester's kit on this Mac
@@ -73,7 +75,12 @@ kit_step() {
 }
 block "$KIT" | grep -qE '^SERATO_FRESH=(yes|no)( |$)'; ok $? "kit: the device block sets SERATO_FRESH to yes or no"
 block "$KIT" | grep -q '^serato_check() {'; ok $? "kit: the device block has serato_check"
-[ "$(grep -c '^serato_step$' "$KIT")" = 1 ]; ok $? "kit: the body runs serato_step once"
+[ "$(grep -c '; else serato_step; fi$' "$KIT")" = 1 ]; ok $? "kit: the body runs serato_step once"
+# What validate leaves out when it opens the kit (left_out, from the kit's leave-out file): nothing without one.
+leaves() { ( HERE=$D; printf '%s' "$1" > "$D/leave-out"; [ -n "$1" ] || rm -f "$D/leave-out"
+    eval "$(grep -E '^(LEAVE_OUT=|left_out\(\))' "$KIT")"; for w in listening serato; do left_out $w && printf '%s ' $w; done ); }
+[ "$(leaves "")" = "" ] && [ "$(leaves listening)" = "listening " ] && [ "$(leaves "$(printf 'listening\nserato')")" = "listening serato " ]
+ok $? "kit: asks everything with no leave-out file, and leaves out what one names"
 out=$(kit_step "$A/_Serato DJ Pro 2.5.5.app" no 0)
 echo "$out" | grep -qF 'ACT guided.serato.open | Open _Serato DJ Pro 2.5.5 from Applications. Or type n to skip. | Abre _Serato DJ Pro 2.5.5 desde Aplicaciones. O escribe n para saltar.' &&
     [ "$(echo "$out" | tail -1)" = CHECKED ]; ok $? "kit: names the renamed 2.5.5 copy, then the box's check"
@@ -107,16 +114,18 @@ want=$(printf 'serato_dj_pro: %s\n' "2.4.0 at ~/Applications/Older/Serato DJ Pro
 val_step() {   # <OPENED>: the step's prompt, result and status
     ( eval "$(helpers "$V")"; SERATO_DIRS=("$HOME/Applications"); mdfind() { :; }
       eval "$(sed -n '/^check_serato() {/,/^}/p' "$V")"
-      SERATO="Serato DJ Pro"; OPENED=$1; export OPENED; touch "$F/running"
+      SERATO="Serato DJ Pro"; KIT_T0=${2:-}; OPENED=$1; export OPENED; touch "$F/running"
       act() { echo "ACT $1 | $2"; }; pgrep() { [ -n "$OPENED" ] && [ -f "$F/running" ] && echo 4242; }; sleep() { rm -f "$F/running"; }
-      now() { echo 0; }; log_since() { printf "%s\n" "2026-12-09 10:00:00.000 Streaming started" "2026-12-09 10:00:05.000 Streaming stopped" \
+      now() { echo 0; }; listen() { :; }; log_since() { printf "%s\n" "2026-12-09 10:00:00.000 Streaming started" "2026-12-09 10:00:05.000 Streaming stopped" \
           "2026-12-09 10:00:06.000 Analogue thru restored"; }
       check_serato; echo "STATUS $?" )
 }
 out=$(val_step "$A/_Serato DJ Pro 2.5.5.app")
-echo "$out" | grep -qF "ACT client.serato | Open _Serato DJ Pro 2.5.5 from Applications with the decks in REL" &&
+echo "$out" | grep -qF "ACT client.serato | Open _Serato DJ Pro 2.5.5 from Applications. Wait until its decks appear, then quit it." &&
     echo "$out" | grep -qF "thru restored once after it stopped (10:00:05.000 10:00:06.000); Serato DJ Pro 2.5.5 at ~/Applications/_Serato DJ Pro 2.5.5.app" &&
     echo "$out" | grep -q "^STATUS 0"; ok $? "validate: names the 2.5.5 copy; the result names the copy that ran (~), PASS"
+val_step "$A/_Serato DJ Pro 2.5.5.app" kit-open | grep -qF "ACT client.serato | Open _Serato DJ Pro 2.5.5 when the test kit asks. Answer the kit's questions about it, then quit it."
+ok $? "validate: with the test kit open, the prompt waits for the kit's"
 out=$(val_step "$A/Serato DJ Pro.app")
 echo "$out" | grep -qF "; Serato DJ Pro 9.9.9 at ~/Applications/Serato DJ Pro.app; Serato DJ Pro 9.9.9 was opened, not 2.5.5" && echo "$out" | grep -q "^STATUS 0"
 ok $? "validate: another version opened: the note in the result"
@@ -126,15 +135,35 @@ echo "$out" | grep -qF "not run: no copy of Serato DJ Pro 2.5.5 on this Mac (fou
 ok $? "validate: no 2.5.5: not run, with the versions found, before any prompt"
 export HOME=$REAL_HOME
 
+# validate's power supply step: what the box reports, read in turn from a list, and what the person types.
+power_step() {   # <readings, one each time it asks> <what is typed at the plug prompt> <at the unplug prompt>
+    ( echo "$1" | tr ' ' '\n' > "$D/readings"; KEY_PLUG=$2; KEY_OUT=$3; KEY=none
+      POWER_READ=x; without() { return 1; }; nobody_there() { return 1; }; gone_away() { :; }; listen() { KEY=none; }; on_usb() { return 0; }; connected() { return 0; }
+      sleep() { SECONDS=$((SECONDS + 1)); }; box_streams() { return 0; }; act() { case $1 in power.plug) KEY=$KEY_PLUG ;; *) KEY=$KEY_OUT ;; esac; }
+      typed() { [ "$KEY" = "$1" ]; }; skipped() { typed s; }
+      # The last reading stays.
+      power_read() { local v; v=$(head -1 "$D/readings"); [ "$(wc -l < "$D/readings")" -le 1 ] || { sed 1d "$D/readings" > "$D/r2"; mv "$D/r2" "$D/readings"; }; echo "$v"; }
+      eval "$(sed -n '/^power_change() {/,/^}/p; /^check_power() {/,/^}/p' "$V")"; check_power; echo "STATUS $?" )
+}
+while IFS='|' read -r what readings plug unplug want status; do
+    out=$(power_step "$readings" "$plug" "$unplug")
+    echo "$out" | grep -qF "$want" && echo "$out" | grep -q "^STATUS $status"; ok $? "validate: the power supply, $what"
+done <<'CASES'
+reported at once|off on on on off off|none|none|the reading went from off to on, then off without it;|0
+reported only with a stream, after y|0 0 1 1 0 0|y|none|the reading went from 0 to 1, then 0 without it;|0
+reported late, at the unplug prompt: not taken for the unplug|0 0 0 1 1 0 0|y|none|the reading went from 0 to 1, late, then 0 without it;|0
+on and off again|off on off off off|none|y|went from off to on, but didn't stay there|0
+never reported, y typed|off|y|y|the reading stayed off;|0
+Return: left out|off||none|not run: no power supply|2
+CASES
+
 # ---------------------------------------------------------------------------- 2. the driver's log
 
-# validate's check_driver_log, with the device's names from the two device blocks: the CoreAudio name (BOX),
-# and the driver's bundle, log subsystem and log tag for the made-up lines.
+# validate's check_driver_log, with the device's names from tools/device.sh: the CoreAudio name (DEV), and the
+# driver's binary, log subsystem and log tag for the made-up lines.
 eval "$(sed -n '/^check_driver_log() {/,/^}/p' "$V")"
-eval "$(block "$V" | grep -E '^BOX=')"
-eval "$(block "$H" | grep -E '^(DRIVER_BUNDLE|SUBSYS|LOG_TAG)=')"
 ROOT=$R
-P="2026-12-09 10:00:00.000000+0000 0x1 x: (${DRIVER_BUNDLE%.driver}) [$SUBSYS:HAL] [$LOG_TAG]"
+P="2026-12-09 10:00:00.000000+0000 0x1 x: ($DRIVER) [$SUBSYS:HAL] [$LOG_TAG]"
 mk() { mkdir -p "$D/logs/$1"; cat > "$D/logs/$1/driver.log"; }
 case_() {   # <name> <expected exit> <case>: the status and line, and the same through stoplog.sh's standard input
     local out rc out2 rc2
@@ -144,33 +173,33 @@ case_() {   # <name> <expected exit> <case>: the status and line, and the same t
     ok $? "driver log: $1 (exit $rc, standard input exit $rc2): $out"
 }
 mk slow <<EOF
-$P Streaming started on Rane $BOX (48000 Hz)
+$P Streaming started on Rane $DEV (48000 Hz)
 $P DBG stop: 3 transfer(s) queued and not completed after the second abort
 $P Streaming stopped
 $P DBG stop: the last queued transfer completed 31.5 ms after the release
-$P Streaming started on Rane $BOX (48000 Hz)
+$P Streaming started on Rane $DEV (48000 Hz)
 EOF
 mk still <<EOF
-$P Streaming started on Rane $BOX (48000 Hz)
+$P Streaming started on Rane $DEV (48000 Hz)
 $P DBG stop: 192 transfer(s) queued and not completed after the second abort
 $P Streaming stopped
 $P DBG stop: still 192 transfer(s) queued 55.0 ms after the last release, at this stream's start
-$P Streaming started on Rane $BOX (48000 Hz)
+$P Streaming started on Rane $DEV (48000 Hz)
 $P DBG stop: 0 transfer(s) queued and not completed after the second abort
 $P Streaming stopped
 EOF
 mk abort-attached <<EOF
-$P Streaming started on Rane $BOX (48000 Hz)
+$P Streaming started on Rane $DEV (48000 Hz)
 $P Stop: the capture pipe's first abort failed: Error Domain=IOUSBHostErrorDomain Code=-536870160 "Unable to abort IO."
 $P Streaming stopped
 EOF
 mk abort-gone <<EOF
-$P Streaming started on Rane $BOX (48000 Hz)
+$P Streaming started on Rane $DEV (48000 Hz)
 $P DBG stop: 2 transfer(s) queued and not completed after the second abort
 $P DBG stop: the last queued transfer completed at the release
 $P Streaming stopped
-$P Streaming started on Rane $BOX (48000 Hz)
-$P Rane $BOX USB disconnected
+$P Streaming started on Rane $DEV (48000 Hz)
+$P Rane $DEV USB disconnected
 $P Stop: the playback pipe's first abort failed: Error Domain=IOUSBHostErrorDomain Code=-536870160 "Unable to abort IO."
 $P Stop: the playback pipe's second abort failed: Error Domain=IOUSBHostErrorDomain Code=-536870160 "Unable to abort IO."
 $P DBG stop: 64 transfer(s) queued and not completed after the second abort
@@ -178,12 +207,12 @@ $P Streaming stopped (box disconnected)
 EOF
 mk abort-gone-then-attached < "$D/logs/abort-gone/driver.log"
 cat >> "$D/logs/abort-gone-then-attached/driver.log" <<EOF
-$P Streaming started on Rane $BOX (48000 Hz)
+$P Streaming started on Rane $DEV (48000 Hz)
 $P Stop: the capture pipe's first abort failed: Error Domain=IOUSBHostErrorDomain Code=-536870160 "Unable to abort IO."
 $P Streaming stopped
 EOF
 mk undrained-at-end <<EOF
-$P Streaming started on Rane $BOX (48000 Hz)
+$P Streaming started on Rane $DEV (48000 Hz)
 $P DBG stop: 1 transfer(s) queued and not completed after the second abort
 $P Streaming stopped
 EOF
@@ -200,7 +229,7 @@ RUN=$D/logs/empty; out=$(check_driver_log); rc=$?
 # empty it is "not checked", never a PASS of the line; the routing times read by LOG_ROUTED, or "not checked"
 # without it.
 mk keys <<EOF
-$P Streaming started on Rane $BOX (48000 Hz)
+$P Streaming started on Rane $DEV (48000 Hz)
 $P capture: assumption broken: packet 3 has 44 bytes
 $P Decks routed as before the unplug; waiting 5 s for the stream to restart (routed 137 ms after the box appeared)
 $P Decks routed as before the unplug; waiting 5 s for the stream to restart (routed 90 ms after the box appeared)
@@ -213,8 +242,33 @@ keys() {   # <LOG_ASSUMPTION> <LOG_ROUTED> <expected exit> <expected text> <name
 }
 A_RE='capture: assumption broken'; R_RE='routed [0-9]+ ms after the box appeared'
 keys "$A_RE" "$R_RE" 1 "1 'assumption broken' line(s)" "LOG_ASSUMPTION set: the line counted"
-keys "" "$R_RE" 0 "broken assumption not checked: the $BOX driver doesn't log it" "LOG_ASSUMPTION empty: not checked"
+keys "" "$R_RE" 0 "broken assumption not checked: the $DEV driver doesn't log it" "LOG_ASSUMPTION empty: not checked"
 keys "" "$R_RE" 0 "replug routing: 137 ms 90 ms" "LOG_ROUTED: both routing times"
-keys "" "" 0 "replug routing not checked: the $BOX driver doesn't log it" "LOG_ROUTED empty: not checked"
+keys "" "" 0 "replug routing not checked: the $DEV driver doesn't log it" "LOG_ROUTED empty: not checked"
+
+# ---------------------------------------------------------------------------- 3. the device's facts
+
+# facts <folder>: the kit's opening lines and the diagnostic's usage line, from <folder>/tools/kit. The kit is cut
+# where its helpers start, so nothing in it can reach a box.
+facts() {
+    local k="$1/tools/kit"
+    { sed '/^# -*- helpers$/,$d' "$KIT"; echo 'echo "kit: $DEV|$SLUG|$PANEL|$USB_ID_ALL|$NAME"'; } > "$k/${SLUG}kit.sh"
+    cp "$DIAG" "$k/${SLUG}diag.sh"
+    (cd / && TMPDIR=$D /bin/bash "$k/${SLUG}kit.sh" 2>&1; echo "exit $?"; /bin/bash "$k/${SLUG}diag.sh" --no-such-option 2>&1; echo "exit $?")
+}
+grep -q '^# -*- helpers$' "$KIT"; ok $? "kit: its helpers start at a \"helpers\" rule, where the cases below cut it"
+for d in "checkout" "the download/$ZIP_TOP"; do
+    mkdir -p "$D/$d/tools/kit"; cp "$R/tools/device.sh" "$D/$d/tools/"
+    out=$(UI_LANG=en facts "$D/$d")
+    printf '%s\n' "$out" | grep -qF "kit: $DEV|$SLUG|$PANEL_INSTALLED|$USB_ID_ALL|rane-$SLUG-results-" &&
+        printf '%s\n' "$out" | grep -qF "usage: ${SLUG}diag.sh " && ! printf '%s\n' "$out" | grep -qF 'no tools/device.sh'
+    ok $? "tools/device.sh read from ${d%%/*}"
+    rm "$D/$d/tools/device.sh"
+    for l in "en:no tools/device.sh" "es:falta tools/device.sh"; do
+        out=$(UI_LANG=${l%%:*} facts "$D/$d")
+        [ "$out" = "$(printf '%s\n' "$out" | grep -E "^(${SLUG}(kit|diag)\.sh: ${l#*:} |exit 2\$)")" ] && [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 4 ]
+        ok $? "no tools/device.sh in ${d%%/*} (${l%%:*}): one line and exit 2 from each"
+    done
+done
 
 [ $fails = 0 ] && echo "kittest: PASS" || { echo "kittest: FAIL ($fails)"; exit 1; }

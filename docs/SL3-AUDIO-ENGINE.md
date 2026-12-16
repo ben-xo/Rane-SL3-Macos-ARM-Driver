@@ -9,7 +9,7 @@ stand, and this document gives the SL 3's differences and its own catalogue. The
 
 > **Fixing a playback or capture bug? Start here.**
 > 1. Build and install a debug driver: `make install DEBUG=1`, and the test tools: `make latency`.
-> 2. Connect a loopback cable from Left Deck Out L to Left Deck In L (channel 3), with the Left deck's
+> 2. Connect a stereo loopback cable from Left Deck Out to Left Deck In (channels 3 and 4), with the Left deck's
 >    LINE/PHONO switch on **LINE** (`tools/latency/README.md`).
 > 3. Run `tools/latency/restartcheck.sh` and `tools/latency/dptest.sh 60`. Both print PASS or FAIL. The driver's
 >    counters should read as in [Testing](#testing).
@@ -55,6 +55,9 @@ The box runs with no `0x37` heartbeat: 30 s glitch tests at full level, decks on
   (skipped while something holds a PreventSystemSleep assertion, as Internet Sharing does).
 - **The release build** (`make install`): on firmware 2.50 the box-only tests pass, a 60 s glitch test is
   clean, the round trip at 48 frames / 48 kHz is 8.6 ms (the debug build's), and it logs no `DBG` lines.
+- **A 30-minute soak**: a tone through the loopback for 1798.8 s at 48 kHz, IO buffer 512, firmware 2.50, one
+  USB hub: 0 glitches, 0 level drops, 0 HAL overloads, 0 timestamp gaps and 0 input dropouts. The release
+  build was 1.4.0 from before its code review's fixes; no later build has had a soak.
 - **Firmware 2.50**: the box tested was updated from 2.31 with `sl3flash` (verified against Rane's image,
   phono sensitivities kept). On 2.50 the full `make hwtest ARGS="--loopback"` passes, 24 of 24 (the same
   round trips as on 2.31: 8.5 ms at 48 frames / 48 kHz; the Mac sleep step included), and the `0x39` thru
@@ -113,7 +116,9 @@ here, which counts twice in the round trip; the input safety offset (counted onc
   On a full-speed (USB 1.1) link the box offers only its HID interface, and there is no audio.
 - The driver uses `IOUSBHostPipe` transaction-list transfers of 8 packets, which is 1 ms each.
 - *Implicit feedback* means the box tells the host how many frames to send by how many it sends: OUT
-  packet sizes should follow IN packet sizes.
+  packet sizes should follow IN packet sizes. Linux's `snd-usb-audio` runs the box this way too, the OUT
+  sizes copied from IN: playback and two-deck DVS in Mixxx had no glitches "so far" [reported: #2,
+  firmware 2.50].
 
 **Completion latency.**
 - USB completions are delivered on a dispatch queue in the driver's process. The kernel can hold them before
@@ -858,15 +863,32 @@ setting or early read (44), and the heartbeat below.
       count, as before. The first run with the lines had one such stop (above): a count of 1,
       completed 0.0 ms after the release, and no failed abort.
     - `18ac7b2`.
+38. **One glitch in a loopback test on an SL 2, with every driver counter clean.** Not seen on the SL 3. Open: what
+    the driver counts to narrow the cause down.
+    - Symptom: on the SL 2's debug build at 48 kHz, with an SL 3 and an SL 4 being tested on the same Mac, hwtest's 30 s
+      glitch test had 1 glitch and no level drop, and `dptest.sh` failed straight after it. Both passed when they ran
+      again with the other boxes idle [measured: the SL 2's validation run of 2026-12-16].
+    - Seen: late 0, enqueue refused 0, resyncs 0, no capture error and no gap in the HAL's timestamps in those streams.
+      The SL 3 ran the same 30 s test at the same time, through the same engine, and passed, with the same counters
+      clean. The SL 4 was starting and stopping 50 streams, each with a 20 ms stall of its own USB queue. That is a match
+      in time; the cause isn't known.
+    - Diagnostics, debug builds only, no change to behaviour: the playback completion counts the packets whose status
+      isn't success (`dbg_dp_count`), which nothing in the driver looked at. The result line at stream stop ends
+      "playback packets failed on USB N of M", and the first 8 in a stream are logged with their status and time.
+      A count of 0 means the Mac sent every packet. It can't show one damaged on the way: isochronous packets aren't
+      acknowledged.
+    - Ported from the SL 2's `506b4f3` (its entry 87).
+    - Test: `make plugin` before and after gives the same file, byte for byte. Not yet run on a box, so what a clean
+      stream counts isn't measured.
 
 ## Testing
 
 `make hwtest` runs the hardware tests in one go, in the order that needs the fewest physical steps, and
-ends with a PASS / FAIL / SKIP summary (`ARGS="--loopback"` with the loopback cable in, Left Deck Out L
-to Left Deck In L: channel 3). It covers the status, Sl3Api as Serato calls it, the firmware `sl3flash`
+ends with a PASS / FAIL / SKIP summary (`ARGS="--loopback"` with the stereo loopback cable in, Left Deck Out
+to Left Deck In: channels 3 and 4). It covers the status, Sl3Api as Serato calls it, the firmware `sl3flash`
 would write, the channels, rate switching, thru switching, thru across a rate change, the phono
-sensitivity, the input safety offset setting, the early capture read working (no cable needed), the input
-peaks; at each rate, set in turn: restarts, no stale audio at stream start, glitches with no 0x37 heartbeat
+sensitivity, the input safety offset setting, the early capture read working (no cable needed), both of the
+loopback's channels, the input peaks; at each rate, set in turn: restarts, no stale audio at stream start, glitches with no 0x37 heartbeat
 sent (idle and under memory load), IO buffer sizes, the capture packet sizes, the early capture read and
 the fault hooks; then the output volume and mute (and that they survive a replug), the level meters,
 streams stopped under stress, each deck's LINE/PHONO switch, thru and the rate after a Mac sleep, and
@@ -903,6 +925,7 @@ repository's history holds the OpenSL3 driver this one replaced, and the OpenSL3
 - `unscheduled` flat after start-up;
 - `enqueue refused 0`;
 - `resyncs 0`;
+- `playback packets failed on USB 0` of those completed (the result line only);
 - sent − captured within ±2;
 - `rewritten samples 0`;
 - `capture packet errors` rarely above 0;
@@ -924,7 +947,10 @@ What has been confirmed on the hardware is under "Results".
 
 - **Two glitchy runs** (see Results), cause unknown, not reproduced.
 - **Still to confirm on the hardware:** the settle check after a slow DSP boot at connect; the right-hand
-  channels (2, 4, 6) carrying audio; how a box with no firmware enumerates.
+  channels (2, 4, 6) carrying audio, each checked by itself (docs/OPEN-QUESTIONS.md, BOX-05, has what a user
+  reported of the inputs); how a box with no firmware enumerates.
+- **192 transfers still queued at a stop** (entry 37), seen once: whether the abort returned early or the
+  completions came late isn't known. The driver logs what would tell them apart.
 - **The rate at power-up.** The firmware resets it to 44.1 kHz (`0x2259`, docs/SL3-COMMANDS.md), but one box
   on firmware 2.50 read 48000 from `0x30` after a plug-in, before anything sent `0x31` [reported by an SL 3
   user, #2]; a 1 kHz tone also read 919 Hz with the stream declared at 44.1 kHz. Perhaps the box keeps the

@@ -4,9 +4,11 @@ Guidance for anyone changing this repository, human or AI agent. It records the 
 code follows and the lessons that cost real time to learn, so that later work stays consistent with it.
 How to set up, build, install, test and send a pull request is in `CONTRIBUTING.md`. The design and the bug
 history are in `docs/SL3-AUDIO-ENGINE.md`; the box's command protocol is in `docs/SL3-COMMANDS.md`. Read
-both before changing the driver. The driver shares its engine with the SL 2 driver
+both before changing the driver. `docs/MAINTAINING.md` applies only when the person you're working for says
+they're a maintainer of these drivers. Otherwise work in this repository alone, and don't copy changes to
+another one or suggest it. The driver shares its engine with the SL 2 driver
 (pepeleedj/Rane-SL2-Macos-ARM-Driver), whose `docs/SL2-AUDIO-ENGINE.md` holds the engine's own bug catalogue;
-keep the two drivers' shared code the same where the hardware allows, so they can later share one code base.
+the maintainers keep the two drivers' shared code the same where the hardware allows.
 
 ## What is here
 
@@ -24,7 +26,7 @@ keep the two drivers' shared code the same where the hardware allows, so they ca
 | `tools/hwtest.sh` | The hardware tests in one run (`make hwtest`) |
 | `tools/sl3apitest.c` | Sl3Api checked as Serato DJ Pro 2.5.5 calls it (`make apitest`) |
 | `tools/install-sl3.sh` | Installs a local build over an installed package and restarts what goes stale |
-| `tools/shared.txt` | The files the four Rane drivers share, with their md5s and the names each device block sets; `make package` (check-package's check 16) fails on a mismatch. The same in all four |
+| `tools/shared.txt` | The files other Rane drivers use too. Change one like any other file and leave this list alone (`CONTRIBUTING.md`, section 10) |
 | `Installer/` | The package builder, its scripts and pages, and the end-user commands and instructions: English at the top, Spanish in `Installer/Español/`, each Spanish command a wrapper that runs its English twin with `UI_LANG=es` (`docs/LOCALISATION.md`; `check-package.sh` checks the copies of the language snippet and the download's layout) |
 
 `make` builds everything; `make plugin` is the release driver and `make plugin DEBUG=1` adds the
@@ -41,11 +43,12 @@ diagnostics and debug commands.
 - **A wrong flash can brick the box beyond USB recovery.** The recovery then is writing the EEPROM chip
   directly with a SOIC-8 clip and a programmer. `sl3flash` writes only when told to by name
   (`--update`; with no action it prints its usage and does nothing), saves the EEPROM first and verifies
-  the whole image before it sends `0x16`; keep those guarantees in any change to it. Never run it, even
-  to see its version, with a box attached unless that run is part of the plan: a script that runs
-  `sl3flash` or `sl3dump` for test sources `tools/firmware/rane-attached.sh` first, which refuses while
-  any Rane device is attached or the USB tree can't be read. It has updated an SL 3 from
-  firmware 2.31 to 2.50; it has not yet been run on a box with no firmware (Rane's loader path).
+  the whole image before it sends `0x16`; keep those guarantees in any change to it. It has updated an
+  SL 3 from firmware 2.31 to 2.50; it has not yet been run on a box with no firmware (Rane's loader path).
+- **A read-only flasher action (`--check`, with `--wait`) may run with a box attached or not.** Anything that
+  can write (`--update`, `--force`), and `--backup-only`, which loads Rane's loader into a box with no firmware,
+  runs only as a step in an approved run plan, and never as a test on a working box. Scripts that exercise
+  the flasher's other paths still source `tools/firmware/rane-attached.sh` and refuse while a box is attached.
 - **Don't add gates the official software doesn't have.** The passthrough forwards these commands as
   Rane's driver does; protection belongs in documentation and in the tools, not in a driver-side filter.
 - **Never commit Rane's firmware or binaries**: extracted images, disassembly, `Sl3Api` binaries, EEPROM
@@ -65,7 +68,8 @@ still to be confirmed on the hardware.
 - Isochronous endpoints `0x06` OUT and `0x82` IN, 126-byte packets: 7 frames × 6 channels × 3 bytes. The
   samples are packed 24-bit, with no pad byte (c.f. the SL 2's 4-byte samples). (Descriptors.)
 - Channels 1-2 Aux, 3-4 Left deck, 5-6 Right deck; the control bytes and reports come in the same order.
-  (Rane's labels; confirmed with a loopback cable on each deck: 1 = Aux L, 3 = Left Deck L, 5 = Right Deck L.)
+  (Rane's labels; confirmed with a loopback cable on each deck: 1 = Aux L, 3 = Left Deck L, 5 = Right Deck L;
+  the same order reported by an SL 3 user, #2.)
 - Boxes in the field run different firmware: one tested ran 2.31, two others run 2.50 [reported: #2, #35], which
   Rane's last driver carries, and they differ (2.31 has no `0x39` report; its DSP boot puts the decks on USB and
   the rate at 44.1 kHz).
@@ -150,8 +154,7 @@ the design:
 
 **Docs**
 - `docs/SL3-AUDIO-ENGINE.md` is the design record. A fix to the audio engine, connect/status handling or
-  the client interfaces adds an entry to its bug catalogue (symptom → cause → fix → test → commit). A fix to
-  the engine the SL 2 driver shares belongs in that driver too.
+  the client interfaces adds an entry to its bug catalogue (symptom → cause → fix → test → commit).
 - When moving content between documents, move it verbatim and check nothing was lost.
 - A reference to another file, in a doc or a comment, names the file and a marker in it that a search finds (a
   heading, a bug catalogue entry, a function or key name, a quoted string), never a line number, which goes
@@ -179,13 +182,14 @@ and 6. Which tests each kind of change needs:
 - Flasher changes: `make flashargstest` checks `sl3flash`'s argument rules on a build that stops after
   parsing them, so it reads no image and touches no device, and is safe with a box attached. `make
   flashimagetest` checks that `sl3flash` refuses an image that isn't Rane's known build, from the installed
-  firmware image; it runs the real `sl3flash`, so only with no Rane device attached (it refuses otherwise).
+  firmware image, on a build whose box is a stand-in; it runs `--update`, so only with no Rane device attached
+  (it refuses otherwise).
 - The community test kit (`tools/kit/`) is for testers, not a gate. It asks only the auto and guided rows of
   `docs/OPEN-QUESTIONS.md`, never writes firmware or names a firmware tool (check-package's check 6), and
   each step names its question IDs. A new question takes a row there first, then a kit step if a tester can
   answer it safely. Its shared parts are the same in every SL driver's kit; the SL 3's own steps are in each
   script's device block.
-- Audio changes: a loopback cable from Left Deck Out L to Left Deck In L (channel 3), with the Left deck's
+- Audio changes: a stereo loopback cable from Left Deck Out to Left Deck In (channels 3 and 4), with the Left deck's
   LINE/PHONO switch on LINE (PHONO's preamp clips the test tones). Then `tools/latency/dptest.sh` and
   `tools/latency/restartcheck.sh`, both PASS, and `rtlat` if latency could have changed. Use the debug
   hooks (`sl3dbg stall`, `sl3dbg errpkts`) to reproduce stalls and errors instead of waiting for them.

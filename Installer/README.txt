@@ -106,6 +106,7 @@ macOS 12 to 14: right-click the command -> Open, then Open.
 - tools/kit                    -> The test kit and the diagnostic that
                                   Test-Kit.command and
                                   Diagnostic-Capture.command run.
+- tools/device.sh              -> The SL3's details, which they read.
 
 
 3. HOW TO INSTALL IT ON ANY MAC
