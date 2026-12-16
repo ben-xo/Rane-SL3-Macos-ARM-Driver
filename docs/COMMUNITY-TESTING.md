@@ -14,7 +14,7 @@ tones.
 |---|---|---|
 | Does it work on your Mac, your macOS and your USB ports and hubs? | Tested on two SL 3s so far, on two Macs | everyone |
 | Does audio come out of the SL 3? | The basics, on a box other than ours | everyone |
-| Is the SL 3's power supply plugged in, and what does the box report for it ("Ext. Power")? | The box powers up with its decks on thru or on USB by it. Two boxes with no power supply connected reported 0, and one of them 1 with it plugged in | everyone |
+| Is the SL 3's power supply plugged in, and what does the box report for it ("Ext. Power")? | The box powers up with its decks on thru or on USB by it. Two boxes with no power supply connected reported none, and one of them reported it when it was plugged in | everyone |
 | Which firmware does your SL 3 run? | Boxes run 2.31 or 2.50 that we know of | everyone (automatic) |
 | Does Serato DJ Pro 2.5.5 play through the SL 3 without the driver missing any capture? | Now and then a millisecond goes missing, and we don't yet know why | Serato DJ Pro 2.5.5 users |
 | Was the installer in your Mac's language? | It was on two Macs so far, one in Spanish and one in English | everyone |
@@ -101,8 +101,8 @@ names, or network details. Read the files before you attach them: they are plain
 - An answer becomes a [measured] fact where the question's "Used in" column says, with the configuration from
   the summary, and the question moves to "Answered" there. One tester's answer settles a question about their
   box; "every box" questions (USB-03, FW-01) need several.
-- BOX-01 pairs the tester's answer about the power supply with the box's "Ext. Power": 1 with the supply
-  plugged in and 0 without says PD4 is the supply's sense, as the firmware suggests.
+- BOX-01 pairs the tester's answer about the power supply with the box's "Ext. Power": yes with the supply
+  plugged in and no without (1 and 0 from `sl3panel` 1.4.4 and earlier) says PD4 is the supply's sense, as the firmware suggests.
 - SERATO-01: the capture gaps are the driver's "ms not captured" lines while Serato played, with the time it
   played. A box on firmware 2.31 shows in `auto.status`: its own log lines are in the diagnostic.
 - The stream and the tone need the driver and `sl3panel` of 1.4.4 or later (`sl3panel stream`): with an older

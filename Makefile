@@ -80,12 +80,15 @@ mixtest:
 	@T=$$(mktemp -d) && $(CC) -O2 -Wall -Werror -Iplugin tools/test-mix.c -o $$T/test-mix && $$T/test-mix; rc=$$?; rm -rf $$T; exit $$rc
 
 # paneltest: on the panel's own code with CoreAudio's calls replaced, so no box is needed: `sl3panel stream` shows a
-# NaN at an input wherever it is in a buffer, which hwtest's "input peaks" relies on (tools/test-panel-peaks.m), and
-# `sl3panel watch` names what each of the box's reports says (tools/test-panel-watch.m)
+# NaN at an input wherever it is in a buffer, which hwtest's "input peaks" relies on (tools/test-panel-peaks.m); each
+# command's output and exit status (tools/test-panel-commands.m); and `sl3panel watch` names what each of the box's
+# reports says (tools/test-panel-watch.m)
 paneltest:
 	@mkdir -p build
 	$(CC) $(CFLAGS) -framework Foundation -framework CoreAudio -framework IOKit -Iplugin -Itools tools/test-panel-peaks.m tools/SL3Passthrough.m -o build/test-panel-peaks
 	build/test-panel-peaks
+	$(CC) $(CFLAGS) -framework Foundation -framework CoreAudio -framework IOKit -Iplugin -Itools tools/test-panel-commands.m -o build/test-panel-commands
+	build/test-panel-commands
 	$(CC) $(CFLAGS) -framework Foundation -framework CoreAudio -framework IOKit -Iplugin -Itools tools/test-panel-watch.m -o build/test-panel-watch
 	build/test-panel-watch
 

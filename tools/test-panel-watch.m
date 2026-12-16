@@ -27,7 +27,8 @@ static const Batch *t_batches;
 static int t_nbatch, t_at;
 static int t_wrote;                                  /* commands that aren't a read */
 
-AudioObjectID t_find(void) { return 1; }
+static bool t_gone;
+AudioObjectID t_find(void) { return t_gone ? kAudioObjectUnknown : 1; }
 bool t_set(AudioObjectID d, uint8_t f, uint8_t n, const uint8_t *v) { (void)d; (void)f; (void)n; (void)v; t_wrote++; return false; }
 bool t_rate(AudioObjectID d, unsigned *hz) { (void)d; *hz = 48000; return true; }
 bool t_version(AudioObjectID d, uint8_t *maj, uint8_t *min) { (void)d; *maj = 2; *min = t_minor; return t_answers; }
@@ -46,7 +47,7 @@ static OSStatus t_get(AudioObjectID o, const AudioObjectPropertyAddress *a, UInt
     static const Batch none = { 0 };
     const Batch *b = t_at > 0 && t_at <= t_nbatch ? &t_batches[t_at - 1] : &none;
     t_at++;
-    if (b->n < 0) return -1;
+    if (b->n < 0) { t_gone = true; return -1; }
     CFMutableDataRef m = CFDataCreateMutable(NULL, 0);
     for (int i = 0; i < b->n; i++) {
         uint8_t full[SL3_REPORT] = { 0 };
@@ -60,7 +61,7 @@ static OSStatus t_get(AudioObjectID o, const AudioObjectPropertyAddress *a, UInt
 static int t_bad;
 /* watch() with these batches: its lines but for the first, the times taken off, must be `want`, and its exit status `rc`. */
 static void expect(const char *what, const Batch *b, int n, int rc, const char *want) {
-    t_batches = b; t_nbatch = n; t_at = 0; t_wrote = 0;
+    t_batches = b; t_nbatch = n; t_at = 0; t_wrote = 0; t_gone = false;
     fflush(stdout);
     int out = dup(1);
     FILE *f = tmpfile();
@@ -99,32 +100,32 @@ int main(void) {
         { 1, { { 0x77, 1, 2 } } },
     };
     expect("firmware 2.50", all, 8, 0,
-        "external power off  switches: AUX LINE, LEFT LINE, RIGHT PHONO  outputs: AUX thru, LEFT thru, RIGHT thru  overload: none\n"
-        "39 00 00 00 03 01 01 01 00        external power off  outputs: AUX USB audio (was thru), LEFT USB audio (was thru), RIGHT USB audio (was thru)\n"
-        "39 00 00 00 03 01 01 01 01        external power ON (was off)  outputs: AUX USB audio, LEFT USB audio, RIGHT USB audio\n"
+        "power supply out  switches: AUX LINE, LEFT LINE, RIGHT PHONO  outputs: AUX thru, LEFT thru, RIGHT thru  overload: none\n"
+        "39 00 00 00 03 01 01 01 00        power supply out  outputs: AUX USB audio (was thru), LEFT USB audio (was thru), RIGHT USB audio (was thru)\n"
+        "39 00 00 00 03 01 01 01 01        power supply in (was out)  outputs: AUX USB audio, LEFT USB audio, RIGHT USB audio\n"
         "38 00 00 00 02 01 00 01           switches: AUX PHONO (was LINE), LEFT LINE, RIGHT PHONO\n"
         "38 00 00 00 02 00 00 01           switches: AUX LINE (was PHONO), LEFT LINE, RIGHT PHONO\n"
         "34 00 00 00 01 00 00 01 00 00 01  overload: flag 3, flag 6\n"
         "34 00 00 00 01 00 00 00 00 00 00  overload: none\n"
-        "39 00 00 00 03 01 00 00 00        external power off (was ON)  outputs: AUX USB audio, LEFT thru (was USB audio), RIGHT thru (was USB audio)\n"
+        "39 00 00 00 03 01 00 00 00        power supply out (was in)  outputs: AUX USB audio, LEFT thru (was USB audio), RIGHT thru (was USB audio)\n"
         "4F 00 00 00 00 00 AC 44           sample rate changed: 44100 Hz\n"
         "77 01 02 00 00 00 00 00 00 00 00 00 00 00 00 00  report type 77: NOT A KNOWN SL 3 REPORT\n");
-    /* 2.31, the supply already in: the power is read once, and a line says no report will come for it. */
+    /* 2.31, the supply already in: its state is read once, and a line says no report will come for the supply. */
     t_minor = 31; t_c[2] = 0; t_c[8] = t_c[14] = t_c[20] = t_c[21] = 1; t_over[2] = 1;
     expect("firmware 2.31", NULL, 0, 0,
-        "external power ON  switches: AUX LINE, LEFT LINE, RIGHT LINE  outputs: AUX USB audio, LEFT USB audio, RIGHT USB audio  overload: flag 3\n"
-        "This box runs firmware 2.31: no report will come for its power supply or its outputs (sl3panel status reads them).\n");
+        "power supply in  switches: AUX LINE, LEFT LINE, RIGHT LINE  outputs: AUX USB audio, LEFT USB audio, RIGHT USB audio  overload: flag 3\n"
+        "This box runs firmware 2.31, which doesn't report its power supply or thru: \"sl3panel status\" shows those.\n");
     /* No answer to the first reads: nothing is made up, and the first report has no "was". */
     t_answers = false;
     expect("no answer", all + 1, 1, 0,
-        "(the box did not answer)\n"
-        "39 00 00 00 03 01 01 01 01        external power ON  outputs: AUX USB audio, LEFT USB audio, RIGHT USB audio\n");
+        "(the box did not take the request for its state)\n"
+        "39 00 00 00 03 01 01 01 01        power supply in  outputs: AUX USB audio, LEFT USB audio, RIGHT USB audio\n");
     /* The box leaves USB: it says so and stops. */
     t_answers = true; t_minor = 50; t_over[2] = 0;
     static const Batch gone[] = { { -1 } };
     expect("the box leaves", gone, 1, 3,
-        "external power ON  switches: AUX LINE, LEFT LINE, RIGHT LINE  outputs: AUX USB audio, LEFT USB audio, RIGHT USB audio  overload: none\n"
-        "the SL 3 left USB: stopped.\n");
+        "power supply in  switches: AUX LINE, LEFT LINE, RIGHT LINE  outputs: AUX USB audio, LEFT USB audio, RIGHT USB audio  overload: none\n"
+        "Stopped at 0.0 s: the SL 3 went away.\n");
     if (t_bad) { printf("test-panel-watch: FAIL (%d of 4 cases)\n", t_bad); return 1; }
     printf("test-panel-watch: PASS (4 cases: each kind of report, firmware 2.31, no answer, the box leaving)\n");
     return 0;

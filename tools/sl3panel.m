@@ -5,17 +5,8 @@
  * Works while CoreAudio / Serato is streaming: everything goes through the SL3Device HAL plug-in
  * ('sl3s' status, 'sl3h' commands, 'sl3q' the box's reports, 'sl3i' input safety offset), which holds the box.
  *
- *   sl3panel [status]                    the box's and the driver's state
- *   sl3panel usb|thru [aux|left|right]   each deck's (or one deck's) output: USB audio or analogue thru
- *   sl3panel sens aux|left|right <mV>    a deck's phono sensitivity, 2.5-10 mV in 0.5 mV steps
- *                                        (kept in the box's EEPROM, as Rane's control panel does)
- *   sl3panel sr 44100|48000              the sample rate (through CoreAudio, so the HAL follows)
- *   sl3panel safety [ms]                 the input safety offset setting
- *   sl3panel watch [seconds]             the box's reports as they arrive (default 60 s), after its state now
- *   sl3panel stream [seconds] [aux|left|right]
- *                                        stream for that long (default 10 s): silence, or a quiet tone on one
- *                                        of the box's outputs (printed AUX, LEFT, RIGHT); each input's peak
- *                                        every second
+ * Its commands and exit statuses are HELP, below: the same set in the SL 2's and SL 4's panels, but for what a box
+ * has. What was typed is checked before anything looks for a box, so wrong usage is 2 with or without one.
  */
 #import <Foundation/Foundation.h>
 #import <CoreAudio/CoreAudio.h>
@@ -52,6 +43,42 @@ static const char *const kDeckLabels[3] = { "Aux       ", "Left Deck ", "Right D
 
 #include "SL3Status.h"   /* the driver's status packet ('sl3s') */
 
+static const char HELP[] =
+    "sl3panel: the Rane SL 3's status and controls. It works while Serato or any other app is using the box.\n"
+    "\n"
+    "Usage: sl3panel [command]\n"
+    "\n"
+    "  status                    Show the SL 3's and the driver's state. Also what you get with no command.\n"
+    "  rate [44100|48000]        Show the sample rate, or set it. \"sr\" is the same.\n"
+    "  usb [aux|left|right]      Play the computer through a deck's output (USB audio). All three decks if none is given.\n"
+    "  thru [aux|left|right]     Play a deck's input straight through its output (analogue thru). All three if none is given.\n"
+    "  sens [aux|left|right] [mV]\n"
+    "                            Show a deck's phono sensitivity, or set it: 2.5 to 10 mV, in steps of 0.5. The SL 3\n"
+    "                            remembers it. Shows all three decks if none is given.\n"
+    "  watch [seconds]           Show what the SL 3 reports as it happens: thru, the LINE/PHONO switches, overload, the\n"
+    "                            power supply, the sample rate. 60 seconds if none are given. On firmware 2.31, not\n"
+    "                            thru or the power supply: \"status\" shows those.\n"
+    "  stream [seconds] [aux|left|right]\n"
+    "                            Play silence, or a quiet tone on one deck, and show each deck's input level every\n"
+    "                            second. 10 seconds if none are given.\n"
+    "  safety [ms]               Show the input safety offset, or set it: 0.5 to 20 ms, while nothing is playing.\n"
+    "  --version                 Show this tool's version.\n"
+    "  --help                    Show this.\n"
+    "\n"
+    "Exit status: 0 it worked; 1 no SL 3, no driver, or the SL 3 didn't do it; 2 wrong usage; 3 the SL 3 went away,\n"
+    "or its sample rate changed during \"stream\".\n";
+/* What was typed wasn't a command: what is wrong with it, ending in the word at fault, in a line. */
+static int wrong(const char *what, const char *arg) {
+    fprintf(stderr, "sl3panel: %s \"%s\". \"sl3panel --help\" lists the commands.\n", what, arg);
+    return 2;
+}
+/* A number, the whole argument, above 0 and at most max; 0 if it isn't one. */
+static double number(const char *arg, double max) {
+    char *end;
+    double v = strtod(arg, &end);
+    return end != arg && *end == 0 && v > 0 && v <= max ? v : 0;
+}
+
 /* An SL 3 is in the USB registry. The driver only lists its device while a box is attached, so this
    tells "no box" from "driver not loaded". */
 static bool sl3_on_usb(void) {
@@ -70,18 +97,19 @@ static bool sl3_on_usb(void) {
 }
 
 static int deck_index(const char *name) {
-    for (int d = 0; d < 3; d++) if (strcmp(name, kDeckNames[d]) == 0) return d;
+    for (int d = 0; d < 3; d++) if (strcasecmp(name, kDeckNames[d]) == 0) return d;
     return -1;
 }
 
-static void print_status(AudioObjectID dev) {
+/* The status, printed; false if the driver doesn't give one. */
+static bool print_status(AudioObjectID dev) {
     /* Read the driver's status ('sl3s'). */
     AudioObjectPropertyAddress a = { kSL3PropStatus, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
     CFDataRef d = NULL;
     UInt32 sz = sizeof(d);
     if (AudioObjectGetPropertyData(dev, &a, 0, NULL, &sz, &d) != noErr || !d) {
         printf("Error: Could not read SL 3 status from CoreAudio HAL.\n");
-        return;
+        return false;
     }
     SL3StatusPacket s;
     memset(&s, 0, sizeof s);
@@ -98,7 +126,7 @@ static void print_status(AudioObjectID dev) {
     if (s.boot_mode) {
         printf("  Firmware      : NOT RUNNING — the box needs its firmware restored\n");
         printf("==================================================\n");
-        return;
+        return true;
     }
     printf("  Streaming I/O : %s\n", s.streaming ? "ACTIVE" : "IDLE");
     printf("  Sample Rate   : %u Hz\n", s.sample_rate);
@@ -109,18 +137,18 @@ static void print_status(AudioObjectID dev) {
     printf("  USB Link      : %s\n", s.usb_state == 2 ? "high speed" : s.usb_state == 1 ? "FULL SPEED (no audio: use a USB 2.0 port)" : "?");
     /* The USB serial string, which is the same on every SL 3 (the box has no per-unit serial). */
     printf("  Serial Number : %s\n", s.serial[0] ? (const char *)s.serial : "N/A");
-    /* Ask the box for its control block: the phono sensitivities are only there, and its external-power input is
-       read as it is now. The driver's copy of that input is only as new as its last 0x39 report, and firmware 2.31
-       sends none, so it is for a box that doesn't answer. */
+    /* Ask the box for its control block: the phono sensitivities are only there, and whether its power supply is
+       plugged in is read as it is now (the driver's copy is only as new as the last 0x39 report, and firmware 2.31
+       sends none). */
     uint8_t c[SL3_CONTROLS_LEN];
     bool have_c = s.connected && sl3h_get_controls(dev, c);
+    printf("  Ext. Power    : %s\n", !have_c ? "not known" : c[CTL_EXT_POWER] ? "yes" : "no");
     for (int k = 0; k < 3; k++) {
         printf("  %s: %s  |  Mode: %-11s", kDeckLabels[k], s.phono[k] ? "PHONO" : "LINE ", s.thru[k] ? "ANALOG THRU" : "USB AUDIO");
         if (have_c) printf("  |  Phono sens: %.1f mV", 2.5 + 0.5 * c[CTL_SENSITIVITY(k)]);
         printf("\n");
     }
     printf("  Overload      : %u %u %u %u %u %u\n", s.overload[0], s.overload[1], s.overload[2], s.overload[3], s.overload[4], s.overload[5]);
-    printf("  Ext. Power    : %u\n", have_c ? c[CTL_EXT_POWER] : s.ext_power);
     printf("  Captured Frms : %llu\n", s.cap_frames);
     printf("  Playback Frms : %llu\n", s.play_frames);
     if (s.in_safety_us) {
@@ -130,22 +158,14 @@ static void print_status(AudioObjectID dev) {
         printf("  USB Hubs      : %u%s\n", s.hub_depth, s.hub_depth ? "" : " (connected directly)");
     }
     printf("==================================================\n");
-}
-
-static int usage(void) {
-    printf("Usage: sl3panel [status | usb [aux|left|right] | thru [aux|left|right] |\n"
-           "                sens aux|left|right <mV> | sr 44100|48000 | safety [ms] |\n"
-           "                watch [seconds] | stream [seconds] [aux|left|right]]\n"
-           "watch: an SL 3 on firmware 2.31 reports its LINE/PHONO switches and overload, but not its\n"
-           "       power supply or its decks' outputs. \"sl3panel status\" reads those at any time.\n");
-    return 2;
+    return true;
 }
 
 static const char *warn_on(void)  { return isatty(STDOUT_FILENO) ? "\033[31m" : ""; }
 static const char *warn_off(void) { return isatty(STDOUT_FILENO) ? "\033[0m" : ""; }
 
-/* This process's reports queued by the driver since its last read ('sl3q'), or NULL if the device can't be read:
-   the box has left. The first read registers this process and returns nothing: its queue starts then. */
+/* This process's reports queued by the driver since its last read ('sl3q'), or NULL. The first read
+   registers this process and returns nothing: its queue starts then. */
 static CFDataRef read_reports(AudioObjectID dev) {
     AudioObjectPropertyAddress a = { kSL3PropUnsolQueue, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
     CFDataRef d = NULL;
@@ -166,7 +186,7 @@ static void say_change(int *seen, int v, const char *off, const char *on) {
     if (*seen >= 0 && *seen != v) printf(" (was %s)", *seen ? on : off);
     *seen = v;
 }
-static void say_power(int v) { printf("external power "); say_change(&g_seen.power, v, "off", "ON"); printf("  "); }
+static void say_power(int v) { printf("power supply "); say_change(&g_seen.power, v, "out", "in"); printf("  "); }
 static void say_switches(const uint8_t *b) {
     printf("switches: ");
     for (int k = 0; k < 3; k++) { printf("%s ", kPrinted[k]); say_change(&g_seen.phono[k], b[k] != 0, "LINE", "PHONO"); printf(k < 2 ? ", " : "  "); }
@@ -207,39 +227,44 @@ static void print_report(const uint8_t *b) {
     fflush(stdout);
 }
 
-/* "watch [seconds]": read the box's state (0x32, the control bytes, and 0x35, the overload flags), then print every
-   report it sends, as it arrives. It only reads: neither command changes anything on the box. The driver passes on
-   report types 0x34, 0x38 and 0x39, and its own 0x4F; the box sends no others. It stops, exit status 3, if the box
-   leaves USB. */
+/* "watch [seconds]": the box's state, read from it (0x32, the control bytes, and 0x35, the overload flags: neither
+   changes anything on it), then every report it sends, as it arrives. 3 if the box goes. The driver passes on report
+   types 0x34, 0x38 and 0x39, and its own 0x4F; the box sends no others. */
 static int watch(AudioObjectID dev, double secs) {
+    setvbuf(stdout, NULL, _IOLBF, 0);
     memset(&g_seen, 0xFF, sizeof g_seen);   /* nothing known: every field -1 */
     CFDataRef first = read_reports(dev);   /* registers this process: its queue starts now */
     if (first) CFRelease(first);
-    printf("Watching the SL 3's reports for %.0f s (Ctrl-C to stop). First, its state, read from the box now:\n", secs);
+    printf("Watching the SL 3's reports for %.0f s (Ctrl-C to stop). First, its state now:\n", secs);
     uint8_t c[SL3_CONTROLS_LEN], req[SL3_REPORT] = { CMD_GET_OVERLOAD }, reply[SL3_REPORT], maj = 0, min = 0;
-    print_time();
     if (sl3h_get_controls(dev, c)) {
         const uint8_t out[3] = { c[CTL_SOURCE(0)], c[CTL_SOURCE(1)], c[CTL_SOURCE(2)] };
+        print_time();
         say_power(c[CTL_EXT_POWER] != 0);
         say_switches(c + CTL_LINE_PHONO(0));
         say_outputs(out);
-    } else printf("(the box did not answer)  ");
-    if (sl3h_command(dev, req, reply)) say_overload(reply + 5);
-    printf("\n");
+        if (sl3h_command(dev, req, reply)) say_overload(reply + 5);
+        printf("\n");
+    } else printf("(the box did not take the request for its state)\n");
     if (sl3h_version(dev, &maj, &min) && maj == 2 && min == 31)
-        printf("This box runs firmware 2.31: no report will come for its power supply or its outputs (sl3panel status reads them).\n");
-    fflush(stdout);
+        printf("This box runs firmware 2.31, which doesn't report its power supply or thru: \"sl3panel status\" shows those.\n");
     struct timeval t0, t;
     gettimeofday(&t0, NULL);
-    do {
+    int turn = 0;
+    for (double elapsed = 0; elapsed < secs; turn++) {
         CFDataRef d = read_reports(dev);
-        if (!d) { print_time(); printf("the SL 3 left USB: stopped.\n"); return 3; }
-        const uint8_t *p = CFDataGetBytePtr(d);
-        for (CFIndex i = 0; i + SL3_REPORT <= CFDataGetLength(d); i += SL3_REPORT) print_report(p + i);
-        CFRelease(d);
+        if (d) {
+            const uint8_t *p = CFDataGetBytePtr(d);
+            for (CFIndex i = 0; i + SL3_REPORT <= CFDataGetLength(d); i += SL3_REPORT) print_report(p + i);
+            CFRelease(d);
+        }
         usleep(10000);
         gettimeofday(&t, NULL);
-    } while ((double)(t.tv_sec - t0.tv_sec) + (t.tv_usec - t0.tv_usec) / 1e6 < secs);
+        elapsed = (double)(t.tv_sec - t0.tv_sec) + (t.tv_usec - t0.tv_usec) / 1e6;
+        /* The driver takes its device off the list as the box goes, so this one isn't found any more. Looked for every
+           0.2 s, and at once if it gives no reports. */
+        if ((!d || turn % 20 == 19) && sl3h_find_device() != dev) { printf("Stopped at %.1f s: the SL 3 went away.\n", elapsed); return 3; }
+    }
     return 0;
 }
 
@@ -359,7 +384,7 @@ static int stream(AudioObjectID dev, double secs, int pair) {
     signal(SIGINT, stream_on_signal);
     signal(SIGTERM, stream_on_signal);
     if (pair >= 0)
-        printf("Streaming for %g s at %.0f Hz: a quiet tone (%.0f Hz, %.0f dBFS) on output %s; each input's peak every second.\n",
+        printf("Streaming for %g s at %.0f Hz: a quiet tone (%.0f Hz, %.0f dBFS) on the %s output; each input's peak every second.\n",
                secs, hz, STREAM_TONE_HZ, STREAM_TONE_DBFS, pair_name(pair));
     else
         printf("Streaming silence for %g s at %.0f Hz; each input's peak every second.\n", secs, hz);
@@ -405,12 +430,129 @@ static int stream(AudioObjectID dev, double secs, int pair) {
     return rc;
 }
 
+/* A deck's number from its name, or -1 for all three where none is given; false if the name isn't a deck's. */
+static bool deck_arg(int argc, const char *argv[], int *deck) {
+    *deck = argc >= 3 ? deck_index(argv[2]) : -1;
+    return argc < 3 || *deck >= 0;
+}
+
+static const char *const kDeckSaid[3] = { "Aux", "the Left Deck", "the Right Deck" };
+
+/* "usb" and "thru" [aux|left|right]: each deck's output source byte, 1 = USB audio, 0 = analogue thru. */
+static int set_thru(AudioObjectID dev, bool thru, int deck) {
+    uint8_t v = thru ? 0 : 1;
+    for (int d = 0; d < 3; d++) {
+        if (deck >= 0 && d != deck) continue;
+        if (!sl3h_set_controls(dev, CTL_SOURCE(d), 1, &v)) {
+            printf("The SL 3 didn't answer: %s may not have changed.\n", kDeckSaid[d]);
+            return 1;
+        }
+    }
+    printf("%s on %s.\n", thru ? "Analogue thru" : "USB audio", deck < 0 ? "all three decks" : kDeckSaid[deck]);
+    return 0;
+}
+
+/* "sens [aux|left|right] [mV]": the phono sensitivities, or a new one for a deck (0-15 for 2.5-10 mV, kept in the box's
+   EEPROM, as Rane's control panel does), then what the box has. */
+static int sens(AudioObjectID dev, int deck, double mv) {
+    uint8_t c[SL3_CONTROLS_LEN], v = (uint8_t)lround((mv - 2.5) / 0.5);
+    if (mv && !sl3h_set_controls(dev, CTL_SENSITIVITY(deck), 1, &v)) {
+        printf("The SL 3 didn't answer: %s may not have changed.\n", kDeckSaid[deck]);
+        return 1;
+    }
+    if (!sl3h_get_controls(dev, c)) { printf("The SL 3 didn't answer.\n"); return 1; }
+    if (mv && c[CTL_SENSITIVITY(deck)] != v) {
+        printf("The phono sensitivity wasn't changed: it is %.1f mV on %s.\n", 2.5 + 0.5 * c[CTL_SENSITIVITY(deck)], kDeckSaid[deck]);
+        return 1;
+    }
+    for (int d = 0; d < 3; d++)
+        if (deck < 0 || d == deck) printf("Phono sensitivity: %.1f mV on %s\n", 2.5 + 0.5 * c[CTL_SENSITIVITY(d)], kDeckSaid[d]);
+    return 0;
+}
+
+/* "rate [44100|48000]": the rate, or a new one through CoreAudio, which changes the box's with it. Setting it is done
+   once CoreAudio says so, within 3 s. */
+static int rate(AudioObjectID dev, double want) {
+    if (want) {
+        AudioObjectPropertyAddress a = { kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
+        OSStatus e = AudioObjectSetPropertyData(dev, &a, 0, NULL, sizeof want, &want);
+        for (int i = 0; !e && stream_rate(dev) != want && i < 60; i++) usleep(50000);
+        if (e || stream_rate(dev) != want) {
+            printf("The sample rate wasn't changed: it is %.0f Hz.\n", stream_rate(dev));
+            return 1;
+        }
+    }
+    printf("Sample rate: %.0f Hz\n", stream_rate(dev));
+    return 0;
+}
+
+/* "safety [ms]": the input safety offset setting. The driver takes it only with nothing streaming, and sets the
+   device up again with it (about half a second). */
+static int safety(AudioObjectID dev, double ms) {
+    AudioObjectPropertyAddress a = { kSL3PropInSafety, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
+    CFNumberRef n = NULL;
+    int us = (int)lround(ms * 1000.0);
+    if (us) {
+        n = CFNumberCreate(NULL, kCFNumberIntType, &us);
+        OSStatus e = AudioObjectSetPropertyData(dev, &a, 0, NULL, sizeof n, &n);
+        CFRelease(n);
+        if (e) {
+            printf("Refused (error %d): the setting must be 0.5 to 20 ms, with nothing streaming.\n", (int)e);
+            return 1;
+        }
+    } else {
+        UInt32 sz = sizeof n;
+        if (AudioObjectGetPropertyData(dev, &a, 0, NULL, &sz, &n) || !n) {
+            printf("This driver has no input safety offset setting.\n");
+            return 1;
+        }
+        CFNumberGetValue(n, kCFNumberIntType, &us);
+        CFRelease(n);
+    }
+    printf("Input safety offset setting: %g ms.\n", us / 1000.0);
+    return 0;
+}
+
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
-        if (argc >= 2 && (strcmp(argv[1], "--version") == 0 || strcmp(argv[1], "-v") == 0)) {
+        /* What was typed, checked whole before anything looks for a box. */
+        const char *cmd = argc < 2 ? "status" : argv[1];
+        enum { STATUS, RATE, USB, THRU, SENS, WATCH, STREAM, SAFETY } what;
+        double value = 0;   /* the rate, the mV, the seconds or the ms given; 0: none */
+        int deck = -1, most = 2;
+        if (!strcmp(cmd, "--version") || !strcmp(cmd, "-v")) {
+            if (argc > 2) return wrong("it takes no", argv[2]);
             printf("sl3panel %s\n", SL3_VERSION);
             return 0;
         }
+        if (!strcmp(cmd, "--help") || !strcmp(cmd, "-h") || !strcmp(cmd, "help")) { fputs(HELP, stdout); return 0; }
+        if (!strcmp(cmd, "status")) what = STATUS;
+        else if (!strcmp(cmd, "rate") || !strcmp(cmd, "sr")) {
+            what = RATE; most = 3;
+            if (argc >= 3 && (value = number(argv[2], 48000)) != 44100 && value != 48000) return wrong("the rate is 44100 or 48000, not", argv[2]);
+        } else if (!strcmp(cmd, "usb") || !strcmp(cmd, "thru")) {
+            what = cmd[0] == 'u' ? USB : THRU; most = 3;
+            if (!deck_arg(argc, argv, &deck)) return wrong("the deck is aux, left or right, not", argv[2]);
+        } else if (!strcmp(cmd, "sens")) {
+            what = SENS; most = 4;
+            if (!deck_arg(argc, argv, &deck)) return wrong("the deck is aux, left or right, not", argv[2]);
+            if (argc >= 4 && ((value = number(argv[3], 10)) < 2.5 || value * 2 != floor(value * 2)))
+                return wrong("the sensitivity is 2.5 to 10 mV, in steps of 0.5, not", argv[3]);
+        } else if (!strcmp(cmd, "watch")) {
+            what = WATCH; most = 3;
+            value = argc >= 3 ? number(argv[2], 86400) : 60;
+            if (!value) return wrong("the seconds are a number, up to 86400, not", argv[2]);
+        } else if (!strcmp(cmd, "stream")) {
+            what = STREAM; most = 4;
+            value = argc >= 3 ? number(argv[2], 3600) : 10;
+            if (!value) return wrong("the seconds are a number, up to 3600, not", argv[2]);
+            if (argc >= 4 && (deck = deck_index(argv[3])) < 0) return wrong("the deck is aux, left or right, not", argv[3]);
+        } else if (!strcmp(cmd, "safety")) {
+            what = SAFETY; most = 3;
+            if (argc >= 3 && (value = number(argv[2], 20)) < 0.5) return wrong("the offset is 0.5 to 20 ms, not", argv[2]);
+        } else return wrong("there is no command", cmd);
+        if (argc > most) return wrong("it takes no", argv[most]);
+
         /* No box on USB: say so before any CoreAudio call, so a run with no box never waits on coreaudiod
            or adds to its load (a slow or flooded coreaudiod can hold a client's first call for minutes). */
         if (!sl3_on_usb()) {
@@ -423,84 +565,15 @@ int main(int argc, const char *argv[]) {
             printf("Error: an SL 3 is connected, but the SL 3 CoreAudio driver is not loaded in coreaudiod.\n");
             return 1;
         }
-        /* No command, or "status": print the status. */
-        if (argc < 2 || strcmp(argv[1], "status") == 0) {
-            print_status(dev);
-            return 0;
-        }
-        /* "usb" / "thru" [deck]: each deck's output source byte (1 = USB audio, 0 = analogue thru). */
-        if (strcmp(argv[1], "usb") == 0 || strcmp(argv[1], "thru") == 0) {
-            int only = argc >= 3 ? deck_index(argv[2]) : -1;
-            if (argc >= 3 && only < 0) return usage();
-            uint8_t v = strcmp(argv[1], "usb") == 0 ? 1 : 0;
-            for (int k = 0; k < 3; k++) {
-                if (only >= 0 && k != only) continue;
-                if (!sl3h_set_controls(dev, CTL_SOURCE(k), 1, &v)) { printf("Error: the box did not answer.\n"); return 1; }
-                printf("%s: %s\n", kDeckLabels[k], v ? "USB audio" : "analogue thru");
-            }
-        /* "sens" deck mV: the phono sensitivity, 0-15 for 2.5-10 mV. */
-        } else if (strcmp(argv[1], "sens") == 0 && argc >= 4) {
-            int k = deck_index(argv[2]);
-            double mv = atof(argv[3]);
-            int step = (int)lround((mv - 2.5) / 0.5);
-            if (k < 0 || step < 0 || step > 15) return usage();
-            uint8_t v = (uint8_t)step;
-            if (!sl3h_set_controls(dev, CTL_SENSITIVITY(k), 1, &v)) { printf("Error: the box did not answer.\n"); return 1; }
-            printf("%s: phono sensitivity %.1f mV\n", kDeckLabels[k], 2.5 + 0.5 * step);
-        /* "sr": set the rate through CoreAudio, which changes the box's rate with it. */
-        } else if (strcmp(argv[1], "sr") == 0 && argc >= 3) {
-            Float64 sr = atof(argv[2]);
-            AudioObjectPropertyAddress a = {
-                kAudioDevicePropertyNominalSampleRate,
-                kAudioObjectPropertyScopeGlobal,
-                kAudioObjectPropertyElementMain
-            };
-            if (AudioObjectSetPropertyData(dev, &a, 0, NULL, sizeof(Float64), &sr)) { printf("Refused: 44100 or 48000.\n"); return 1; }
-            printf("Set Sample Rate to %.0f Hz.\n", sr);
-        } else if (strcmp(argv[1], "watch") == 0) {
-            /* "watch [seconds]": the box's reports as they arrive, after its state now. */
-            double secs = argc >= 3 ? atof(argv[2]) : 60;
-            if (secs <= 0 || argc > 3) { printf("Usage: sl3panel watch [seconds]\n"); return 2; }
-            return watch(dev, secs);
-        } else if (strcmp(argv[1], "stream") == 0) {
-            /* "stream [seconds] [aux|left|right]": silence, or a quiet tone on one output, with the inputs' peaks. */
-            double secs = argc >= 3 ? atof(argv[2]) : 10;
-            int pair = -1;
-            if (argc >= 4) {
-                pair = deck_index(argv[3]);
-                if (pair < 0) return usage();
-            }
-            if (secs <= 0 || secs > 3600 || argc > 4) return usage();
-            return stream(dev, secs, pair);
-        } else if (strcmp(argv[1], "safety") == 0) {
-            /* "safety [ms]": the input safety offset setting. The driver takes it only with nothing
-               streaming, and sets the device up again with it (about half a second). */
-            AudioObjectPropertyAddress a = { kSL3PropInSafety, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
-            if (argc >= 3) {
-                int us = (int)lround(atof(argv[2]) * 1000.0);
-                CFNumberRef n = CFNumberCreate(NULL, kCFNumberIntType, &us);
-                OSStatus e = AudioObjectSetPropertyData(dev, &a, 0, NULL, sizeof n, &n);
-                CFRelease(n);
-                if (e) {
-                    printf("Refused (error %d): the setting must be 0.5 to 20 ms, with nothing streaming.\n", (int)e);
-                    return 1;
-                }
-                printf("Input safety offset setting: %g ms.\n", us / 1000.0);
-            } else {
-                CFNumberRef n = NULL;
-                UInt32 sz = sizeof n;
-                int us = 0;
-                if (AudioObjectGetPropertyData(dev, &a, 0, NULL, &sz, &n) || !n) {
-                    printf("This driver has no input safety offset setting.\n");
-                    return 1;
-                }
-                CFNumberGetValue(n, kCFNumberIntType, &us);
-                CFRelease(n);
-                printf("Input safety offset setting: %g ms.\n", us / 1000.0);
-            }
-        } else {
-            /* LINE/PHONO is a physical switch per deck: reported in the status, not settable */
-            return usage();
+        switch (what) {
+            case STATUS: return print_status(dev) ? 0 : 1;
+            case RATE:   return rate(dev, value);
+            case USB:    return set_thru(dev, false, deck);
+            case THRU:   return set_thru(dev, true, deck);
+            case SENS:   return sens(dev, deck, value);
+            case WATCH:  return watch(dev, value);
+            case STREAM: return stream(dev, value, deck);
+            case SAFETY: return safety(dev, value);
         }
     }
     return 0;
