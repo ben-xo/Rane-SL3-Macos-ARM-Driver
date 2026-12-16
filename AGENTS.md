@@ -189,7 +189,7 @@ and 6. Which tests each kind of change needs:
   each step names its question IDs. A new question takes a row there first, then a kit step if a tester can
   answer it safely. Its shared parts are the same in every SL driver's kit; the SL 3's own steps are in each
   script's device block.
-- Audio changes: a loopback cable from Left Deck Out L to Left Deck In L (channel 3), with the Left deck's
+- Audio changes: a stereo loopback cable from Left Deck Out to Left Deck In (channels 3 and 4), with the Left deck's
   LINE/PHONO switch on LINE (PHONO's preamp clips the test tones). Then `tools/latency/dptest.sh` and
   `tools/latency/restartcheck.sh`, both PASS, and `rtlat` if latency could have changed. Use the debug
   hooks (`sl3dbg stall`, `sl3dbg errpkts`) to reproduce stalls and errors instead of waiting for them.
