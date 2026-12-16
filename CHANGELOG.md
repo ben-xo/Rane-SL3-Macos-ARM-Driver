@@ -9,7 +9,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `sl3panel watch [seconds]` shows the SL 3's state, then each report the box sends as it arrives, with its time, its bytes and what it says: the power supply going in or out, the LINE/PHONO switches, the decks' outputs and the overload flags. It only reads. A box on firmware 2.31 sends no report for its power supply or its outputs.
 - The SL 3 Control Panel shows whether the SL 3 is on external power, "Yes" or "No", and follows the power supply as it is plugged in and unplugged. A box on firmware 2.31 doesn't report it, so there the app asks every 2 seconds while its window can be seen. `make controlpaneltest` tests it on a stand-in driver.
 - `sl3panel status` shows the output and input latency the driver reports.
-- The driver logs a report from the SL 3 of a type it doesn't know, once each time the box connects. Firmware 2.31 and 2.50 can't send one. `make reporttest` tests it on a stand-in.
+- The driver logs a report from the SL 3 of a type it doesn't know, once each time the box connects. Firmware 2.31 and 2.50 can't send one. `make hwtest` fails on one, and `make reporttest` tests the logging on a stand-in.
 
 ### Changed
 - `make package` (check-package, check 5) fails on a script with a single quote in the word of a `${NAME:-word}` expansion (any of `-`, `=`, `?` and `+`, with or without the colon) outside a double-quoted part of it and outside a `$(...)` in it: macOS's bash 3.2 reads it as an opening quote, and the script can still parse, as something else.

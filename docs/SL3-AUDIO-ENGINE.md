@@ -890,8 +890,8 @@ setting or early read (44), and the heartbeat below.
       audio path is as it was: in the release build only `hid_read`'s completion and `usb_open_hid` have different
       instructions [measured: both slices' disassembly, before and after].
     - Ported from the SL 2's `cb582fb` (its entry 88), which also logs unknown notes. The SL 3's reports have none.
-    - Test: `make reporttest` (`tools/test-reports.m`, the driver's own source on a stand-in for the box). Not run on a
-      box.
+    - Test: `make reporttest` (`tools/test-reports.m`, the driver's own source on a stand-in for the box), and hwtest's
+      "no unknown reports from the box", which fails on any since the driver started. Not run on a box.
 
 ## Testing
 
