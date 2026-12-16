@@ -82,7 +82,8 @@ The zip holds:
   macOS, and the Mac's model;
 - `steps.txt` and `timings.txt`: how long each step took, and the whole run and the steps for you;
 - the diagnostic: which of the driver's and Rane's files are installed, the SL 3's USB details, `sl3panel`'s
-  status, Serato DJ Pro's version, the driver's log during the run, and how long the diagnostic took.
+  status, the USB hubs between it and the Mac (by their IDs), the process that runs the driver, Serato DJ Pro's
+  version, the driver's log and that process's errors during the run, and how long the diagnostic took.
 
 It never holds your name, your Mac's name, its serial number, anything from your home folder (a path there
 becomes `~`), the SL 3's serial number (only "SL3.01.00", which every SL 3 has, or "other"), other devices'
@@ -122,9 +123,9 @@ names, or network details. Read the files before you attach them: they are plain
   Spanish names ("Ajustes del Sistema", "Privacidad y seguridad", "Abrir igualmente") are [inferred] until a
   person has seen them, so `LEEME.txt` names no dialog button but "Abrir igualmente". `README.txt` ("IF MACOS
   BLOCKS IT"), `LEEME.txt` ("SI MACOS LO BLOQUEA") and the release notes give the steps.
-- Timings, from real runs only. The whole kit is not yet timed on this model. The diagnostic took about 1 s on
-  a Mac with no SL 3 attached (4 Dec 2026, the download's `Diagnostic-Capture.command`); with one
-  attached, 1.43 s (9 Dec 2026, as the kit runs it: driver and kit 1.4.4, macOS 27.0.1).
+- Timings, from real runs only. The whole kit is not yet timed on this model. The diagnostic took 8.1 s with
+  no SL 3 attached and a day of test runs in the log (16 Dec 2026, `tools/kit/sl3diag.sh --stdout`); with one
+  attached, not yet timed since it covers a day.
   The kit's own fixed parts: the silent stream is 10 s, as `sl3panel stream` is told.
 - The kit's design is `docs/TEST-DESIGN.md`'s: automatic checks first, prompts that lead with the instruction,
   generous waits, SKIP for a step nobody did, results printed as they come, and one zip.
