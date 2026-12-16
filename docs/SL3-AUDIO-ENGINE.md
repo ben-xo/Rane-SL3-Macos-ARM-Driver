@@ -863,6 +863,23 @@ setting or early read (44), and the heartbeat below.
       count, as before. The first run with the lines had one such stop (above): a count of 1,
       completed 0.0 ms after the release, and no failed abort.
     - `18ac7b2`.
+38. **One glitch in a loopback test on an SL 2, with every driver counter clean.** Not seen on the SL 3. Open: what
+    the driver counts to narrow the cause down.
+    - Symptom: on the SL 2's debug build at 48 kHz, with an SL 3 and an SL 4 being tested on the same Mac, hwtest's 30 s
+      glitch test had 1 glitch and no level drop, and `dptest.sh` failed straight after it. Both passed when they ran
+      again with the other boxes idle [measured: the SL 2's validation run of 2026-12-16].
+    - Seen: late 0, enqueue refused 0, resyncs 0, no capture error and no gap in the HAL's timestamps in those streams.
+      The SL 3 ran the same 30 s test at the same time, through the same engine, and passed, with the same counters
+      clean. The SL 4 was starting and stopping 50 streams, each with a 20 ms stall of its own USB queue. That is a match
+      in time; the cause isn't known.
+    - Diagnostics, debug builds only, no change to behaviour: the playback completion counts the packets whose status
+      isn't success (`dbg_dp_count`), which nothing in the driver looked at. The result line at stream stop ends
+      "playback packets failed on USB N of M", and the first 8 in a stream are logged with their status and time.
+      A count of 0 means the Mac sent every packet. It can't show one damaged on the way: isochronous packets aren't
+      acknowledged.
+    - Ported from the SL 2's `506b4f3` (its entry 87).
+    - Test: `make plugin` before and after gives the same file, byte for byte. Not yet run on a box, so what a clean
+      stream counts isn't measured.
 
 ## Testing
 
@@ -908,6 +925,7 @@ repository's history holds the OpenSL3 driver this one replaced, and the OpenSL3
 - `unscheduled` flat after start-up;
 - `enqueue refused 0`;
 - `resyncs 0`;
+- `playback packets failed on USB 0` of those completed (the result line only);
 - sent − captured within ±2;
 - `rewritten samples 0`;
 - `capture packet errors` rarely above 0;
