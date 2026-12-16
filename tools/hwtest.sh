@@ -104,7 +104,8 @@ DECKS=("" "Aux" "Left Deck" "Right Deck")              # as the panel's status n
 SWITCHES=("" "AUX (1-2)" "LEFT (3-4)" "RIGHT (5-6)")   # each deck's switch and sockets, as printed on the box
 # loop_describe: from LOOP_OUT, LOOPBACK (the setup, named as printed on the box), LOUD_FIX (what to do about a
 # gain above the LINE range; "" = nothing, accept it), LOOP_PAIR (the deck the panel's stream and thru commands
-# take) and LOOP_SWITCH (the number of the input switch in the loop, 1 to SWITCHES_REPORTED: the loop's deck's).
+# take), LOOP_NAME (that deck as printed on the box, for results) and LOOP_SWITCH (the number of the input switch in
+# the loop, 1 to SWITCHES_REPORTED: the loop's deck's).
 loop_describe() {
     local sw side
     LOOP_SWITCH=$(( (LOOP_OUT + 1) / 2 ))
@@ -113,6 +114,7 @@ loop_describe() {
     LOOPBACK="a cable from $sw Out $side to $sw In $side, with the $sw LINE/PHONO switch on LINE"
     LOUD_FIX="Set the $sw LINE/PHONO switch to LINE."
     LOOP_PAIR=$(echo "${DECKS[$LOOP_SWITCH]}" | cut -d' ' -f1 | tr '[:upper:]' '[:lower:]')
+    LOOP_NAME=$sw
 }
 # The loop's gain (the "loopback gain" test, and --check-setup): sinetest's tone (-8 dB) on LOOP_OUT, read back
 # through the driver's meters on LOOP_IN: the input's peak minus the output's (the output meter reads after the
@@ -169,17 +171,18 @@ switch_flip() {
 }
 switch_back() {
     case $1 in
-        1) act phys.switch.aux.back "Flip the AUX (1-2) switch back to $2." ;;
-        2) act phys.switch.left.back "Flip the LEFT (3-4) switch back to $2." ;;
-        3) act phys.switch.right.back "Flip the RIGHT (5-6) switch back to $2." ;;
+        1) act phys.switch.aux.back "Flip the AUX (1-2) LINE/PHONO switch back to $2." ;;
+        2) act phys.switch.left.back "Flip the LEFT (3-4) LINE/PHONO switch back to $2." ;;
+        3) act phys.switch.right.back "Flip the RIGHT (5-6) LINE/PHONO switch back to $2." ;;
     esac
 }
 # No running firmware: the panel's status says so (NOT_TESTABLE_RE: the box in its bootloader, or running Rane's
 # firmware loader), and FW_RESTORE_HINT is how to put it back.
 NOT_TESTABLE_RE='NOT RUNNING'
 FW_RESTORE_HINT="Installer/Update-Firmware.command, or tools/firmware"
-# The socket the replug steps name, read before each unplug: the SL 3 has one USB socket.
-usb_socket() { echo "the $DEV's USB socket"; }
+# The USB socket the cable is in, as printed on the box, where it has more than one: the replug steps read it
+# before each unplug, and name it when the cable goes back. Nothing for the SL 3, which has one.
+usb_socket() { :; }
 # The device's own tests: on the box alone (step 1), with the loopback (step 2), and at the box (step 3). Called
 # with a reason when their step doesn't run (dev_loop_tests "no --loopback", dev_phys_tests "--no-physical" or
 # "nobody at the box: ..."): each test that needs the step is recorded SKIP with it, and any that doesn't still
@@ -684,12 +687,11 @@ elif ! fc=$(flasher_ready); then
 else
     running "the flasher's firmware check $(about "$T_FWCHECK")"
     fc=$(flasher_check "$FLASH_NOTHING" --wait 5); fc_rc=$?
-    [ "$FLASH_COMPARES" = version ] && only="; it compares versions only" || only=""
     case $fc_rc in
-        0) record PASS "firmware is the one the flasher would write" "$fc$only" ;;
+        0) record PASS "firmware is the one the flasher would write" "$fw, the same as the image ($([ "$FLASH_COMPARES" = version ] && echo version || echo "whole firmware") compared)" ;;
         2) record SKIP "firmware is the one the flasher would write" "$fc" ;;
         3) record SKIP "firmware is the one the flasher would write" "the $UNIT runs newer firmware than the image ($fc)" ;;
-        *) record FAIL "firmware is the one the flasher would write" "./$FLASHER --check --wait 5: ${fc:-it printed nothing}$only" ;;
+        *) record FAIL "firmware is the one the flasher would write" "./$FLASHER --check --wait 5: ${fc:-it printed nothing}" ;;
     esac
     # Its label times the check alone, not the records after it.
     label_end
@@ -744,14 +746,14 @@ case $how in
             wait_until "the driver to report $r Hz" sh -c "'$PANEL' status | grep -qE '^  Sample Rate +: $r Hz'" || ok=0
             path="$path -> $r"
         done
-        [ $ok = 1 ] && record PASS "sample rate" "$path Hz" || record FAIL "sample rate" "$path Hz: the driver's status didn't follow" ;;
+        [ $ok = 1 ] && record PASS "sample rate" "$path Hz, set on the Mac" || record FAIL "sample rate" "$path Hz: the driver's status didn't follow" ;;
     box)
         other=$(rate_order | sed -n 2p)
         box=$(box_rate)
         try=$("$B/setrate" "$DEV" try "$other" 2>&1); refused=$?
         after=$(rate_now)
         case " $RATES " in *" $orig "*) [ "$box" = "$orig" ] && [ $refused = 0 ] && [ "$after" = "$orig" ] ;; *) false ;; esac &&
-            record PASS "sample rate" "$orig Hz; a host change is refused" \
+            record PASS "sample rate" "$orig Hz; the Mac can't change it, only the $UNIT's switch" \
             || record FAIL "sample rate" "driver $orig Hz, $UNIT ${box:-?} Hz, then ${after:-?} Hz (the rates: $RATES Hz); $try" ;;
     fixed)
         [ "$orig" = "$RATES" ] && record PASS "sample rate" "$orig Hz, the device's one rate" \
@@ -917,14 +919,14 @@ else
                     v = f[i]; sub(/.* /, "", v); name = f[i]; sub(/ [^ ]*$/, "", name)
                     if (v == "NaN") nan++
                     split(name, w, " "); if (toupper(w[1]) != toupper(want) || n == 1) continue
-                    k++; got = name; if (v == "silent" || v == "NaN" || v + 0 <= -45) low++
+                    k++; if (v == "silent" || v == "NaN" || v + 0 <= -45) low++
                     if (v != "silent" && v != "NaN") { if (!seen || v + 0 < lo) lo = v + 0; if (!seen || v + 0 > hi) hi = v + 0; seen = 1 } } }
-            END { printf "%d %d %d %d %.1f %.1f %s", n, k, low + 0, nan + 0, lo, hi, got }')
-        read -r n k low nan lo hi got <<< "$peaks"
+            END { printf "%d %d %d %d %.1f %.1f", n, k, low + 0, nan + 0, lo, hi }')
+        read -r n k low nan lo hi <<< "$peaks"
         if [ $rc = 0 ] && [ "$k" -ge 3 ] && [ "$low" = 0 ] && [ "$nan" = 0 ]; then
-            record PASS "input peaks" "$got at $lo to $hi dBFS over $k s, the tone played at -30; no NaN"
+            record PASS "input peaks" "$LOOP_NAME at $lo to $hi dBFS over $k s, the tone played at -30; no NaN"
         else
-            record FAIL "input peaks" "exit $rc; ${got:-$LOOP_PAIR} low in $low of $k s, $nan NaN; last: $(echo "$out" | tail -1)"
+            record FAIL "input peaks" "exit $rc; $LOOP_NAME low in $low of $k s, $nan NaN; last: $(echo "$out" | tail -1)"
         fi
     else
         record SKIP "input peaks" "the $DEV's panel has no stream command"
@@ -1279,9 +1281,9 @@ rate_thru_end() {
     elif [ -n "$rt_ended" ]; then
         record FAIL "thru held across a rate change" "$rt_ended; $on of $n routing reads on thru"
     elif [ "$n" -gt 0 ] && [ "$on" = 0 ] && [ $back = 0 ] && [ "$nrest" = 1 ]; then
-        record PASS "thru held across a rate change" "$orig -> $new Hz at the $UNIT while a stream ran: $n routing reads, none on thru; thru restored once, after it"
+        record PASS "thru held across a rate change" "$orig -> $new Hz, set on the $UNIT, while a stream ran: $n routing reads, none on thru; thru restored once, after it"
     else
-        record FAIL "thru held across a rate change" "$orig -> $new Hz at the $UNIT: $on of $n routing reads on thru; thru restored $nrest time(s) after the stream; thru within 5 s: $([ $back = 0 ] && echo yes || echo no)"
+        record FAIL "thru held across a rate change" "$orig -> $new Hz, set on the $UNIT: $on of $n routing reads on thru; thru restored $nrest time(s) after the stream; thru within 5 s: $([ $back = 0 ] && echo yes || echo no)"
     fi
 }
 at_box=0
@@ -1311,7 +1313,7 @@ else
             if WAIT_S=30 wait_until "the driver at $new Hz" rate_is "$new"; then
                 followed=1
                 changes=$(driver_log_since "$start" 'Sample rate changed to' | wc -l | tr -d ' ')
-                record PASS "the rate set at the box followed" "$orig -> $new Hz; $changes rate changes logged"
+                record PASS "the rate set at the box followed" "$orig -> $new Hz; the driver logged it $([ "$changes" = 1 ] && echo once || echo "$changes times")"
             else
                 followed=0
                 record FAIL "the rate set at the box followed" "the $UNIT went to $new Hz, but the driver didn't follow within 30 s (driver at $(rate_now || :) Hz)"
@@ -1329,20 +1331,33 @@ else
     # gate.
     if [ "$SWITCHES_REPORTED" -gt 0 ] && [ $nobody = 0 ]; then
         switch_at() { [ "$(switch_pos "$1")" = "$2" ]; }
-        others_pos() { local i; for i in $(seq "$SWITCHES_REPORTED"); do [ "$i" = "$1" ] || printf '%s ' "$(switch_pos "$i")"; done; }
+        all_pos() { local i; for i in $(seq "$SWITCHES_REPORTED"); do printf '%s ' "$(switch_pos "$i")"; done; }
+        # A switch's name without what it is, where the sockets it is for say which: "AUX (1-2)".
+        switch_short() { switch_name "$1" | sed -E 's/ [A-Z]+ ?\/ ?[A-Z]+ switch$//'; }
+        # others_moved <n> <positions before>: the switches other than <n> that moved, each with where it is now.
+        others_moved() {
+            local i=0 p now=() out=""
+            read -r -a now <<< "$(all_pos)"
+            for p in $2; do
+                i=$((i + 1))
+                [ "$i" = "$1" ] || [ "${now[$((i - 1))]:-}" = "$p" ] || out="$out, $(switch_short "$i") to $(switch_label "${now[$((i - 1))]:-?}")"
+            done
+            echo "${out#, }"
+        }
         moved=""; missed=""; names=""
         for n in $(seq "$SWITCHES_REPORTED"); do
             name=$(switch_name "$n"); names="$names, the $name"
             gate=$(step_wait)
             first=$(switch_at "$n" $SW_B && echo $SW_A || echo $SW_B)
             second=$([ $first = $SW_B ] && echo $SW_A || echo $SW_B)
-            before=$(others_pos "$n")
+            before=$(all_pos)
             switch_flip "$n" $first "$gate"
             if WAIT_S=$gate wait_until "the $name on $first" switch_at "$n" $first; then
                 [ $at_box = 1 ] || { at_box_mark start; at_box=1; }
                 # Settled: a neighbour can read wrong for a moment while a switch moves.
                 [ "$SWITCHES_REPORTED" = 1 ] || sleep 1
-                [ "$(others_pos "$n")" = "$before" ] || moved="$moved; the $name moved another switch"
+                other=$(others_moved "$n" "$before")
+                [ -z "$other" ] || moved="$moved; another switch moved during the $(switch_short "$n") step: $other"
                 switch_back "$n" $second
                 wait_until "the $name on $second" switch_at "$n" $second ||
                     missed="$missed; the $name: not seen back on $(switch_label $second) within ${WAIT_S} s"
@@ -1355,7 +1370,7 @@ else
         if [ $at_box = 0 ]; then
             gate_missed "no $(switch_name 1) change"
         elif [ -n "$moved" ]; then
-            record FAIL "input switches reported" "${moved#; }${missed:+ (also: ${missed#; })}"
+            record FAIL "input switches reported" "${moved#; }. It may be the wrong switch flipped, or the $UNIT${missed:+ (also: ${missed#; })}"
         elif [ -n "$missed" ]; then
             record SKIP "input switches reported" "${missed#; }: not flipped, or not reported"
         else
@@ -1408,9 +1423,9 @@ if [ $PHYSICAL = 1 ] && [ $nobody = 0 ]; then
             # What the box kept, where the driver doesn't log its check after the wake.
             case "$NDECKS_THRU,${nobox:+n}" in
                 0,n) kept="nothing to put back" ;;
-                0,) kept="the $UNIT kept its rate" ;;
-                *,n) kept="the $UNIT kept its thru" ;;
-                *) kept="the $UNIT kept both" ;;
+                0,) kept="the rate was kept through the sleep" ;;
+                *,n) kept="the routing was kept through the sleep" ;;
+                *) kept="the routing and the rate were kept through the sleep" ;;
             esac
             if [ -n "$LOG_WOKE" ]; then fixed=$(driver_log_since "$start" "$LOG_WOKE" | head -2 | tr '\n' ';')
             else fixed="the driver's check after the wake not checked: the $DEV driver doesn't log it"; fi
@@ -1438,7 +1453,7 @@ if [ $PHYSICAL = 1 ] && [ $nobody = 0 ]; then
     reads_skip=""; h0=""
     # With no step before it that ran (no rate or switch at the box, and the Mac couldn't sleep), it is the gate.
     w=$(step_wait); sock=$(usb_socket); tell socket "$sock"
-    act phys.replug.idle.unplug "Unplug the USB cable from $sock." "$w"
+    act phys.replug.idle.unplug "Unplug the $DEV's USB cable." "$w"
     if ! WAIT_S=$w wait_until "the $UNIT to leave USB" not on_usb && [ $at_box = 0 ]; then
         gate_missed "no unplug"
     elif on_usb; then
@@ -1476,7 +1491,7 @@ if [ $PHYSICAL = 1 ] && [ $nobody = 0 ]; then
             record SKIP "settings survive a replug" "the driver didn't see the unplug"
             reads_skip="the driver didn't see the unplug"
         else
-            act phys.replug.idle.plug "Plug it back into $sock."
+            act phys.replug.idle.plug "Plug the $DEV's USB cable back in${sock:+, to $sock}."
             if ! wait_until "the $UNIT back on USB" on_usb; then
                 record SKIP "unplug and replug, idle" "not plugged back in within ${WAIT_S} s"
                 record SKIP "settings survive a replug" "not plugged back in within ${WAIT_S} s"
@@ -1518,14 +1533,14 @@ if [ $PHYSICAL = 1 ] && [ $nobody = 0 ]; then
         "$B/chrec" "$DEV" $((WAIT_S + 10)) "${TMPDIR:-/tmp}/$SLUG-hwtest-chrec.wav" >/dev/null 2>&1 &
         rec=$!
         sleep 2
-        act phys.replug.stream.unplug "A stream is running: unplug the USB cable from $sock."
+        act phys.replug.stream.unplug "Unplug the $DEV's USB cable now, while a stream runs."
         if ! wait_until "the $UNIT to leave USB" not on_usb; then
             kill $rec 2>/dev/null; wait $rec 2>/dev/null
             record SKIP "unplug and replug, mid-stream" "not unplugged within ${WAIT_S} s"
             reads_skip=${reads_skip:-"the mid-stream unplug wasn't done within ${WAIT_S} s"}
         else
             kill $rec 2>/dev/null; wait $rec 2>/dev/null
-            act phys.replug.stream.plug "Plug it back into $sock."
+            act phys.replug.stream.plug "Plug the $DEV's USB cable back in${sock:+, to $sock}."
             if ! wait_until "the $UNIT back on USB" on_usb; then
                 record SKIP "unplug and replug, mid-stream" "not plugged back in within ${WAIT_S} s"
                 reads_skip=${reads_skip:-"not plugged back in after the mid-stream unplug within ${WAIT_S} s"}
