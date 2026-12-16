@@ -1,8 +1,8 @@
 // SL3ControlPanel.swift — "SL 3 Control Panel", a small app to see and set the Rane SL 3's state:
-// connection, firmware and driver versions, sample rate, latency, and for each of its three decks (Aux,
-// Left, Right) the LINE/PHONO switch, the output source (USB audio or analogue thru) and the phono
-// sensitivity; the box's overload flags, the decks' input and output levels, and the output volume. It
-// talks to the SL3Device HAL plug-in through CoreAudio, as sl3panel does:
+// connection, firmware and driver versions, whether its power supply is in, sample rate, latency, and for
+// each of its three decks (Aux, Left, Right) the LINE/PHONO switch, the output source (USB audio or analogue
+// thru) and the phono sensitivity; the box's overload flags, the decks' input and output levels, and the
+// output volume. It talks to the SL3Device HAL plug-in through CoreAudio, as sl3panel does:
 //   'sl3s'  the driver's status (SL3StatusPacket, plugin/SL3Status.h)
 //   'sl3h'  a 64-byte HID command to the box; reading it back returns the box's reply
 //   'sl3m'  the peak level of each input and output channel since the last read
@@ -44,6 +44,11 @@ enum SL3Driver {
     /// A deck's output source, 1 = USB audio, 0 = analogue thru: bytes 8, 14, 20.
     static func ctlSource(_ deck: Int) -> UInt8 { UInt8(3 + 6 * deck + 5) }
     static let sensitivitySteps = 16
+    /// Whether a power supply is plugged into the box (1) or it runs on USB power alone (0), read only.
+    static let ctlExternalPower = 21
+    /// The oldest firmware known to report its power supply going in or out (0x39), which the driver keeps in its
+    /// status; 2.31 sends no such report, so there it has to be asked.
+    static let powerReportedFrom = (major: 2, minor: 50)
 
     static func fourCC(_ s: String) -> AudioObjectPropertySelector {
         s.utf8.reduce(0) { $0 << 8 | AudioObjectPropertySelector($1) }
@@ -274,6 +279,7 @@ struct BoxState: Equatable {
     var thru: [Bool]         // each deck's output source: true = analogue thru
     var sensitivity: [Int]?  // each deck's phono sensitivity step (0-15); nil until the box has answered
     var overload: [Bool]     // the box's six overload flags
+    var externalPower: Bool? // whether a power supply is plugged into the box; nil if the box hasn't said
     var fullSpeed: Bool      // connected at USB full speed, which carries no audio
     var outputLatencyMs: Double
     var inputLatencyMs: Double
@@ -309,6 +315,12 @@ func repeatingTimer(every interval: TimeInterval, _ body: @escaping @MainActor (
     return timer
 }
 
+/// A window of the app's can be seen: not hidden, minimised or covered.
+@MainActor
+func windowVisible() -> Bool {
+    NSApp.windows.contains { $0.isVisible && $0.occlusionState.contains(.visible) }
+}
+
 @MainActor
 final class PanelModel: ObservableObject {
     @Published var state: PanelState = .noBox
@@ -319,10 +331,13 @@ final class PanelModel: ObservableObject {
     let meters = MeterModel()
     private var timer: Timer?
     private(set) var device: AudioObjectID?
-    /// The phono sensitivities, which only the box's control bytes hold (not the status): read once
-    /// per connection and after each change, not at every refresh.
+    /// The phono sensitivities, which only the box's control bytes hold (not the status), and whether a power
+    /// supply was in when those were last read (nil: the box didn't answer). Read once per connection and after
+    /// each change, not at every refresh; more often only where the box has to be asked (readControlsAgain).
     private var sensitivity: [Int]?
+    private var externalPower: Bool?
     private var controlsRead = false
+    private var controlsReadAt = Date.distantPast
     /// The device whose volume and mute changes we are told of, and the listener that hears them.
     private var watched: AudioObjectID?
     private lazy var volumeListener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
@@ -357,17 +372,29 @@ final class PanelModel: ObservableObject {
         watched = dev
     }
 
-    /// Forget the phono sensitivities, so they are read again at the next connection.
+    /// Forget what the control bytes said, so they are read again at the next connection.
     private func forgetControls() {
         sensitivity = nil
+        externalPower = nil
         controlsRead = false
     }
 
-    /// Read the phono sensitivities from the box's control bytes (0x32).
+    /// Read the phono sensitivities and the power supply from the box's control bytes (0x32).
     private func readControls(_ dev: AudioObjectID) {
         controlsRead = true
-        guard let c = SL3Driver.controls(dev) else { return }
+        controlsReadAt = Date()
+        guard let c = SL3Driver.controls(dev) else { externalPower = nil; return }
         sensitivity = (0..<SL3Driver.decks).map { Int(c[Int(SL3Driver.ctlSensitivity($0))]) }
+        externalPower = c[SL3Driver.ctlExternalPower] != 0
+    }
+
+    /// Where the box doesn't report its power supply, or hasn't answered yet, ask it again every 2 s while the
+    /// window can be seen: soon enough for someone watching the row as they plug the supply in, and one short
+    /// command to the box, which it answers in a few milliseconds.
+    private func readControlsAgain(_ dev: AudioObjectID, powerReported: Bool) {
+        guard !powerReported || externalPower == nil, windowVisible(),
+              Date().timeIntervalSince(controlsReadAt) >= 2 else { return }
+        readControls(dev)
     }
 
     func refresh() {
@@ -388,8 +415,10 @@ final class PanelModel: ObservableObject {
         if s.debug_build != 0, let version = driverVersion { driverVersion = version + " (debug build)" }
         if s.boot_mode != 0 { forgetControls(); state = .bootloader; return }
         if s.connected == 0 { forgetControls(); state = .noBox; return }
-        // Newly connected: ask the box for its phono sensitivities, once.
-        if !controlsRead { readControls(dev) }
+        // Newly connected: ask the box for its phono sensitivities and power supply. From then on the status
+        // follows the supply, if the firmware reports it.
+        let powerReported = (Int(s.version_maj), Int(s.version_min)) >= SL3Driver.powerReportedFrom
+        if controlsRead { readControlsAgain(dev, powerReported: powerReported) } else { readControls(dev) }
         // Connected: collect what the panel shows.
         let rate = Double(s.sample_rate > 0 ? s.sample_rate : 44100)
         let volume = SL3Driver.volume(dev)
@@ -410,6 +439,7 @@ final class PanelModel: ObservableObject {
             thru: thru.map { $0 != 0 },
             sensitivity: sensitivity,
             overload: overload.map { $0 != 0 },
+            externalPower: powerReported && externalPower != nil ? s.ext_power != 0 : externalPower,
             fullSpeed: s.usb_state == 1,
             outputLatencyMs: Double(SL3Driver.latencyFrames(dev, kAudioObjectPropertyScopeOutput)) * 1000 / rate,
             inputLatencyMs: Double(SL3Driver.latencyFrames(dev, kAudioObjectPropertyScopeInput)) * 1000 / rate,
@@ -498,7 +528,7 @@ final class MeterModel: ObservableObject {
     private func tick() {
         // Read the driver only while the window can be seen: once nothing reads them, the driver stops
         // measuring (after a second), so a hidden or minimised panel costs nothing.
-        guard NSApp.windows.contains(where: { $0.isVisible && $0.occlusionState.contains(.visible) }) else { return }
+        guard windowVisible() else { return }
         let peaks = device().flatMap { SL3Driver.meters($0) } ?? Array(repeating: 0, count: 2 * SL3Driver.channels)
         // A meter jumps up to a new peak and falls back fast, but not so fast that a short peak is gone
         // before it is drawn.
@@ -704,6 +734,7 @@ struct PanelView: View {
                 LabeledRow("USB", value: input.hubs == 0 ? "Connected directly" :
                                              input.hubs == 1 ? "Through 1 hub" : "Through \(input.hubs) hubs")
             }
+            LabeledRow("On External Power", value: box.externalPower.map { $0 ? "Yes" : "No" } ?? "—")
         }
         Section {
             Picker("Sample rate", selection: Binding(get: { box.sampleRate },
