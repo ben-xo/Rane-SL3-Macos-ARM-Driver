@@ -81,6 +81,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - The check that the driver's transaction lists can't cross a memory page (`make check-txlists`, run by `make plugin` and `make hwtest`) fails if it can't read the driver, or if either of its two slices is missing; it passed with nothing checked. `make validate` fails if the installed driver fails it, and no longer counts that hwtest as "not run", which could end in PASS.
 - `make validate` fails when a step that had to run didn't, with the reason: the box missing or in its bootloader as hwtest starts, or a pre-check that stopped the run. Each was "not run" before, and the run could end in PASS without its tests. Only Serato, the test kit and the power supply can be "not run", and only while the box is there. `make validate-together` fails if a box it was given isn't tested.
 - `sl3panel status` gives "Ext. Power" as the box reports it at that moment. It gave the driver's copy, which changes only when the box sends a report of its own, and firmware 2.31 sends none for it.
+- Uninstall.command also removes macOS's record that the package is installed.
 
 ## [1.4.4] — 2026-12-09
 
