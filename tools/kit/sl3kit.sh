@@ -59,8 +59,10 @@ device_auto() {
     CFG_EXT=$(field 'Ext. Power')
     record DONE auto.status "FW-01 BOX-01" "firmware ${CFG_FW:-not known}, Ext. Power (input PD4 low) ${CFG_EXT:-not known}, rate ${CFG_RATE:-not known} Hz, USB hubs ${CFG_HUBS:-not known}"
 }
-# The box's own guided steps, before the Serato step: its power supply (BOX-01).
+# The box's own guided steps, before the Serato step: its power supply (BOX-01). Not in a run validate opened the kit
+# in: validate-together's power section asks for the supply, and reads the box before and after.
 device_guided() {
+    if left_out listening; then record SKIP guided.power BOX-01 "left out: validate-together's power section asks for it"; return; fi
     ask guided.power "Is the SL 3's power supply plugged in? Type y or n." \
         "¿Está enchufada la fuente de alimentación de la SL 3? Escribe s o n."
     case "$ANSWER" in yes | no) record DONE guided.power BOX-01 "power supply: $ANSWER; Ext. Power ${CFG_EXT:-not known}" ;;
@@ -69,12 +71,18 @@ device_guided() {
 # The Serato step (SERATO-01): the shared step opens Serato DJ Pro 2.5.5; serato_check then asks what this box
 # checks with it open, and records guided.serato. The SL 3's: Serato playing for a while, with the capture
 # milliseconds the driver logs as missed. It needs no launch, so a copy already running stays open
-# (SERATO_FRESH=no).
+# (SERATO_FRESH=no). With the loopback cable in (left_out listening) there is no mixer to hear it on and no timecode:
+# a deck in INT plays by itself, and the screen shows it.
 SERATO_FRESH=no
 serato_check() {
     local t0 s0 gaps n first
-    ask guided.serato "Play a track in Serato through the SL 3. Is it playing now? Type y or n." \
-        "Reproduce una pista en Serato por la SL 3. ¿Está sonando ahora? Escribe s o n."
+    if left_out listening; then
+        ask guided.serato "In Serato, play any track on a deck in INT. Is it moving on screen? Type y or n." \
+            "En Serato, reproduce cualquier pista en un deck en INT. ¿Se mueve en la pantalla? Escribe s o n."
+    else
+        ask guided.serato "Play a track in Serato through the SL 3. Is it playing now? Type y or n." \
+            "Reproduce una pista en Serato por la SL 3. ¿Está sonando ahora? Escribe s o n."
+    fi
     if [ "$ANSWER" != yes ]; then record SKIP guided.serato SERATO-01 "Serato not playing through the SL 3"; return; fi
     t0=$(now); s0=$(date +%s)
     ask guided.serato.play "Let Serato play for a few minutes, as you would in a set. Then type y." \
@@ -93,6 +101,12 @@ device_special() {
     fi
 }
 # ============================================================================================================
+
+# What validate leaves out when it opens the kit in a run with the loopback cable in (tools/validate.sh writes the
+# file; a tester's download has none, so a tester is asked everything): "listening", what needs the box on a
+# mixer, and "serato", the Serato step. left_out <name>: whether it is.
+LEAVE_OUT=" $(cat "$HERE/leave-out" 2>/dev/null | tr '\n' ' ') "
+left_out() { case $LEAVE_OUT in *" $1 "*) return 0 ;; esac; return 1; }
 
 KIT_VERSION=@VERSION@
 # The package stamps its version in; run from a checkout, it is VERSION's.
@@ -393,7 +407,8 @@ tone_step() {   # <step id> <question IDs>
         record SKIP "$1" "$2" "no answer"
     fi
 }
-if [ $NEW = 1 ]; then tone_step guided.tone "$Q_TONE"; else record SKIP guided.tone "$Q_TONE" "the installed driver is older than $NEEDS"; fi
+if left_out listening; then record SKIP guided.tone "$Q_TONE" "left out: the loopback cable is in, so there is nothing to hear"
+elif [ $NEW = 1 ]; then tone_step guided.tone "$Q_TONE"; else record SKIP guided.tone "$Q_TONE" "the installed driver is older than $NEEDS"; fi
 
 device_guided
 
@@ -426,7 +441,7 @@ serato_step() {
     if [ "$ver" != 2.5.5 ]; then record SKIP guided.serato SERATO-01 "Serato DJ Pro ${ver:-(version not known)} was opened, not 2.5.5"; return; fi
     serato_check
 }
-serato_step
+if left_out serato; then record SKIP guided.serato SERATO-01 "left out of this run"; else serato_step; fi
 
 ask guided.installer "When you installed the driver, was the installer's window in your Mac's language? Type y or n, or just press Return if you don't remember." \
     "Cuando instalaste el driver, ¿la ventana del instalador estaba en el idioma de tu Mac? Escribe s o n, o pulsa Retorno si no te acuerdas."
