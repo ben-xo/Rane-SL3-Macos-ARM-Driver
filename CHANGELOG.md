@@ -72,6 +72,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - The installer, README.txt and LEEME.txt say that an Intel Mac that had Rane's original driver loaded needs a restart.
 - The diagnostic covers the last 24 hours, not 30 minutes, and adds the USB hubs between the SL 3 and the Mac, the process that runs the driver, and that process's errors. It still keeps no names.
 - The SL 3 Control Panel says so when a deck doesn't switch between USB and Thru, and its messages for no SL 3 and for firmware that isn't running are shorter.
+- `tools/latency/bin/devprobe` has to be given the device's name. It and seven more of the test tools are now the same files in the Rane drivers that have them (`tools/shared.txt`).
 
 ### Fixed
 - The test kit's Serato step found Serato DJ Pro 2.5.5 only under the name "Serato DJ Pro.app", so it skipped a renamed copy; it now finds every copy by its bundle ID, names the 2.5.5 copy in its prompt, and says which versions it found when there is none. The diagnostic lists every copy, with its version (from the SL 2's 398e4b8).
@@ -86,6 +87,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `make validate` fails when a step that had to run didn't, with the reason: the box missing or in its bootloader as hwtest starts, or a pre-check that stopped the run. Each was "not run" before, and the run could end in PASS without its tests. Only Serato, the test kit and the power supply can be "not run", and only while the box is there. `make validate-together` fails if a box it was given isn't tested.
 - `sl3panel status` gives "Ext. Power" as the box reports it at that moment. It gave the driver's copy, which changes only when the box sends a report of its own, and firmware 2.31 sends none for it.
 - Uninstall.command also removes macOS's record that the package is installed.
+- `tools/latency/bin/sinetest` stops if it can't read the device's sample rate. It assumed 44100 Hz, and would have reported glitches that weren't there.
 
 ## [1.4.4] — 2026-12-09
 

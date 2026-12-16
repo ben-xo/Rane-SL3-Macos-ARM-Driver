@@ -7,21 +7,13 @@ the estimated DVS round trip from ~105 ms to 12.2 ms measured at a 128-frame IO 
 11.8 ms at a 128-frame IO buffer and 8.5 ms at Serato's 48 frames (48 kHz; see "Expected results" and
 `docs/SL3-AUDIO-ENGINE.md`, "Results").
 
-The measurement tools work with any CoreAudio device. `dptest.sh`, `restartcheck.sh` and `logq.sh` take
-the device name, the driver's log subsystem and the loopback from environment variables: `SL_LOOP_OUT` and
-`SL_LOOP_IN`, the output played into and the input it comes back on, which hwtest sets; or `SL_LOOP_CH`,
-one channel for both (default 3). `restartcheck.sh` takes the driver's bundle too (the other tools take the
-device name and channels as arguments):
+Most of them are the same in the SL 2, SL 3 and SL 4 drivers (`tools/shared.txt`), and the measurement tools work with any
+CoreAudio device. The scripts read the device's name and the driver's log subsystem from `tools/device.sh`, but for
+`restartcheck.sh`, which hwtest gives them; its log lines are this driver's. `dptest.sh` and `restartcheck.sh` take the
+loopback from `SL_LOOP_OUT` and `SL_LOOP_IN`, the output played into and the input it comes back on, which hwtest sets, or
+`SL_LOOP_CH`, one channel for both. By themselves they use Left Deck L, channel 3.
 
-```bash
-SL_DEVICE="SL 3" SL_LOG_SUBSYSTEM=com.rane.sl3 SL_LOOP_CH=3 SL_DRIVER_BUNDLE=SL3Device.driver tools/latency/restartcheck.sh
-```
-
-`tools/hwtest.sh` reads `SL_LOOP_CH` too (3, the Left deck's left channel, if unset), so the loopback can
-go on any channel, out to in on the same one.
-
-The log lines the scripts look for are the SL 3 driver's (the same as the SL 2 driver's), so they need
-adapting for another driver.
+`tools/hwtest.sh` reads `SL_LOOP_CH` too (3 if unset), so the loopback can go on any channel, out to in on the same one.
 
 ## Setup
 
