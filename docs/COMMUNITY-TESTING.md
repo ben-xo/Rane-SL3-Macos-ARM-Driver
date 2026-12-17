@@ -33,7 +33,7 @@ You need:
 - the SL 3, connected to the Mac by USB, with its decks cabled to your DJ mixer as you use them;
 - the driver installed from the download (`Install.command`, or `Español/Instalar.command`), version 1.4.4 or later;
 - headphones or speakers on the mixer, turned down;
-- Serato DJ Pro 2.5.5, only if you use it. The kit never opens or closes it.
+- Serato DJ Pro 2.5.5, only if you use it. The kit opens it for that step, and never closes it.
 
 ## 3. Running the test kit
 
@@ -57,7 +57,7 @@ If you close the window or press Control-C, the kit stops and still writes the z
 | Automatic checks | Lines starting `DONE`: your Mac, the driver, the SL 3's firmware and USB link, its state, then 10 seconds of silence played through the driver | All `DONE`. A `FAIL` line says what went wrong |
 | The tone | The kit plays a quiet tone on the SL 3's **LEFT (3-4)** output. Turn that mixer channel all the way down, then up a little. Type **y** if you hear it, **n** if not | You hear a steady tone |
 | Power supply | Type **y** or **n**: is the SL 3's power supply plugged in? | Either |
-| Serato (only if Serato DJ Pro 2.5.5 is installed) | Quit Serato if it's open, then open it. When its decks appear, type what each shows, left then right: **REL**, **ABS**, **INT** or **THRU**. Then play any track for about a minute, and type **y** if it played cleanly, **n** if not. Last, what Deck 3 (AUX) showed when Serato opened | The decks: each as you left it. The track: plays cleanly |
+| Serato (only if Serato DJ Pro 2.5.5 is installed) | Quit Serato if it's open; the kit then opens version 2.5.5. When its decks appear, type what each shows, left then right: **REL**, **ABS**, **INT** or **THRU**. Then play any track for about a minute, and type **y** if it played cleanly, **n** if not. Last, what Deck 3 (AUX) showed when Serato opened | The decks: each as you left it. The track: plays cleanly |
 | The installer | Type **y** or **n**: was the installer's window in your Mac's language? | Yes |
 
 The SL 3 has no THRU lamps. If you want to see a deck's thru, listen at the mixer, look at Serato's deck, or

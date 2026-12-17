@@ -83,6 +83,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `make hwtest`'s "IO buffer sizes" also shows how many samples the driver had too late to send at each size (debug build).
 - The test kits of all three SL boxes ask the same about Serato DJ Pro 2.5.5: what the decks show when it opens, then whether any track plays cleanly for about a minute. The SL 3's also asks what Deck 3 (AUX) showed.
 - `make hwtest`'s "early capture read working" passes on a USB 2 (EHCI) controller when the driver says the early read isn't possible there and no input dropped out; `tools/macos12-calls.txt` and `tools/macos-calls.m` are one list for all four Rane drivers.
+- `make validate`'s Serato step and the test kit open Serato DJ Pro 2.5.5 themselves, and ask you to only if macOS doesn't. When both run together it opens once.
 
 ### Fixed
 - The test kit's Serato step found Serato DJ Pro 2.5.5 only under the name "Serato DJ Pro.app", so it skipped a renamed copy; it now finds every copy by its bundle ID, names the 2.5.5 copy in its prompt, and says which versions it found when there is none. The diagnostic lists every copy, with its version (from the SL 2's 398e4b8).
