@@ -78,6 +78,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - The driver keeps two samples in reserve in the box's playback, so its audio can't slip by a sample when another box streams on the same USB bus (seen on an SL 2). The output latency reported is 2 samples more (bug catalogue entry 47).
 - `make hwtest` on a device with no switches and no steps of its own no longer ends "but switches weren't done".
 - `make validate-together` leaves the power supply step out on a device whose driver doesn't report one, instead of ending "but power wasn't done".
+- `make validate-together` says "That's everything from you, thank you. The rest runs by itself." when nobody is needed any more.
 
 ### Fixed
 - The test kit's Serato step found Serato DJ Pro 2.5.5 only under the name "Serato DJ Pro.app", so it skipped a renamed copy; it now finds every copy by its bundle ID, names the 2.5.5 copy in its prompt, and says which versions it found when there is none. The diagnostic lists every copy, with its version (from the SL 2's 398e4b8).
