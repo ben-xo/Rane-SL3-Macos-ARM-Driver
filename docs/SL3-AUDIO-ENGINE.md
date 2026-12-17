@@ -922,9 +922,21 @@ setting or early read (44), and the heartbeat below.
     - Measured by the SL 2, on a 2010 MacBook Air with macOS 12.7.6: a call takes 0.008 ms, and 3,300 frame starts in a row lie
       within 0.005 ms (99%) of a straight line. The early capture read waits 0.125 ms. A controller that is asleep gives time 0
       and a number that doesn't change: then there is no clock, and the stream doesn't start.
-    - Test: `sl3dbg oldclock 1` *(hook)* uses it on any macOS, and the log at the stream's stop says how far it was from
-      `currentMicroframeWithTime:`. Not yet run with an SL 3.
+    - Test: `make faulttest` measures the clock against a stand-in's own frames. `sl3dbg oldclock 1` *(hook)* uses it on any
+      macOS, and the log at the stream's stop says how far it was from `currentMicroframeWithTime:`. Not yet run with an SL 3.
     - Ported from the SL 2's `98e0b06` (its entry 89).
+41. **An exception from a USB call left the driver locked.**
+    - Symptom: seen on an SL 2, after entry 40's exception: the driver answered nothing, an unplug went unnoticed and its panel
+      tool hung, until the audio system was restarted. The SL 3's code was the same [read].
+    - Cause: the exception left `StartIO` with `g_mutex` locked, and every other way into the driver waits for it.
+    - Fix: every USB call made under `g_mutex` is in `usb_open_hid`, `usb_open_all`, `usb_stop_streaming`, `usb_close_all` or
+      `hid_cmd`, and an exception ends there (`usb_guard`): it is logged, the box is closed, the caller gets an error, and the next
+      use opens the box again. The driver is built with `-fobjc-arc-exceptions`, so the interrupted function's interfaces are
+      released too. The opened box's registry ID (`g_dev_regid`) is cleared as well, or a second box's unplug could be put down
+      to this one (entry 33).
+    - Test: `make faulttest`: each of those calls throws in turn, at a stream's start and stop, an unplug with and without a
+      stream, a connect, a rate change and a command; the locks are free afterwards and the next stream starts.
+    - Ported from the SL 2's `6fc3271` (its entry 90).
 
 ## Testing
 
