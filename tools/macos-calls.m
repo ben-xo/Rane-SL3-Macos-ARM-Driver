@@ -1,7 +1,7 @@
 // macos-calls — which of the calls named on standard input this Mac's macOS has, for tools/macos12-calls.txt.
 // Build it here, and run it on a Mac with the oldest macOS the driver is for; it opens no device and changes nothing:
 //   make macos-calls                                       (builds build/macos-calls)
-//   tools/check-macos-calls.sh --names SL3Device sl3panel ... | sort -u > names
+//   tools/check-macos-calls.sh --names SL2Device sl2panel ... | sort -u > names
 //   build/macos-calls < names > found                      (on that Mac)
 // A line in is "sym <name>" (a function, variable or class, as nm gives it) or "sel <name>" (a method). Out come the ones
 // that are there, a method with a class that has it. The others go to standard error, and it exits 1.
