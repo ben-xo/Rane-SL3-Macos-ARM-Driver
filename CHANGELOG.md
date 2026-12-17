@@ -88,6 +88,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `sl3panel status` gives "Ext. Power" as the box reports it at that moment. It gave the driver's copy, which changes only when the box sends a report of its own, and firmware 2.31 sends none for it.
 - Uninstall.command also removes macOS's record that the package is installed.
 - `tools/latency/bin/sinetest` stops if it can't read the device's sample rate. It assumed 44100 Hz, and would have reported glitches that weren't there.
+- `make hwtest`'s "no unknown reports from the box" reads the system log: it gave `log show` arguments that it refuses, and passed without reading anything. A log that can't be read is now a FAIL there, and the test kit, the diagnostic and `restartcheck.sh` say so instead of showing nothing.
 
 ## [1.4.4] — 2026-12-09
 
