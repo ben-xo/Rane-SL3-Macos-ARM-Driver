@@ -1030,6 +1030,21 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest`, "The decks": a brief stop, a second app, a rate change and a replug each leave a deck on thru. It
       fails with each part taken out. Not yet run on a box.
     - Ported from the SL 2's `b3010e7` (its entry 95).
+47. **The box's playback had no reserve, and could run dry by one sample beside another box.**
+    - Symptom: seen on an SL 2: at 48 kHz, with another Rane box streaming on the same USB bus, its audio slipped by one sample
+      (a sample of silence) once, 1 to 3 s into a stream: 13 of 15 streams beside an SL 4 (the SL 2's entry 87). Not seen on an
+      SL 3; it balances its playback the same way [read].
+    - Cause: the driver kept what it sent level with what the box captured. Its balancing lets the box's reserve sink by about
+      one sample in a stream's first seconds, and the other box's packets, first on the bus, make this box's arrive later.
+    - Fix: `DP_RESERVE`, 2: a stream's first two packets carry a sample more each, and `dp_packet_frames` steers sent −
+      captured to 2, not 0. In every build. Each sample plays 2 samples (0.04 ms) later, and the output latency reported
+      includes them. The SL 3 has room: a packet carries up to 7 frames, one more than at 48 kHz, and the box's playback
+      endpoint is double-buffered at 512 bytes, about 56 frames.
+    - Shown by the SL 2: beside the SL 4 at 48 kHz, 13 of 15 slipped without it, 0 of 30 with it; `rtlat` measured the same
+      round trip either way.
+    - Test: `make faulttest` checks the first packets and the latency reported. `sl3dbg reserve <n>` *(debug)* sets more or
+      fewer. Not yet run on an SL 3.
+    - Ported from the SL 2's `74652a9` (its entry 87).
 
 ## Testing
 

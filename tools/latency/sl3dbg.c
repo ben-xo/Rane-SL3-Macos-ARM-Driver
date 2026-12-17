@@ -6,6 +6,8 @@
 //   sl3dbg noearly 1|0        1: the early capture read places nothing, as on a Mac where it can't
 //                             work (the next stream judges it not working, and the status and
 //                             log say so)
+//   sl3dbg reserve <n>        keep n samples more (or fewer) in the box's playback reserve than the driver
+//                             does, from the next stream (-6 to 12; normally 0): how near it is to running dry
 //   sl3dbg oldclock 1|0       1: the USB clock from frame numbers, as on macOS 12 to 15; 0: as this
 //                             macOS has it. Set it with nothing streaming
 #include <CoreAudio/CoreAudio.h>
@@ -19,10 +21,11 @@ enum {
     SL3_CMD_DBG_ERRPKTS = 0xF4,   /* [5] n */
     SL3_CMD_DBG_NOEARLY = 0xF5,   /* [5] 1 = off, 0 = on */
     SL3_CMD_DBG_OLDCLOCK = 0xF6,  /* [5] 1 = from frame numbers, 0 = as this macOS has it */
+    SL3_CMD_DBG_RESERVE = 0xF8,   /* [5] n, signed */
 };
 
 static int usage(void) {
-    fprintf(stderr, "usage: sl3dbg stall <ms> | errpkts <n> | noearly 1|0 | oldclock 1|0\n");
+    fprintf(stderr, "usage: sl3dbg stall <ms> | errpkts <n> | noearly 1|0 | reserve <n> | oldclock 1|0\n");
     return 2;
 }
 
@@ -35,6 +38,7 @@ int main(int argc, char **argv) {
     if (!strcmp(argv[1], "stall"))          { cmd[0] = SL3_CMD_DBG_STALL; cmd[5] = (UInt8)(v >> 8); cmd[6] = (UInt8)v; }
     else if (!strcmp(argv[1], "errpkts"))   { cmd[0] = SL3_CMD_DBG_ERRPKTS; cmd[5] = (UInt8)v; }
     else if (!strcmp(argv[1], "noearly"))   { cmd[0] = SL3_CMD_DBG_NOEARLY; cmd[5] = v ? 1 : 0; }
+    else if (!strcmp(argv[1], "reserve"))   { if (v < -6 || v > 12) return usage(); cmd[0] = SL3_CMD_DBG_RESERVE; cmd[5] = (UInt8)(int8_t)v; }
     else if (!strcmp(argv[1], "oldclock"))  { cmd[0] = SL3_CMD_DBG_OLDCLOCK; cmd[5] = v ? 1 : 0; }
     else return usage();
 
