@@ -255,7 +255,7 @@ here, which counts twice in the round trip; the input safety offset (counted onc
     samples have a byte that is always 0 to mark what has arrived; the SL 3's fill template (§ Early read, in
     `plugin/SL3Device.m`) relies on the same thing, the controller writing each packet in its own microframe.
 - **Input health is reported.** The status (`sl3s`) carries the offset in use, the early read's judgement,
-  the IO cycles in which input wasn't captured in time (ReadInput returned silence) since the device was set
+  the IO cycles in which input wasn't captured in time (ReadInput returned silence, once the stream's input had caught up with it) since the device was set
   up (the box connected, or the offset changed: dropouts at another offset say nothing about this one),
   the gaps in capture filled with silence since the box connected, and when the last was (input that never
   came, which no offset helps: one also counts as many dropouts), and how many USB hubs the box is behind
@@ -1048,6 +1048,18 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest` checks the first packets and the latency reported. `sl3dbg reserve <n>` *(debug)* sets more or
       fewer. Not yet run on an SL 3.
     - Ported from the SL 2's `74652a9` (its entry 87).
+48. **On a USB 2 controller, every stream's start counted as an input dropout.**
+    - Symptom: on a Mac whose USB controller is EHCI (USB 2 only), "Input Dropouts" grew by one with every stream, however long, with no
+      gap in the audio: with the SL 2, 20 streams of 1 s and 10 s on macOS 12.7.6, one each [measured: 2026-12-17]. hwtest's "early
+      capture read working" failed there on it, and the Control Panel would have told the owner to raise the input safety offset, which
+      doesn't help.
+    - Cause: a dropout was any read capture couldn't fill, from the stream's first capture on. On such a controller nothing is read
+      early, and the stream's first read comes before its input has caught up with it: that read isn't late input, the stream is
+      starting.
+    - Fix: a read capture can't fill counts only once capture has filled one in this stream (`g_rd_served`).
+    - Test: `make faulttest`, "Input dropouts": no dropout before capture has caught up, one for a short read after; both fail on the
+      code before. Not yet seen with an SL 3 on such a Mac.
+    - Ported from the SL 2's `80aa1e1` (its entry 96).
 
 ## Testing
 

@@ -118,6 +118,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - hwtest's tools (`tools/latency/bin` and `sl3apitest`) are built for Apple silicon and Intel from macOS 12, and checked against the macOS 12 list: they were built for the Mac they were built on only, so hwtest couldn't run on an Intel Mac or on macOS 12 to 26.
 - The SL 3 Control Panel marks the input safety offset that the driver chose for this Mac as the default: 6 ms on an older Mac's USB controller, where it marked 1.5 ms.
 - The SL 3 Control Panel looks as it does on later macOS on macOS 12, where its sections had no boxes, their headings crowded the rows and Mute was a checkbox.
+- On a Mac with a USB 2 controller, the driver's count of input dropouts no longer grows by one with every stream's start, which isn't late input (bug catalogue entry 48).
 
 ## [1.4.4] — 2026-12-09
 
