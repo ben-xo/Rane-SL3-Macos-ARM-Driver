@@ -116,7 +116,7 @@ int main(void) { @autoreleasepool {
     UInt32 size = 0, got = 0;
     SL3_GetPropertyDataSize(NULL, kObjDevice, 0, &pa, 0, NULL, &size);
     SL3_GetPropertyData(NULL, kObjDevice, 0, &pa, 0, NULL, size, &got, listed);
-    const UInt32 own[] = { kSL3PropHIDCommand, kSL3PropStatus, kSL3PropUnsolQueue, kSL3PropMeters, kSL3PropInSafety };
+    const UInt32 own[] = { kSL3PropHIDCommand, kSL3PropStatus, kSL3PropUnsolQueue, kSL3PropMeters, kSL3PropAppDecks, kSL3PropInSafety };
     int there = 0;
     for (size_t i = 0; i < sizeof own / sizeof *own; i++) {
         AudioObjectPropertyAddress oa = { own[i], kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };

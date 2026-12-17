@@ -990,6 +990,27 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest`, on the driver's own code: after a 124 ms gap, sent and captured stay within 60 samples. It fails with
       the whole gap counted. Not yet run with an SL 3.
     - Ported from the SL 2's `7c3ed63` (its entry 93).
+45. **Serato DJ Pro 2.5.5 opened each deck as the opposite of how it had been left.**
+    - Symptom: a deck left on INT opened on THRU, and one left on THRU opened on INT, each deck by itself, the Aux too: 12 of 12
+      decks over five openings on firmware 2.50 [measured: Sl3Api's trace and the driver's log, 2026-12-17]. Seen first on the
+      SL 2 (its issue #56).
+    - Cause: Serato counts on the box to keep each deck's output source, as Rane's driver leaves it alone. This driver puts the
+      decks on thru when nothing streams and on USB audio when a stream starts. Serato reads all three, thru, about 80 ms
+      before its stream, and is told they are off thru as its audio starts. Why that turns each deck round is inside Serato
+      and not known; how often it is told doesn't matter, the change does.
+    - Fix: Sl3Api, inside Serato, asks the driver for the decks as Serato left them when Serato reads a deck's byte
+      (`kSL3PropAppDecks`, `ask_for_decks`). The driver puts them back, leaves them alone when the stream starts, and notes them
+      when it stops (`g_app_live`). They go on thru after that, as for any app, or if no stream starts within 5 s. Sl3Api
+      knows Serato by its identifier, `com.serato.seratodj`: Rane's control panel reads the same bytes, and opening it must
+      not take the turntables off thru.
+    - The SL 3's own part: the driver writes the three decks one at a time, and the box reports a half-done state first (the
+      Aux changed, the others not yet). Serato has read the decks by then, so that would be a change to it. While the driver
+      sets the decks, a `0x39` report that doesn't show the decks it is setting isn't passed on to clients
+      (`report_for_clients`); the box fills each report in as it sends it, so the last one is the finished state.
+    - Known limit: what Serato left is kept in the driver's memory. After the Mac restarts, its decks first open on USB audio.
+    - Test: `make faulttest`, "The decks", with three decks, and the held-back reports. Sl3Api's part needs Serato. Not yet
+      run on a box.
+    - Ported from the SL 2's `5159b4a` (its entry 94).
 
 ## Testing
 

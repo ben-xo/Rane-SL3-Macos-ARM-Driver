@@ -97,6 +97,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - On macOS 12, audio from the SL 3 would have been full of gaps: the driver gave the Mac's audio system a slightly different time each time it asked about the same moment (bug catalogue entry 43). Seen on an SL 2.
 - After a long USB stall, soon after an app starts, playback could stay silent until the next start. Seen on an SL 2; the driver no longer counts the silence from before its own restart (bug catalogue entry 44).
 - The SL 3 Control Panel's "Sound Settings" link asks macOS 12 for its own Sound pane, which has another name there.
+- Serato DJ Pro 2.5.5 opens each deck as it was left, the Aux too: it opened each as the opposite. Sl3Api asks the driver for the decks Serato left before Serato reads them, and the driver holds back the box's report of a half-done change (bug catalogue entry 45).
 
 ## [1.4.4] — 2026-12-09
 

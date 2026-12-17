@@ -67,6 +67,7 @@
 #define kSL3PropStatus      'sl3s'   /* CFDataRef (SL3StatusPacket out) */
 #define kSL3PropUnsolQueue  'sl3q'   /* CFDataRef (this client's queued 64B reports, oldest first) */
 #define kSL3PropMeters      'sl3m'   /* CFDataRef (12 Float32: peak level of inputs 1-6, then outputs 1-6) */
+#define kSL3PropAppDecks    'sl3d'   /* CFNumberRef: set by an app that expects its decks back (Sl3Api, for Serato): see g_app_live; reads 1 while they are */
 #define kSL3PropInSafety    'sl3i'   /* CFNumberRef (int): the input safety offset setting in us; set with nothing streaming */
 
 /* The box's HID protocol (docs/SL3-COMMANDS.md). Every command and reply is one 64-byte report:
@@ -595,6 +596,7 @@ static void note_report(const uint8_t *b) {
    is waiting for, or an unsolicited report from the box,
    which updates the status and is queued for clients. */
 static void hid_read(void);
+static bool report_for_clients(const uint8_t *b);
 static IOReturn g_hid_read_err;   /* the last HID read error logged, so a repeating one logs once (logging only) */
 /* The types of the box's own reports that the driver doesn't know, seen since the HID pipe opened. Each is logged once a
    connection, so a box that reports something new is found (docs/OPEN-QUESTIONS.md, BOX-06). Set in hid_read's
@@ -636,10 +638,10 @@ static void hid_read(void) {
             pthread_mutex_unlock(&g_reply_mtx);
 
             /* An unsolicited report: note the switches, thru and overload state, and queue it
-               for clients. */
+               for clients, unless it shows the decks half set by the driver (report_for_clients). */
             if (!reply && (b[0] == SL3_REPORT_OVERLOAD || b[0] == SL3_REPORT_PHONO || b[0] == SL3_REPORT_THRU)) {
                 note_report(b);
-                unsol_push(b);
+                if (report_for_clients(b)) unsol_push(b);
             }
             /* A report of the box's own of a type not known here: not for clients. The box's reports have zeros in
                [1..3], where a reply has the low bytes of its tag: hid_cmd's tags count up from 1, so a reply has
@@ -824,13 +826,26 @@ static void send_hw_samplerate(int sr) {
    (1 = USB), under g_mutex: what the settle check puts back. Not taken from the box's reports, so a
    change the box makes by itself (its DSP booting) is still told from one a client chose. */
 static uint8_t g_routing_known[SL3_NDECKS];
+/* While set_sources runs, the decks it is setting (bit d: deck d on USB audio), else -1. It writes them one at a time, and the
+   box reports the change in one or two 0x39 reports, the first while it is half done: Aux changed, Left and Right not yet.
+   A client that reads the decks and then hears that would take it for a change, and Serato turns a deck round on one
+   (g_app_live). So such a report isn't passed on (report_for_clients). The box puts each deck's state into a report as it
+   sends it, so one that comes after the last command's reply is the finished one. */
+static _Atomic int g_sources_target = -1;
 static void set_sources(const uint8_t source[SL3_NDECKS]) {
+    atomic_store(&g_sources_target, (source[0] ? 1 : 0) | (source[1] ? 2 : 0) | (source[2] ? 4 : 0));
     for (int d = 0; d < SL3_NDECKS; d++) {
         g_routing_known[d] = source[d] ? 1 : 0;
         uint8_t pl[3] = { (uint8_t)SL3_CTL_SOURCE_AT(d), 1, source[d] ? 1 : 0 };
         hid_cmd(SL3_CMD_SET_CONTROLS, pl, 3, NULL, NULL);
         ST_LOCK(); g_st.thru[d] = source[d] ? 0 : 1; ST_UNLOCK();
     }
+    atomic_store(&g_sources_target, -1);
+}
+/* A report for the clients: any but a 0x39 that shows set_sources half done. */
+static bool report_for_clients(const uint8_t *b) {
+    int t = atomic_load(&g_sources_target);
+    return b[0] != SL3_REPORT_THRU || t < 0 || ((b[5] ? 1 : 0) | (b[6] ? 2 : 0) | (b[7] ? 4 : 0)) == t;
 }
 static void set_usb_switches(bool usb_mode) {
     uint8_t source[SL3_NDECKS];
@@ -861,6 +876,28 @@ static uint32_t g_resume_window;               /* the latest fallback scheduled:
                                                   gone again, does nothing */
 static uint32_t g_thru_restore_gen;            /* the latest stop's thru restore: a stream starting or an
                                                   unplug moves it on, so a restore still waiting does nothing */
+
+/* An app's own decks. Rane's driver never switched thru itself: an app set each deck, the box kept it, and the app found
+   it so when it asked again. This driver puts the decks on thru when nothing streams and on USB audio when something
+   does, so that the box is a sound card for any app. Serato DJ Pro 2.5.5 reads the decks' output sources about 80 ms before
+   it starts its stream: it was told thru, then off again as its audio started, and each deck, the Aux too, came up as
+   the opposite of how it had been left [measured: 12 of 12, 2026-12-17].
+   So an app can ask for its decks back first (kSL3PropAppDecks; Sl3Api does, inside Serato). The decks are then put as
+   they were when such an app's stream last stopped, at first on USB audio, and are its own (g_app_live) until they
+   go back on thru: a stream that starts meanwhile leaves them as they are. That is after its stream stops, as for
+   any app (thru_restore_later), or if it starts none within RESUME_WAIT_MS. All under g_mutex. */
+static bool     g_app_live;
+static uint8_t  g_app_thru[SL3_NDECKS];  /* each deck as such an app left it: 1 = analogue thru */
+static uint32_t g_app_window;            /* its latest fallback, as g_resume_window */
+static bool     g_resume_app;            /* the stream cut off by the unplug had its own decks */
+
+/* Each deck on analogue thru or not (1 = thru): set_sources the other way round, as an app sees it. */
+static void set_thru(const uint8_t thru[SL3_NDECKS]) {
+    uint8_t source[SL3_NDECKS];
+    for (int d = 0; d < SL3_NDECKS; d++) source[d] = thru[d] ? 0 : 1;
+    set_sources(source);
+}
+
 /* The routing with nothing streaming: the remembered one while a client is expected back, else thru. */
 static void set_idle_routing(void) {
     if (g_resume_pending) set_sources(g_resume_source);
@@ -2459,7 +2496,10 @@ static bool usb_open_all_do(void) {
     if (g_resume_pending) {
         g_resume_pending = false;
         set_sources(g_resume_source);
+        g_app_live = g_resume_app;
         LOG("Stream restarted after the replug: decks routed as before it");
+    } else if (g_app_live) {
+        /* As the app has them already: no message to it about a change it didn't make. */
     } else {
         set_usb_switches(true);
     }
@@ -2510,6 +2550,11 @@ static void usb_stop_streaming_do(bool box_attached) {
     /* Nothing more to do if no stream is running. */
     if (!atomic_exchange(&g_io_running, false)) return;
     atomic_fetch_add(&g_stream_gen, 1);   /* completions and retries of this stream now do nothing */
+    if (g_app_live) {   /* how the app leaves its decks */
+        ST_LOCK();
+        for (int d = 0; d < SL3_NDECKS; d++) g_app_thru[d] = g_st.thru[d] ? 1 : 0;
+        ST_UNLOCK();
+    }
 #if SL3_DEBUG   /* this stream's results */
     if (g_dp_started)
         DBG_LOG("DBG dp result: written %u, late %u, unscheduled %u | enqueue refused %u, resyncs %u | "
@@ -2680,10 +2725,36 @@ static void thru_restore_later(void) {
         pthread_mutex_lock(&g_mutex);
         if (gen == g_thru_restore_gen && !atomic_load(&g_io_running) && atomic_load(&g_box_present) && usb_ensure_hid()) {
             set_usb_switches(false);
+            g_app_live = false;
             LOG("Analogue thru restored");
         }
         pthread_mutex_unlock(&g_mutex);
     });
+}
+
+/* An app asks for its decks back (kSL3PropAppDecks; see g_app_live). With a stream running they stay as they are. */
+static void app_decks(void) {
+    pthread_mutex_lock(&g_mutex);
+    if (!atomic_load(&g_io_running) && atomic_load(&g_box_present) && usb_ensure_hid() && !atomic_load(&g_bootstrap_open)) {
+        if (!g_app_live) {
+            set_thru(g_app_thru);
+            g_app_live = true;
+            LOG("An app's decks put back as it left them: Aux %{public}s, Left %{public}s, Right %{public}s",
+                g_app_thru[0] ? "thru" : "USB", g_app_thru[1] ? "thru" : "USB", g_app_thru[2] ? "thru" : "USB");
+        }
+        g_thru_restore_gen++;   /* the last stream's restore, if it still waits, would take them away again */
+        uint32_t window = ++g_app_window;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, RESUME_WAIT_MS * NSEC_PER_MSEC), g_hotplug_q, ^{
+            pthread_mutex_lock(&g_mutex);
+            if (g_app_live && g_app_window == window && !atomic_load(&g_io_running)) {
+                g_app_live = false;
+                if (atomic_load(&g_box_present) && usb_ensure_hid()) set_usb_switches(false);
+                LOG("The app started no stream within %d s: decks back on thru", RESUME_WAIT_MS / 1000);
+            }
+            pthread_mutex_unlock(&g_mutex);
+        });
+    }
+    pthread_mutex_unlock(&g_mutex);
 }
 
 /* Have the HAL set the device up again, so it reads a changed input safety offset (it reads safety
@@ -2881,6 +2952,7 @@ static void on_usb_removed(void *refcon, io_iterator_t iter) {
             for (int d = 0; d < SL3_NDECKS; d++) g_resume_source[d] = g_st.thru[d] ? 0 : 1;
             ST_UNLOCK();
             g_resume_pending = true;
+            g_resume_app = g_app_live;
             g_resume_since = mach_absolute_time();
         }
         /* Any fallback still waiting belongs to a replug that has just ended: the next replug restores
@@ -2888,6 +2960,7 @@ static void on_usb_removed(void *refcon, io_iterator_t iter) {
         g_resume_window++;
         g_thru_restore_gen++;   /* a thru restore still waiting is for a box that has gone */
         usb_close_all();
+        g_app_live = false;
         /* The device leaves the HAL's list with the box, and a client using it again after a
            replug sends a new StartIO: start counting clients from zero. */
         if (g_io_clients) LOG("%u client(s) were streaming when the box was unplugged", g_io_clients);
@@ -3271,6 +3344,7 @@ static const AudioServerPlugInCustomPropertyInfo kCustomProps[] = {
     { kSL3PropStatus,     kAudioServerPlugInCustomPropertyDataTypeCFPropertyList, kAudioServerPlugInCustomPropertyDataTypeNone },
     { kSL3PropUnsolQueue, kAudioServerPlugInCustomPropertyDataTypeCFPropertyList, kAudioServerPlugInCustomPropertyDataTypeNone },
     { kSL3PropMeters,     kAudioServerPlugInCustomPropertyDataTypeCFPropertyList, kAudioServerPlugInCustomPropertyDataTypeNone },
+    { kSL3PropAppDecks,   kAudioServerPlugInCustomPropertyDataTypeCFPropertyList, kAudioServerPlugInCustomPropertyDataTypeNone },
     { kSL3PropInSafety,   kAudioServerPlugInCustomPropertyDataTypeCFPropertyList, kAudioServerPlugInCustomPropertyDataTypeNone },
 };
 #define CUSTOM_PROPS_N (sizeof kCustomProps / sizeof *kCustomProps)
@@ -3329,6 +3403,7 @@ static Boolean SL3_HasProperty(AudioServerPlugInDriverRef d, AudioObjectID oid, 
             case kSL3PropStatus:
             case kSL3PropUnsolQueue:
             case kSL3PropMeters:
+            case kSL3PropAppDecks:
             case kSL3PropInSafety:
             case kAudioObjectPropertyCustomPropertyInfoList:
                 return true;
@@ -3365,7 +3440,7 @@ static Boolean SL3_HasProperty(AudioServerPlugInDriverRef d, AudioObjectID oid, 
 static OSStatus SL3_IsPropertySettable(AudioServerPlugInDriverRef d, AudioObjectID oid, pid_t pid, const AudioObjectPropertyAddress *addr, Boolean *outSettable) {
     *outSettable = false;
     if (oid == kObjDevice && (addr->mSelector == kAudioDevicePropertyNominalSampleRate || addr->mSelector == kSL3PropHIDCommand ||
-                              addr->mSelector == kSL3PropInSafety)) {
+                              addr->mSelector == kSL3PropAppDecks || addr->mSelector == kSL3PropInSafety)) {
         *outSettable = true;
     } else if ((oid == kObjStreamIn || oid == kObjStreamOut) &&
                (addr->mSelector == kAudioStreamPropertyVirtualFormat || addr->mSelector == kAudioStreamPropertyPhysicalFormat)) {
@@ -3484,6 +3559,7 @@ static OSStatus SL3_GetPropertyDataSize(AudioServerPlugInDriverRef d, AudioObjec
             case kSL3PropStatus:
             case kSL3PropUnsolQueue:
             case kSL3PropMeters: *outSize = sizeof(CFDataRef); return 0;
+            case kSL3PropAppDecks:
             case kSL3PropInSafety: *outSize = sizeof(CFNumberRef); return 0;
             case kAudioObjectPropertyCustomPropertyInfoList: *outSize = sizeof kCustomProps; return 0;
         }
@@ -3686,6 +3762,15 @@ static OSStatus get_property_data(AudioServerPlugInDriverRef d, AudioObjectID oi
                 *outSize = sizeof(CFDataRef);
                 return 0;
             }
+            case kSL3PropAppDecks: {
+                /* 1 while an app has its own decks. */
+                pthread_mutex_lock(&g_mutex);
+                int live = g_app_live;
+                pthread_mutex_unlock(&g_mutex);
+                *(CFNumberRef*)outData = CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &live);
+                *outSize = sizeof(CFNumberRef);
+                return 0;
+            }
             case kSL3PropInSafety: {
                 /* The input safety offset setting, in us (the status says what the HAL is using). */
                 int us = in_safety_setting();
@@ -3859,6 +3944,12 @@ static OSStatus SL3_SetPropertyData(AudioServerPlugInDriverRef d, AudioObjectID 
         in_safety_save();
         LOG("Input safety offset setting: %.1f ms", us / 1000.0);
         relist_if_safety_changed();
+        return 0;
+    }
+    /* 'sl3d': an app asks for its decks back. The value says nothing more. */
+    if (oid == kObjDevice && addr->mSelector == kSL3PropAppDecks) {
+        if (inSize != sizeof(CFNumberRef) || !inData) return kAudioHardwareBadPropertySizeError;
+        app_decks();
         return 0;
     }
     /* 'sl3h': a client's HID command for the box (a CFData report); its reply is kept for the

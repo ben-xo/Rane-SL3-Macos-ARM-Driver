@@ -6,8 +6,10 @@
 //   2. GetZeroTimeStamp: a boundary has one host time, whenever it is asked for, while the clock's rate is being corrected.
 //   3. Playback after a long stall: the schedule restarts in the middle of a gap in capture, and what was missed before it
 //      isn't counted as sent too little.
-//   4. The input safety offset on a USB 2 (EHCI) controller: the driver's choice, and somebody's own.
-//   5. The USB clock from frame numbers: against the stand-in's own frames, whose start is known.
+//   4. An app's own decks (kSL3PropAppDecks): put back as it left them before its stream, left alone as it starts and stops, and on
+//      thru again when it has gone; any other app's go to USB audio and back, as before. A half-done report of the decks is held back.
+//   5. The input safety offset on a USB 2 (EHCI) controller: the driver's choice, and somebody's own.
+//   6. The USB clock from frame numbers: against the stand-in's own frames, whose start is known.
 #import <Foundation/Foundation.h>
 #import <IOKit/IOKitLib.h>
 #import <IOUSBHost/IOUSBHost.h>
@@ -20,6 +22,7 @@ typedef void (^Done)(IOReturn, NSUInteger);
 static const char *throw_at = "";   // the method that throws
 static int thrown;                  // how often it did
 static bool frames_stuck;           // the frame number never changes
+static int thru_sent;               // commands to the decks' output sources sent to the box
 static uint64_t frame_zero;         // host time at which the stand-in's frame 1000 starts
 
 static void maybe_throw(SEL s) {
@@ -34,7 +37,12 @@ static void maybe_throw(SEL s) {
 - (BOOL)enqueueIORequestWithData:(NSMutableData *)b completionTimeout:(NSTimeInterval)t error:(NSError **)e completionHandler:(Done)h { maybe_throw(_cmd); return YES; }
 - (BOOL)enqueueIORequestWithData:(NSMutableData *)b transactionList:(void *)l transactionListCount:(NSUInteger)n firstFrameNumber:(uint64_t)f
                          options:(NSUInteger)o error:(NSError **)e completionHandler:(id)h { maybe_throw(_cmd); return YES; }
-- (BOOL)sendIORequestWithData:(NSMutableData *)b bytesTransferred:(NSUInteger *)n completionTimeout:(NSTimeInterval)t error:(NSError **)e { maybe_throw(_cmd); return NO; }
+- (BOOL)sendIORequestWithData:(NSMutableData *)b bytesTransferred:(NSUInteger *)n completionTimeout:(NSTimeInterval)t error:(NSError **)e {
+    maybe_throw(_cmd);
+    const uint8_t *c = b.bytes;
+    if (c[0] == SL3_CMD_SET_CONTROLS && (c[5] == 8 || c[5] == 14 || c[5] == 20)) thru_sent++;
+    return NO;
+}
 - (BOOL)clearStallWithError:(NSError **)e { maybe_throw(_cmd); return YES; }
 - (BOOL)abortWithError:(NSError **)e { maybe_throw(_cmd); return YES; }
 - (BOOL)selectAlternateSetting:(NSUInteger)a error:(NSError **)e { maybe_throw(_cmd); return YES; }
@@ -198,6 +206,62 @@ int main(void) { @autoreleasepool {
     check(off < 60, "after a stall, what was missed before playback restarted isn't made up for", "");
     g_dp_started = false;
     dp_release();
+
+    // The decks (Aux, Left, Right). thru_sent counts the commands to them; the stand-in takes none, but the driver notes what it set.
+    AudioObjectPropertyAddress da = { kSL3PropAppDecks, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
+    int one = 1;
+    CFNumberRef yes = CFNumberCreate(NULL, kCFNumberIntType, &one);
+    #define DECKS(a, l, r) (g_st.thru[0] == (a) && g_st.thru[1] == (l) && g_st.thru[2] == (r))
+    #define ASK() SL3_SetPropertyData(NULL, kObjDevice, 1, &da, 0, NULL, sizeof yes, &yes)
+    #define REST() usleep((STOP_WAIT_MS + 300) * 1000)
+    throw_at = "";
+    plug_in();
+    usb_ensure_hid();
+    set_usb_switches(false);
+    ASK();
+    check(DECKS(0, 0, 0) && g_app_live, "an app's decks, the first time: USB audio before it streams", "");
+    thru_sent = 0;
+    bool went = SL3_StartIO(NULL, kObjDevice, 7) == 0;
+    check(went && DECKS(0, 0, 0) && thru_sent == 0, "its stream starts: nothing is sent to the decks", "");
+    g_st.thru[0] = 1; g_st.thru[2] = 1;   // the app puts the Aux and the right deck on thru
+    SL3_StopIO(NULL, kObjDevice, 7);
+    check(DECKS(1, 0, 1), "it stops: the decks stay for now", "");
+    plug_in(); usb_ensure_hid(); went = SL3_StartIO(NULL, kObjDevice, 7) == 0;
+    check(went && DECKS(1, 0, 1), "it starts again at once: still its own", "");
+    SL3_StopIO(NULL, kObjDevice, 7);
+    plug_in(); usb_ensure_hid(); REST();
+    check(DECKS(1, 1, 1) && !g_app_live, "it has gone: all three on thru", "");
+    plug_in(); usb_ensure_hid(); went = SL3_StartIO(NULL, kObjDevice, 8) == 0;
+    check(went && DECKS(0, 0, 0), "another app streams: all three on USB audio", "");
+    ASK();
+    check(DECKS(0, 0, 0), "asked for while something streams: the decks are left alone", "");
+    SL3_StopIO(NULL, kObjDevice, 8);
+    plug_in(); usb_ensure_hid(); REST();
+    check(DECKS(1, 1, 1), "it stops: all three on thru", "");
+    ASK();
+    check(DECKS(1, 0, 1), "the first app again: its decks as it left them, the Aux and Right on thru, Left on USB audio", "");
+    usleep((RESUME_WAIT_MS + 400) * 1000);
+    check(DECKS(1, 1, 1) && !g_app_live, "and it starts no stream: all three on thru after a while", "");
+    ASK();
+    check(DECKS(1, 0, 1), "which doesn't change what it left", "");
+    CFRelease(yes);
+
+    // The box's reports of the decks while the driver sets them: a half-done one doesn't reach the clients, the finished one does.
+    uint8_t rep[HID_REPORT_LEN] = { SL3_REPORT_THRU, 0, 0, 0, 3 };
+    atomic_store(&g_sources_target, 7);   // all three to USB audio, as at a stream's start
+    rep[5] = 1;
+    check(!report_for_clients(rep), "a report with only the Aux changed is held back", "");
+    rep[6] = 1;
+    check(!report_for_clients(rep), "  and one with the Aux and Left", "");
+    rep[7] = 1;
+    check(report_for_clients(rep), "  the finished one goes on", "");
+    atomic_store(&g_sources_target, -1);
+    rep[6] = 0;
+    check(report_for_clients(rep), "any report goes on when the driver isn't setting the decks", "");
+    rep[0] = SL3_REPORT_PHONO;
+    atomic_store(&g_sources_target, 7);
+    check(report_for_clients(rep), "  and any other kind of report always", "");
+    atomic_store(&g_sources_target, -1);
 
     // The input safety offset on a USB 2 (EHCI) controller: the driver's own choice is longer there, somebody's own setting
     // comes first, and nothing is read early. Set as an app sets it.
