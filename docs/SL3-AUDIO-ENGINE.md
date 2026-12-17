@@ -338,7 +338,7 @@ here, which counts twice in the round trip; the input safety offset (counted onc
 
 | Property | Value |
 |---|---|
-| Output device latency | 1.5 ms |
+| Output device latency | 1.5 ms and 2 samples (the box's playback reserve, entry 47) |
 | Output safety offset | 2 ms |
 | Input device latency | 44 frames (measured on the SL 3) |
 | Input safety offset | 1.5 ms (the default setting; 8 ms recommended where the early read doesn't work) |
@@ -346,7 +346,8 @@ here, which counts twice in the round trip; the input safety offset (counted onc
 | Input stream latency | 0 |
 | Zero-timestamp period | 16384 frames |
 
-The output latency and safety offsets come from the design (the 1 ms transfers and write guard). The input
+The output latency and safety offsets come from the design (the 1 ms transfers and write guard, and the 2 samples of
+reserve). The input
 device latency is the SL 3's own, from `rtlat`: the box adds 73–74 frames beyond the output latency, so with
 the output stream's 32 frames the input device reports 44. The total, 142 frames at 44.1 kHz and 148 at
 48 kHz, is a few frames over the measured 138–139 and 143–146, on the safe side.
