@@ -96,6 +96,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - The driver, `sl3flash`, `sl3panel` and Sl3Api look for the SL 3's newer USB entry, the only one that opens on an Intel Mac (bug catalogue entry 42). Not yet tried with an SL 3 on one.
 - On macOS 12, audio from the SL 3 would have been full of gaps: the driver gave the Mac's audio system a slightly different time each time it asked about the same moment (bug catalogue entry 43). Seen on an SL 2.
 - After a long USB stall, soon after an app starts, playback could stay silent until the next start. Seen on an SL 2; the driver no longer counts the silence from before its own restart (bug catalogue entry 44).
+- The SL 3 Control Panel's "Sound Settings" link asks macOS 12 for its own Sound pane, which has another name there.
 
 ## [1.4.4] — 2026-12-09
 
