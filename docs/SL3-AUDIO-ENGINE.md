@@ -1065,6 +1065,17 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest`, "Input dropouts": no dropout before capture has caught up, one for a short read after; both fail on the
       code before. Not yet seen with an SL 3 on such a Mac.
     - Ported from the SL 2's `80aa1e1` (its entry 96).
+49. **On a USB 2 controller, the HAL could keep the 1.5 ms input offset after coreaudiod started with the box attached.**
+    - Symptom: not looked for on the SL 3: its log on the Monterey Mac gives the driver's 6 ms, not what the HAL read. The SL 4 saw it after an
+      install: a round trip of 8.8 to 9.1 ms at 64 frames, the 1.5 ms figure, while its driver logged and reported 6 ms; at 1.5 ms that
+      Mac's input comes too late [measured, 2026-12-17].
+    - Cause: the HAL reads the input offset as it sets the device up. When coreaudiod starts with the box attached, that can be before
+      the box is open, so before the driver knows it is on a USB 2 controller (`g_late_input`), and it reads 1.5 ms. The driver set the
+      device up again only for an open on a later attempt, and compared its own two values, not what the HAL had read.
+    - Fix: the driver notes the input offset the HAL last read (`g_hal_safety_us`), and after every open of the box sets the device up
+      again if that isn't its choice (`relist_if_hal_stale`).
+    - Test: `make faulttest`: the HAL reads 1.5 ms, the box opens on USB 2, and the HAL then reads 6 ms; it fails on the code before.
+    - Ported from the SL 2's `56fd750` (its entry 98).
 
 ## Testing
 
