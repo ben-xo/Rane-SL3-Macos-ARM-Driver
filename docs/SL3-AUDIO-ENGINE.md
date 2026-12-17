@@ -399,8 +399,10 @@ keys would move only channels 1–2, the Aux deck.
   firmware version (`0x01`) shows the box isn't running Rane's firmware loader, before the rest of the
   status: the loader enumerates exactly like the firmware, so only its version tells them apart. Then the
   link speed is checked (`0x0a`): at full speed the log says so.
-- **Thru at stream stop** waits 1 s (`STOP_WAIT_MS`), and a stream starting within it cancels it, as a
-  replug mid-stream waits 5 s for the stream to restart (`RESUME_WAIT_MS`): entry 35.
+- **The decks' thru is set at two moments only** (`g_decks_set`). The first stream to start takes the decks off
+  thru: to USB audio or, for Serato, to how it left them (entry 45). 1 s after the last one stops
+  (`STOP_WAIT_MS`) they go back on thru. Nothing in between changes them: a second client, one of two stopping,
+  a stop shorter than that second, a rate change or a replug. What the DJ or an app sets meanwhile stays (entry 46).
 - **Status.** At open the driver enables the box's unsolicited reports (`0x36`; the box clears this at every
   enumeration and drops reports raised while it is off), then reads the control bytes (`0x32`) and the
   overload flags (`0x35`). The reports keep them current: `0x38` each deck's LINE/PHONO switch (one physical
@@ -1000,17 +1002,34 @@ setting or early read (44), and the heartbeat below.
       and not known; how often it is told doesn't matter, the change does.
     - Fix: Sl3Api, inside Serato, asks the driver for the decks as Serato left them when Serato reads a deck's byte
       (`kSL3PropAppDecks`, `ask_for_decks`). The driver puts them back, leaves them alone when the stream starts, and notes them
-      when it stops (`g_app_live`). They go on thru after that, as for any app, or if no stream starts within 5 s. Sl3Api
+      when it stops, in the plug-in's storage, so over a restart of the Mac too (`app_decks`, `app_thru_note`). They go on
+      thru after that, as for any app, or if no stream starts within 5 s. With another app streaming already, the decks are
+      in use and stay as they are. Sl3Api
       knows Serato by its identifier, `com.serato.seratodj`: Rane's control panel reads the same bytes, and opening it must
       not take the turntables off thru.
     - The SL 3's own part: the driver writes the three decks one at a time, and the box reports a half-done state first (the
       Aux changed, the others not yet). Serato has read the decks by then, so that would be a change to it. While the driver
       sets the decks, a `0x39` report that doesn't show the decks it is setting isn't passed on to clients
       (`report_for_clients`); the box fills each report in as it sends it, so the last one is the finished state.
-    - Known limit: what Serato left is kept in the driver's memory. After the Mac restarts, its decks first open on USB audio.
+    - Known limit: the decks are noted as the stream stops. A Mac that loses power or crashes in mid-stream opens them as
+      they were at the stop before.
     - Test: `make faulttest`, "The decks", with three decks, and the held-back reports. Sl3Api's part needs Serato. Not yet
       run on a box.
     - Ported from the SL 2's `5159b4a` (its entry 94).
+46. **A short stop of an app's audio took a deck off thru.**
+    - Symptom: with a deck put on thru by hand while an app streams, the app stopping and starting again within a second, or a
+      change of sample rate, put the deck on USB audio, and what played through it went silent [read; the SL 2 has the same
+      code].
+    - Cause: every stream's start sent all three decks to USB audio, also while the thru of the last stop was still waiting,
+      with the decks as the DJ had them.
+    - Fix: the decks are on thru or in use (`g_decks_set`), and only a start that finds them on thru sets them. One wait,
+      `decks_back_after`, serves a stop, a replug and Serato's asking. After a replug, Serato gets the decks as they were at
+      the unplug, not those of an older session.
+    - Found by: reading, for the port plans of the SL 3 and SL 4, against the rule for thru: only the first stream to start and
+      the end of the last set the decks.
+    - Test: `make faulttest`, "The decks": a brief stop, a second app, a rate change and a replug each leave a deck on thru. It
+      fails with each part taken out. Not yet run on a box.
+    - Ported from the SL 2's `b3010e7` (its entry 95).
 
 ## Testing
 

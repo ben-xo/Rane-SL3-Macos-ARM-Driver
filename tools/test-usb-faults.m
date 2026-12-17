@@ -6,15 +6,20 @@
 //   2. GetZeroTimeStamp: a boundary has one host time, whenever it is asked for, while the clock's rate is being corrected.
 //   3. Playback after a long stall: the schedule restarts in the middle of a gap in capture, and what was missed before it
 //      isn't counted as sent too little.
-//   4. An app's own decks (kSL3PropAppDecks): put back as it left them before its stream, left alone as it starts and stops, and on
-//      thru again when it has gone; any other app's go to USB audio and back, as before. A half-done report of the decks is held back.
-//   5. The input safety offset on a USB 2 (EHCI) controller: the driver's choice, and somebody's own.
-//   6. The USB clock from frame numbers: against the stand-in's own frames, whose start is known.
+//   4. The decks' thru: set by the first stream and by the end of the last, and by nothing in between: a second app, a brief stop, a
+//      rate change, a replug. Serato's as it left them (kSL3PropAppDecks), over a restart of the Mac too. Three decks: Aux, Left, Right.
+//   5. A report of the decks half set by the driver doesn't reach the clients.
+//   6. The input safety offset on a USB 2 (EHCI) controller: the driver's choice, and somebody's own.
+//   7. The USB clock from frame numbers: against the stand-in's own frames, whose start is known.
 #import <Foundation/Foundation.h>
 #import <IOKit/IOKitLib.h>
 #import <IOUSBHost/IOUSBHost.h>
 #include <stdio.h>
 #define IOServiceMatching(name) NULL
+static int services;   // how many the next iterator has
+static io_service_t next_service(io_iterator_t i) { return services > 0 ? services--, (io_service_t)1 : IO_OBJECT_NULL; }
+#define IOIteratorNext next_service
+#define IOObjectRelease(o) ((void)(o))
 #include "SL3Device.m"
 #undef IOServiceMatching
 
@@ -22,7 +27,8 @@ typedef void (^Done)(IOReturn, NSUInteger);
 static const char *throw_at = "";   // the method that throws
 static int thrown;                  // how often it did
 static bool frames_stuck;           // the frame number never changes
-static int thru_sent;               // commands to the decks' output sources sent to the box
+static int thru_sent;               // thru commands sent to the box
+static uint64_t seed_at_start;      // the timeline's number for the HAL as a stream's interfaces were last claimed
 static uint64_t frame_zero;         // host time at which the stand-in's frame 1000 starts
 
 static void maybe_throw(SEL s) {
@@ -45,7 +51,7 @@ static void maybe_throw(SEL s) {
 }
 - (BOOL)clearStallWithError:(NSError **)e { maybe_throw(_cmd); return YES; }
 - (BOOL)abortWithError:(NSError **)e { maybe_throw(_cmd); return YES; }
-- (BOOL)selectAlternateSetting:(NSUInteger)a error:(NSError **)e { maybe_throw(_cmd); return YES; }
+- (BOOL)selectAlternateSetting:(NSUInteger)a error:(NSError **)e { maybe_throw(_cmd); if (a) seed_at_start = atomic_load(&g_zts_seed); return YES; }
 - (void)destroy { maybe_throw(_cmd); }
 - (id)copyPipeWithAddress:(NSUInteger)a error:(NSError **)e { maybe_throw(_cmd); return [Standin new]; }
 - (NSMutableData *)ioDataWithCapacity:(NSUInteger)n error:(NSError **)e { maybe_throw(_cmd); return [NSMutableData dataWithLength:n]; }
@@ -61,6 +67,22 @@ static void maybe_throw(SEL s) {
 - (BOOL)configureWithValue:(NSUInteger)v matchInterfaces:(BOOL)m error:(NSError **)e { maybe_throw(_cmd); return YES; }
 - (id)forwardingTargetForSelector:(SEL)s { printf("FAIL: the stand-in has no %s\n", sel_getName(s)); exit(1); }
 @end
+
+// macOS's side: the plug-in's storage (one number, -1: none), and nobody to tell of changes.
+static int stored = -1;
+static OSStatus host_copy(AudioServerPlugInHostRef h, CFStringRef key, CFPropertyListRef *v) {
+    *v = !CFEqual(key, APP_THRU_STORAGE_KEY) || stored == -1 ? NULL : stored == -2 ? (CFPropertyListRef)CFRetain(CFSTR("?")) : (CFPropertyListRef)CFNumberCreate(NULL, kCFNumberIntType, &stored);
+    return 0;
+}
+static OSStatus host_write(AudioServerPlugInHostRef h, CFStringRef key, CFPropertyListRef v) {
+    if (CFEqual(key, APP_THRU_STORAGE_KEY)) CFNumberGetValue(v, kCFNumberIntType, &stored);
+    // A rate change keeps the rate between the stream's stop and its restart: the interfaces are there to claim again.
+    else if (!g_play && !g_cap) { g_play = (id)[Standin new]; g_cap = (id)[Standin new]; }
+    return 0;
+}
+static OSStatus host_delete(AudioServerPlugInHostRef h, CFStringRef key) { return 0; }
+static OSStatus host_changed(AudioServerPlugInHostRef h, AudioObjectID o, UInt32 n, const AudioObjectPropertyAddress *a) { return 0; }
+static const AudioServerPlugInHostInterface host = { .PropertiesChanged = host_changed, .CopyFromStorage = host_copy, .WriteToStorage = host_write, .DeleteFromStorage = host_delete };
 
 static int failed;
 static void check(bool ok, const char *what, const char *where) {
@@ -83,6 +105,19 @@ static void plug_in(void) {
     g_hpipe_in = g_hpipe_out = nil;
     g_has_microframes = false;
     atomic_store(&g_dev_regid, 1234);   // told apart from a second box by it: one left over would put that one's unplug down to this
+    atomic_store(&g_box_present, true);
+}
+// The stand-in after a stream's stop has taken its interfaces, as the driver finds them again for the next.
+static void box_again(void) {
+    if (!g_dev) plug_in();
+    if (!g_play) g_play = (id)[Standin new];
+    if (!g_cap) g_cap = (id)[Standin new];
+    usb_ensure_hid();
+}
+// The box goes: one service in the iterator, and none attached after it (IOServiceMatching gives nothing).
+static void unplug(void) {
+    services = 1;
+    on_usb_removed(NULL, 0);
     atomic_store(&g_box_present, true);
 }
 static bool stream_runs(void) {
@@ -207,43 +242,90 @@ int main(void) { @autoreleasepool {
     g_dp_started = false;
     dp_release();
 
-    // The decks (Aux, Left, Right). thru_sent counts the commands to them; the stand-in takes none, but the driver notes what it set.
+    // The decks: set by the first stream, put back on thru after the last, and nothing in between (g_decks_set). thru_sent counts the
+    // commands to them; the stand-in takes none, but the driver notes what it set.
     AudioObjectPropertyAddress da = { kSL3PropAppDecks, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
     int one = 1;
     CFNumberRef yes = CFNumberCreate(NULL, kCFNumberIntType, &one);
     #define DECKS(a, l, r) (g_st.thru[0] == (a) && g_st.thru[1] == (l) && g_st.thru[2] == (r))
-    #define ASK() SL3_SetPropertyData(NULL, kObjDevice, 1, &da, 0, NULL, sizeof yes, &yes)
+    #define BY_HAND(a, l, r) do { g_st.thru[0] = (a); g_st.thru[1] = (l); g_st.thru[2] = (r); } while (0)   // as the box reports it
+    #define SERATO_ASKS() SL3_SetPropertyData(NULL, kObjDevice, 1, &da, 0, NULL, sizeof yes, &yes)
+    #define START(app) (thru_sent = 0, box_again(), SL3_StartIO(NULL, kObjDevice, app) == 0)
+    #define STOP(app) (SL3_StopIO(NULL, kObjDevice, app), box_again())
     #define REST() usleep((STOP_WAIT_MS + 300) * 1000)
+    enum { MUSIC = 8, OTHER = 9, SERATO = 7 };
     throw_at = "";
-    plug_in();
-    usb_ensure_hid();
-    set_usb_switches(false);
-    ASK();
-    check(DECKS(0, 0, 0) && g_app_live, "an app's decks, the first time: USB audio before it streams", "");
+    g_host = &host;
+    box_again();
+    set_idle_routing();
+    check(START(MUSIC) && DECKS(0, 0, 0), "the first app: all three to USB audio", "");
+    BY_HAND(1, 0, 1);
+    check(START(OTHER) && DECKS(1, 0, 1) && !thru_sent, "a second app starts: the decks put on thru stay", "");
+    STOP(MUSIC);
+    check(DECKS(1, 0, 1) && !thru_sent, "one of two stops: it stays", "");
+    STOP(OTHER);
+    usleep(400 * 1000);
+    check(START(OTHER) && DECKS(1, 0, 1) && !thru_sent, "a brief stop: it stays", "");
+    SL3_PerformDeviceConfigurationChange(NULL, kObjDevice, g_sr == 44100 ? 48000 : 44100, NULL);
+    box_again();
+    check(DECKS(1, 0, 1) && !thru_sent && atomic_load(&g_io_running), "a rate change: it stays", "");
+    check(atomic_load(&g_zts_seed) > seed_at_start && atomic_load(&g_zts_last_s) == 0, "and the HAL is told of the new timeline after the restart, with nothing of the old", "");
+    STOP(OTHER);
+    check(DECKS(1, 0, 1), "the last stops: not at once", "");
+    REST();
+    check(DECKS(1, 1, 1) && !g_decks_set && stored == -1, "but after the wait all three are on thru, and nothing is kept", "");
+
+    SERATO_ASKS();
+    check(DECKS(0, 0, 0), "Serato, the first time: USB audio before it streams", "");
+    check(START(SERATO) && DECKS(0, 0, 0) && !thru_sent, "its stream starts: nothing is sent to the decks", "");
+    BY_HAND(1, 0, 1);
+    STOP(SERATO);
+    check(stored == 5, "it stops, or crashes: how it left them is kept", "");
+    REST();
+    check(DECKS(1, 1, 1) && !g_app_here, "and all three go on thru", "");
+    SERATO_ASKS();
+    check(DECKS(1, 0, 1), "it opens again: as it left them", "");
     thru_sent = 0;
-    bool went = SL3_StartIO(NULL, kObjDevice, 7) == 0;
-    check(went && DECKS(0, 0, 0) && thru_sent == 0, "its stream starts: nothing is sent to the decks", "");
-    g_st.thru[0] = 1; g_st.thru[2] = 1;   // the app puts the Aux and the right deck on thru
-    SL3_StopIO(NULL, kObjDevice, 7);
-    check(DECKS(1, 0, 1), "it stops: the decks stay for now", "");
-    plug_in(); usb_ensure_hid(); went = SL3_StartIO(NULL, kObjDevice, 7) == 0;
-    check(went && DECKS(1, 0, 1), "it starts again at once: still its own", "");
-    SL3_StopIO(NULL, kObjDevice, 7);
-    plug_in(); usb_ensure_hid(); REST();
-    check(DECKS(1, 1, 1) && !g_app_live, "it has gone: all three on thru", "");
-    plug_in(); usb_ensure_hid(); went = SL3_StartIO(NULL, kObjDevice, 8) == 0;
-    check(went && DECKS(0, 0, 0), "another app streams: all three on USB audio", "");
-    ASK();
-    check(DECKS(0, 0, 0), "asked for while something streams: the decks are left alone", "");
-    SL3_StopIO(NULL, kObjDevice, 8);
-    plug_in(); usb_ensure_hid(); REST();
-    check(DECKS(1, 1, 1), "it stops: all three on thru", "");
-    ASK();
-    check(DECKS(1, 0, 1), "the first app again: its decks as it left them, the Aux and Right on thru, Left on USB audio", "");
+    SERATO_ASKS();
+    check(DECKS(1, 0, 1) && !thru_sent, "it asks twice: nothing more is sent", "");
     usleep((RESUME_WAIT_MS + 400) * 1000);
-    check(DECKS(1, 1, 1) && !g_app_live, "and it starts no stream: all three on thru after a while", "");
-    ASK();
-    check(DECKS(1, 0, 1), "which doesn't change what it left", "");
+    check(DECKS(1, 1, 1) && !g_decks_set && stored == 5, "it starts no stream: all three on thru after 5 s", "");
+
+    check(START(MUSIC) && DECKS(0, 0, 0), "Music first: USB audio", "");
+    SERATO_ASKS();
+    check(DECKS(0, 0, 0), "then Serato: the decks in use stay as they are", "");
+    START(SERATO);
+    BY_HAND(0, 1, 0);
+    unplug();
+    check(g_resume_pending && !g_decks_set && stored == 2, "unplugged", "");
+    box_again();
+    connect_box(0);
+    check(DECKS(0, 1, 0), "and back: as they were", "");
+    g_app_thru[0] = 1; g_app_thru[1] = 0; g_app_thru[2] = 1;   // from an older session, say
+    SERATO_ASKS();
+    check(DECKS(0, 1, 0), "Serato asks: as at the unplug, not as in an older session", "");
+    check(START(SERATO) && DECKS(0, 1, 0), "its stream is back: still so", "");
+    STOP(SERATO);
+    REST();
+    unplug();
+    box_again();
+    connect_box(0);
+    check(DECKS(1, 1, 1) && !g_decks_set, "unplugged with nothing streaming, and back: thru", "");
+
+    stored = 5;
+    g_app_thru[0] = g_app_thru[1] = g_app_thru[2] = 0;
+    app_thru_load();
+    check(g_app_thru[0] == 1 && g_app_thru[1] == 0 && g_app_thru[2] == 1, "the Mac restarts: what was kept is read", "");
+    const int silly[] = { 8, -1, 99, -2 };   // -2: a string in its place
+    bool left_out = true;
+    for (size_t i = 0; i < sizeof silly / sizeof *silly; i++) {
+        stored = silly[i];
+        g_app_thru[0] = g_app_thru[1] = g_app_thru[2] = 0;
+        app_thru_load();
+        left_out = left_out && !g_app_thru[0] && !g_app_thru[1] && !g_app_thru[2];
+    }
+    check(left_out, "a value that makes no sense isn't: USB audio", "");
+    g_host = NULL;
     CFRelease(yes);
 
     // The box's reports of the decks while the driver sets them: a half-done one doesn't reach the clients, the finished one does.
