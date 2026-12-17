@@ -814,14 +814,14 @@ setting or early read (44), and the heartbeat below.
       the conversion clips and maps NaN to 0. A client that sends such data on demand isn't available, so
       it isn't tested on the box.
     - `7fc0ed8`.
-37. **A stop can find all 192 transfers still queued after the second abort.** Open: what the driver logs to
-    tell the two causes apart.
+37. **A stop can find transfers, up to all 192, still queued after the second abort.** Late delivery of completions, and
+    harmless: the USB controller has finished with the memory by then.
     - Symptom: a debug build's "DBG stop: 192 transfer(s) queued and not completed after the second abort",
       every transfer of the stream (64 capture, 128 playback), with none queued after either abort. Seen once,
       at the end of dptest's loaded stream at 44.1 kHz: 1 of 212 stops in a validation run, and 1 of about
       1,100 across the SL 2's, SL 3's and SL 4's runs. The stop path is the same in v1.4.3. The next stop
       counted 0, so the transfers did complete, later [measured: the driver's log].
-    - Cause, not yet known. Two candidates:
+    - Cause: the first of these two [measured and read: "Four stops in one run", below]:
       - The kernel delivered the aborted transfers' completions to the USB queue late, after the release
         block had run: completion delivery stalls for 5–30 ms whatever the priority (`AGENTS.md`, "Platform
         lessons"). Of that range, 5–11 ms about once a minute was measured here, and up to 30 ms under load is
@@ -849,6 +849,22 @@ setting or early read (44), and the heartbeat below.
       - At the mid-stream unplug, both of the playback pipe's aborts failed ("Unable to abort IO.",
         0xE00002F0), right after "Rane SL 3 USB disconnected"; the capture pipe's didn't. With the box gone
         that is expected: a failed abort points to the abort only when the box is still attached.
+    - Four stops in one run, of 140, on 2026-12-17, with an SL 2 and an SL 4 tested at the same time [measured: the
+      driver's log]. Two came 3 s apart in "IO buffer sizes" at 44.1 kHz, two 4 s apart in "stops under stress".
+      - 67, 25, 65 and 146 transfers were still counted after both aborts. The last completed 1.7, 0.0, 0.0 and 0.1 ms
+        after the release. No abort failed, and none was queued after an abort.
+      - The SL 2 had none in 282 stops of that run and the SL 4 none in 101. Later that morning none of the three had
+        one, in 107, 135 (SL 3) and 555 stops.
+    - Why it is harmless, in a release build too, which stops the same way [read: the code of macOS 27.2.1's
+      IOUSBHostFamily; older versions not read]:
+      - The kernel holds each transfer's buffer and transaction list itself from the enqueue until the transfer has
+        completed in the kernel. Releasing the `ioDataWithCapacity:` buffer here gives up only the driver's own hold.
+      - `abortWithError:` is the synchronous abort: "abort should not return until the aborted IO has completed"
+        (`IOUSBHostDefinitions.h`). The kernel waits until the pipe has no IO outstanding, then until its completions
+        have run, before the abort returns success. So what comes late is only the message that says so, on its way to
+        the USB queue.
+      - The late handlers see that the stream has ended and return, touching no buffer. The transaction lists are
+        static, so they are never freed.
     - Found: this driver's validation run of 2026-12-09 (`make validate`), then a trace of the stop path.
       Ported from the SL 2 (its entry 86).
     - Test: `make plugin` and `make plugin DEBUG=1`, with 0 warnings, check-txlists and check-kernel-buffers.
@@ -961,8 +977,6 @@ What has been confirmed on the hardware is under "Results".
 - **Still to confirm on the hardware:** the settle check after a slow DSP boot at connect; the right-hand
   channels (2, 4, 6) carrying audio, each checked by itself (docs/OPEN-QUESTIONS.md, BOX-05, has what a user
   reported of the inputs); how a box with no firmware enumerates.
-- **192 transfers still queued at a stop** (entry 37), seen once: whether the abort returned early or the
-  completions came late isn't known. The driver logs what would tell them apart.
 - **The rate at power-up.** The firmware resets it to 44.1 kHz (`0x2259`, docs/SL3-COMMANDS.md), but one box
   on firmware 2.50 read 48000 from `0x30` after a plug-in, before anything sent `0x31` [reported by an SL 3
   user, #2]; a 1 kHz tone also read 919 Hz with the stream declared at 44.1 kHz. Perhaps the box keeps the
