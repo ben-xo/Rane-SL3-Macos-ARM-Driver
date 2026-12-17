@@ -138,12 +138,12 @@ AT_BOX_AFTER_MIN_DEBUG=8.6
 AT_BOX_TAKES="93 s"
 # The progress labels' times, each "<N> s" or "<N> min", "" = not yet timed; those run at each rate are one
 # rate's. Measured in build/validate-20261212-105410's hwtest timings (SL 3, firmware 2.50, 2026-12-12, its debug
-# and release passes, at 44.1 and 48 kHz), the same within a second in each, apart from the two noted; the glitch
-# test under memory load and the status reads from build/validate-20261217-083351 (2026-12-17, beside the SL 2 and
-# SL 4, behind two hubs: 103 and 116 s, and 91 s).
+# and release passes, at 44.1 and 48 kHz), the same within a second in each, apart from the two noted; the status
+# reads from build/validate-20261217-171156 (2026-12-17: 50 s). Beside the SL 2 and SL 4 the same day, the glitch test
+# under memory load took 103 and 116 s and the status reads 91 s.
 T_RESTARTS="14 s"                   # restarts, at one rate
 T_STALE="9 s"                       # stale audio at stream start, at one rate
-T_DPTEST="110 s"                    # glitch test idle and under memory load, at one rate
+T_DPTEST="66 s"                     # glitch test idle and under memory load, at one rate
 T_IO_SIZES="27 s"                   # IO buffer sizes, 7 sizes, at one rate
 T_VOLUME="25 s"                     # output volume and mute (22 s in a release build, without the debug
                                     # build's early-read check)
@@ -152,7 +152,7 @@ T_PACKETS="4 s"                     # capture packet sizes, at one rate
 T_EARLY="13 s"                      # early capture read under a 20 ms stall, at one rate
 T_FAULTS="26 s"                     # fault hooks: a USB stall, errored capture packets, at one rate
 T_STOPS="70 s"                      # streams stopped under stress
-T_READS="91 s"                      # 1000 status reads
+T_READS="50 s"                      # 1000 status reads
 T_FWCHECK="2 s"                     # the flasher's check of the box's firmware (reads the whole EEPROM; 1 s in
                                     # the release pass)
 T_RATETHRU="16 s"                   # thru across a rate change mid-stream

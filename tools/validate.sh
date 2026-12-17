@@ -51,13 +51,13 @@ TOOLS="panel apitest latency dump flash"     # make targets built first, before 
 # its position.
 LOOP_CABLE="LEFT (3-4) Out to LEFT (3-4) In"
 LOOP_AT="LEFT (3-4) on LINE"
-# When the person is needed, in minutes from the run's start, without the wait for someone to reach the box (13 s),
-# measured in build/validate-20261217-083351 (SL 3, firmware 2.50, 44.1 and 48 kHz, 2026-12-17, beside the SL 2 and
-# SL 4, behind two hubs), with tools/timings.sh: the steps at the box began 26.4 min in and took 3.3 min, and the run
-# took 35.5 min without its Serato step (2.9 min). The prologue rounds them (about_min); "": not yet timed.
-AT_BOX_AFTER_MIN=26.4
-AT_BOX_FOR_MIN=3.3
-RUN_MIN=35.5
+# When the person is needed, in minutes from the run's start, without the wait for someone to reach the box (27 s),
+# measured in build/validate-20261217-171156 (SL 3, firmware 2.50, 44.1 and 48 kHz, 2026-12-17, by itself, on the
+# 1.5.0 package), with tools/timings.sh: the steps at the box began 13.3 min in and took 1.4 min, and the run took
+# 15.5 min without its Serato step (0.5 min). The prologue rounds them (about_min); "": not yet timed.
+AT_BOX_AFTER_MIN=13.3
+AT_BOX_FOR_MIN=1.4
+RUN_MIN=15.5
 RTLAT_ARGS=(3 3 20 48)                       # rtlat's out channel, in channel, clicks and IO buffer
 # The round trip measured before at that buffer, at each rate: "<Hz>:<ms> ...". 48 kHz: build/validate-20261208-190118
 # (8.6 in the two runs of 2026-12-09); 44.1 kHz: build/validate-20261212-105410 (8.9 in build/validate-20261216-092355).
