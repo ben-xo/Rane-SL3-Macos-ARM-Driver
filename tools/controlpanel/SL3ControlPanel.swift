@@ -784,7 +784,7 @@ struct PanelView: View {
         } header: {
             Text("Decks")
         } footer: {
-            Text("Output: USB plays what an app sends; Thru sends the deck's input straight to its outputs. An app playing through the SL 3 switches every deck to USB when it starts, and back to Thru when it stops. Input is each deck's LINE / PHONO switch on the box. The box keeps each deck's phono sensitivity itself, in its memory.")
+            Text("Output: USB plays what an app sends; Thru sends the deck's input straight to its outputs. The first app to play through the SL 3 switches the decks to USB, or Serato to how you left them, and they go back to Thru when the last one stops. Input is each deck's LINE / PHONO switch on the box. The box keeps each deck's phono sensitivity itself, in its memory.")
                 .foregroundStyle(.secondary)
         }
     }
