@@ -144,7 +144,8 @@ here, which counts twice in the round trip; the input safety offset (counted onc
   against nominal 44.1 kHz, the tracker holds the phase error under 2 frames; the SL 3's to be measured.)
 - **Times are bus times.**
   - A capture transfer's frame number gives its time on the bus, through a (microframe, host time)
-    reference from `currentMicroframeWithTime:`. This is refreshed at most every 0.5 ms and read through a
+    reference from `currentMicroframeWithTime:` (on macOS 12 to 15, which don't have it, from when
+    `frameNumberWithTime:`'s number changes: entry 40). This is refreshed at most every 0.5 ms and read through a
     bounded sequence lock (`dp_ref_*`; `usb_frame_time` and `dp_frame_at` convert both ways).
   - Completion `timeStamp`s are not used. They record when the stack processed the transfer, which can be
     many ms after the bus.
@@ -908,6 +909,22 @@ setting or early read (44), and the heartbeat below.
     - Ported from the SL 2's `cb582fb` (its entry 88), which also logs unknown notes. The SL 3's reports have none.
     - Test: `make reporttest` (`tools/test-reports.m`, the driver's own source on a stand-in for the box), and hwtest's
       "no unknown reports from the box", which fails on any since the driver started. Not run on a box.
+40. **On macOS 12 to 15 no stream started.**
+    - Symptom: seen on an SL 2 (its issue #59, macOS 12.7.6, Intel): the box opened, and the first app to play or record
+      through it got nothing. The log, under CoreFoundation and not the driver's own name: "-[IOUSBHostDevice
+      currentMicroframeWithTime:error:]: unrecognized selector". The SL 3's releases since 1.4.0 make the same call [read].
+    - Cause: the USB frame clock came from that call alone. Apple's headers for 12.3, 13.3, 14.5 and 15.5 don't have it
+      [read]; the newer ones don't say which macOS it is for, so the compiler gives no warning.
+    - Fix: the driver asks whether the call is there. Where it isn't, the clock comes from `frameNumberWithTime:`, which gives
+      the 1 ms frame's number and the time of the call, anywhere in the frame. Used as it is, that would be up to 1 ms out; so
+      the driver asks until the number changes, which is the frame's start (`fn_edge`). Everything that uses the clock is as it
+      was, and so is the latency it reports.
+    - Measured by the SL 2, on a 2010 MacBook Air with macOS 12.7.6: a call takes 0.008 ms, and 3,300 frame starts in a row lie
+      within 0.005 ms (99%) of a straight line. The early capture read waits 0.125 ms. A controller that is asleep gives time 0
+      and a number that doesn't change: then there is no clock, and the stream doesn't start.
+    - Test: `sl3dbg oldclock 1` *(hook)* uses it on any macOS, and the log at the stream's stop says how far it was from
+      `currentMicroframeWithTime:`. Not yet run with an SL 3.
+    - Ported from the SL 2's `98e0b06` (its entry 89).
 
 ## Testing
 

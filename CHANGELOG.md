@@ -89,6 +89,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - Uninstall.command also removes macOS's record that the package is installed.
 - `tools/latency/bin/sinetest` stops if it can't read the device's sample rate. It assumed 44100 Hz, and would have reported glitches that weren't there.
 - `make hwtest`'s "no unknown reports from the box" reads the system log: it gave `log show` arguments that it refuses, and passed without reading anything. A log that can't be read is now a FAIL there, and the test kit, the diagnostic and `restartcheck.sh` say so instead of showing nothing.
+- The driver streams on macOS 12 to 15: those don't have the USB call its timing came from, so every release since 1.4.0 gave no sound there. On those it finds the start of each USB frame from the older call (bug catalogue entry 40). Nothing changes on macOS 26 and later.
 
 ## [1.4.4] — 2026-12-09
 
