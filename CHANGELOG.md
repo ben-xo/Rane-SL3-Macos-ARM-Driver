@@ -99,6 +99,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - The SL 3 Control Panel's "Sound Settings" link asks macOS 12 for its own Sound pane, which has another name there.
 - Serato DJ Pro 2.5.5 opens each deck as it was left, the Aux too: it opened each as the opposite. Sl3Api asks the driver for the decks Serato left before Serato reads them, and the driver holds back the box's report of a half-done change (bug catalogue entry 45).
 - After a sample rate change, CoreAudio is told of the driver's new timeline once the audio has restarted on it, not just before.
+- With the SL 3 plugged in while Serato DJ Pro 2.5.5 is open, Sl3Api waits for the driver to open the box before it asks for Serato's decks, as the question after it does.
 
 ## [1.4.4] — 2026-12-09
 
