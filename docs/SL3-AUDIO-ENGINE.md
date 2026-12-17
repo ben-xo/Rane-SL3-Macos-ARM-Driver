@@ -138,6 +138,7 @@ here, which counts twice in the round trip; the input safety offset (counted onc
   - It starts when streaming starts and never jumps.
   - It is published under a sequence lock, because `GetZeroTimeStamp` reads it on the HAL's IO thread.
     Readers on the IO thread are bounded: after 64 tries they use the last good copy rather than spin.
+  - A period boundary once given to the HAL keeps its host time, whatever the line's rate does since (`clk_zero`, entry 43).
 - **`clk_track` keeps it on the box's clock.** Every 2048 captured frames it re-anchors the line where it is,
   so the line stays continuous. It sets the rate to the box's measured average plus a correction that pulls
   the line onto the box's real captured-frame count over 2 s. (On the SL 2, which runs about −105 ppm
@@ -948,6 +949,20 @@ setting or early read (44), and the heartbeat below.
     - Test: an SL 2 owner confirmed that the SL 2 driver with this opens the box on macOS 12.7.6. Still to do: an SL 3 on an
       Intel Mac.
     - Ported from the SL 2's `74301ef` (its entry 91).
+43. **The same clock boundary was given to the HAL with a slightly different host time each time it asked.**
+    - Symptom: on macOS 12.7.6, with an SL 2, the HAL skipped an IO cycle about every 46 ms: some 600 glitches in an 8 s test.
+      macOS 27's HAL doesn't show it. The SL 3's code was the same, since 1.4.0 [read].
+    - Cause: `GetZeroTimeStamp` worked the latest period boundary's host time out again at each call, from the timeline as it was
+      by then. `clk_track` corrects the timeline's rate every 2048 captured frames, so the same boundary came back some
+      microseconds off.
+    - Fix: a boundary once given keeps its host time (`clk_zero`, `g_zts_*`); the next one is on the corrected timeline. The
+      timeline and its corrections are unchanged. A correction reaches the HAL at the next boundary, up to 0.37 s later: until
+      then its timeline is at most 5.8 samples (0.13 ms) from the driver's for a box 300 ppm off [the SL 2's simulation]. The
+      margins are 1.5 ms (input) and 1.0 ms (the write guard).
+    - Measured by the SL 2 on macOS 12.7.6, the two answers in turn: 101 skipped cycles in 5 s, and none.
+    - Test: `make faulttest` asks while the rate is being corrected: each boundary has one host time. It fails if a boundary is
+      worked out again. Not yet run with an SL 3.
+    - Ported from the SL 2's `d13a864` (its entry 92).
 
 ## Testing
 
