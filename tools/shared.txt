@@ -61,7 +61,7 @@ Installer/Install.command                          ui-lang  eec7e761a545e0a3479b
 tools/validate.sh                                  body     81ba0510edb2d8bb2f962873c39f9a32 all
 tools/hwtest.sh                                    body     3d400fe58f9379f6387b85651c331bdd all
 tools/kit/BOXkit.sh                                body     51af295c7393e179d1232fb2bd602a2c sl2,sl3,sl4
-tools/kit/BOXdiag.sh                               body     e67c0cdd4519b8caa79df610bfef2d1a sl2,sl3,sl4
+tools/kit/BOXdiag.sh                               body     025c82fe8be4a7d647230a1bb9b37106 sl2,sl3,sl4
 tools/device.sh                                    body     38724ebf165e2879517d4cc2d14f2cd6 all
 tools/check-package.sh                             body     0e1bcf73dc8d2c7e25f95f5034ccfa34 all
 tools/kit/kittest.sh                               whole    1a2252e95a2b997a7dcb3461039a6d46 sl2,sl3,sl4

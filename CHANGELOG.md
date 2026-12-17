@@ -91,6 +91,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `make hwtest`'s "no unknown reports from the box" reads the system log: it gave `log show` arguments that it refuses, and passed without reading anything. A log that can't be read is now a FAIL there, and the test kit, the diagnostic and `restartcheck.sh` say so instead of showing nothing.
 - The driver streams on macOS 12 to 15: those don't have the USB call its timing came from, so every release since 1.4.0 gave no sound there. On those it finds the start of each USB frame from the older call (bug catalogue entry 40). Nothing changes on macOS 26 and later.
 - An unexpected failure in a USB call no longer leaves the driver stuck until the audio system restarts: it is logged, the box is closed, and the next use opens it again (bug catalogue entry 41). `make faulttest` tests it on a stand-in box.
+- The driver, `sl3flash`, `sl3panel` and Sl3Api look for the SL 3's newer USB entry, the only one that opens on an Intel Mac (bug catalogue entry 42). Not yet tried with an SL 3 on one.
 
 ## [1.4.4] — 2026-12-09
 

@@ -937,6 +937,16 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest`: each of those calls throws in turn, at a stream's start and stop, an unplug with and without a
       stream, a connect, a rate change and a command; the locks are free afterwards and the next stream starts.
     - Ported from the SL 2's `6fc3271` (its entry 90).
+42. **On Intel Macs the driver looked for the box under its older USB entry, which it can't open.**
+    - Symptom: seen on SL 2s (its issues #59 and #60): "Failed to open IOUSBHostDevice", 0xE00002C7, at every connect. No SL 3 has
+      been tried on an Intel Mac; the code was the same [read].
+    - Cause: the box was looked for as an `IOUSBDevice`. On Apple silicon one registry entry answers to that name and to
+      `IOUSBHostDevice`; on Intel they are two objects, and IOUSBHost opens only the second.
+    - Fix: the driver, `sl3flash`, `sl3panel` and Sl3Api all look for `IOUSBHostDevice` (the Control Panel did already), and the
+      driver opens only `IOUSBHostInterface` children. The diagnostic lists what each name gives.
+    - Test: an SL 2 owner confirmed that the SL 2 driver with this opens the box on macOS 12.7.6. Still to do: an SL 3 on an
+      Intel Mac.
+    - Ported from the SL 2's `74301ef` (its entry 91).
 
 ## Testing
 
