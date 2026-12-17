@@ -4,6 +4,8 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
+## [1.5.0] — unreleased
+
 ### Added
 - `make hwtest`'s audio section checks both channels of the looped deck ("loopback channels"): a different tone on L and R at the same time, each of which must come back on its own input, at the loop's gain, and on no other. It catches a silent, swapped or misplaced channel, which no other test shows. The setup check names the lead at fault, and every text asks for a stereo cable from the deck's output to its input. `tools/latency/bin/chancheck` does the measuring.
 - `sl3panel watch [seconds]` shows the SL 3's state, then each report the box sends as it arrives, with its time, its bytes and what it says: the power supply going in or out, the LINE/PHONO switches, the decks' outputs and the overload flags. It only reads. A box on firmware 2.31 sends no report for its power supply or its outputs.
