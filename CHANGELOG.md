@@ -115,6 +115,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - With the SL 3 plugged in while Serato DJ Pro 2.5.5 is open, Sl3Api waits for the driver to open the box before it asks for Serato's decks, as the question after it does.
 - A deck put on thru while an app plays stays on thru when the app's audio stops for less than a second, when another app starts, and when the sample rate changes. The driver sets the decks only when the first app starts to play and after the last has stopped (bug catalogue entry 46).
 - hwtest's tools (`tools/latency/bin` and `sl3apitest`) are built for Apple silicon and Intel from macOS 12, and checked against the macOS 12 list: they were built for the Mac they were built on only, so hwtest couldn't run on an Intel Mac or on macOS 12 to 26.
+- The SL 3 Control Panel marks the input safety offset that the driver chose for this Mac as the default: 6 ms on an older Mac's USB controller, where it marked 1.5 ms.
 
 ## [1.4.4] — 2026-12-09
 

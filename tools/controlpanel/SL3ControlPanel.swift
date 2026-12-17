@@ -767,8 +767,8 @@ struct PanelView: View {
             if let input = box.input {
                 Picker("Input safety offset", selection: Binding(get: { input.safetyUs },
                                                                  set: { model.setInputSafety($0) })) {
-                    ForEach(Self.safetyChoices(input.safetyUs), id: \.self) { us in
-                        Text(Self.ms(us) + Self.safetyNote(us)).tag(us)
+                    ForEach(Self.safetyChoices(input), id: \.self) { us in
+                        Text(Self.ms(us) + Self.safetyNote(us, input)).tag(us)
                     }
                 }
                 .disabled(box.streaming)
@@ -877,14 +877,15 @@ struct PanelView: View {
         .disabled(step == nil)
     }
 
-    /// The input safety offsets to choose from, with the current setting among them.
-    static func safetyChoices(_ setting: Int) -> [Int] {
-        let choices = [500, 1000, 1500, 2000, 3000, 4000, 8000]
-        return choices.contains(setting) ? choices : (choices + [setting]).sorted()
+    /// What the driver chooses with nothing set (in_safety_auto): more on a USB controller whose input can't be read early.
+    static func safetyDefault(_ input: BoxState.InputHealth) -> Int { input.earlyRead == 3 ? 6000 : 1500 }
+    /// The input safety offsets to choose from, with the current setting and the driver's own choice among them.
+    static func safetyChoices(_ input: BoxState.InputHealth) -> [Int] {
+        Set([500, 1000, 1500, 2000, 3000, 4000, 8000, input.safetyUs, safetyDefault(input)]).sorted()
     }
     /// Below the default, input can drop out under load.
-    static func safetyNote(_ us: Int) -> String {
-        us == 1500 ? " (default)" : us < 1500 ? " (not recommended)" : ""
+    static func safetyNote(_ us: Int, _ input: BoxState.InputHealth) -> String {
+        us == safetyDefault(input) ? " (default)" : us < safetyDefault(input) ? " (not recommended)" : ""
     }
     static func ms(_ us: Int) -> String {
         us % 1000 == 0 ? "\(us / 1000) ms" : String(format: "%.1f ms", Double(us) / 1000)
