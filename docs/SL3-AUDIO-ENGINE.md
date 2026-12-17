@@ -953,8 +953,9 @@ setting or early read (44), and the heartbeat below.
       tool hung, until the audio system was restarted. The SL 3's code was the same [read].
     - Cause: the exception left `StartIO` with `g_mutex` locked, and every other way into the driver waits for it.
     - Fix: every USB call made under `g_mutex` is in `usb_open_hid`, `usb_open_all`, `usb_stop_streaming`, `usb_close_all` or
-      `hid_cmd`, and an exception ends there (`usb_guard`): it is logged, the box is closed, the caller gets an error, and the next
-      use opens the box again. The driver is built with `-fobjc-arc-exceptions`, so the interrupted function's interfaces are
+      `hid_cmd`, and an exception ends there. In the first four (`usb_guard`) it is logged, the box is closed, the caller gets an
+      error, and the next use opens the box again. In `hid_cmd`, which holds the command lock, it is logged and that command
+      fails; the box stays open. The driver is built with `-fobjc-arc-exceptions`, so the interrupted function's interfaces are
       released too. The opened box's registry ID (`g_dev_regid`) is cleared as well, or a second box's unplug could be put down
       to this one (entry 33).
     - Test: `make faulttest`: each of those calls throws in turn, at a stream's start and stop, an unplug with and without a
