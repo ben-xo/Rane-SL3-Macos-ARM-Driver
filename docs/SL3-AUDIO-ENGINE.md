@@ -257,8 +257,10 @@ here, which counts twice in the round trip; the input safety offset (counted onc
 - **Input health is reported.** The status (`sl3s`) carries the offset in use, the early read's judgement,
   the IO cycles in which input wasn't captured in time (ReadInput returned silence) since the device was set
   up (the box connected, or the offset changed: dropouts at another offset say nothing about this one),
-  and how many USB hubs the box is behind (its ancestors in the I/O Registry that are USB
-  devices). The SL 3 Control Panel warns about the first three and shows the hub count. A high-speed hub
+  the gaps in capture filled with silence since the box connected, and when the last was (input that never
+  came, which no offset helps: one also counts as many dropouts), and how many USB hubs the box is behind
+  (its ancestors in the I/O Registry that are USB devices). The SL 3 Control Panel warns about the early
+  read, about lost input, and about dropouts only where none was lost, and shows the hub count. A high-speed hub
   adds no latency that matters here (it forwards packets within microseconds, inside the 125 us
   microframe schedule); the SL 2's figures were measured through two.
 

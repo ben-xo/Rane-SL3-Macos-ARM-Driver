@@ -34,6 +34,9 @@ typedef struct {
     uint8_t  overload[6];           /* the box's six overload flags (0x34 / 0x35) */
     uint8_t  ext_power;             /* control byte 21 */
     uint8_t  usb_state;             /* 0x0a: 2 = high speed (audio), 1 = full speed (no audio) */
+    uint32_t in_lost;               /* times the Mac missed the box's input in mid-stream (a gap the driver filled
+                                       with silence: "ms not captured"), since the box connected */
+    uint64_t in_lost_at;            /* when it last did, in seconds since 1970; 0 = never */
 } SL3StatusPacket;
 
 #endif
