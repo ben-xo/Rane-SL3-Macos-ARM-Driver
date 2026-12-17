@@ -8,9 +8,6 @@ newer currentMicroframeWithTime:error:
 # The linker's own, in every x86_64 program built for macOS 12: no framework has it, so macos-calls can't find it. These
 # programs ran there.
 sym dyld_stub_binder
-# Sl3Api's own, which no other program here calls. Not looked up with macos-calls: Serato DJ Pro 2.5.5 (built for macOS 10.10)
-# imports it too, and ran on that Mac.
-sym _calloc
 #
 sel UTF8String NSString
 sel abortWithError: IOUSBHostPipe
@@ -122,6 +119,7 @@ sym __os_log_error_impl
 sym __os_log_impl
 sym _atoi
 sym _bzero
+sym _calloc
 sym _dispatch_after
 sym _dispatch_async
 sym _dispatch_once
