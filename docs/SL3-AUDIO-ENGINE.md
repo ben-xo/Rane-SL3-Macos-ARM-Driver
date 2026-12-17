@@ -963,6 +963,21 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest` asks while the rate is being corrected: each boundary has one host time. It fails if a boundary is
       worked out again. Not yet run with an SL 3.
     - Ported from the SL 2's `d13a864` (its entry 92).
+44. **After a long USB stall, playback could stay silent.**
+    - Symptom: seen on an SL 2 on macOS 12.7.6: playback silent for 33 s while the stream went on, every sample from the apps
+      counted late. Another restart of the schedule, or a new stream, ended it. The SL 3's code was the same, since 1.4.0
+      [read]. Its logs of 2026-12-11 have 12 restarts with gaps of up to 1.3 s, none silent.
+    - Cause: a stall that runs the 128 ms schedule dry restarts it (`dp_anchor`), and capture restarts too (`cap_submit`), each 8 ms
+      ahead. If capture's first frame is the schedule's first or later, its completion brings the silence filled in for the
+      whole gap, and `dp_track_capture` counted all of it as captured since the restart. So `dp_packet_frames` sent up to 7
+      samples a packet to catch up on audio the box had never been short of, the schedule's positions ran ahead by as
+      much, and every write came too late.
+    - Fix: of the filled frames, only those from the restart on count.
+    - Shown by the SL 2 on a box, old code against new in turn: with a 200 ms stall soon after a stream's start, the old went
+      silent whenever the stall fell between the two restarts, and the new never did, on macOS 12 and on macOS 27.
+    - Test: `make faulttest`, on the driver's own code: after a 124 ms gap, sent and captured stay within 60 samples. It fails with
+      the whole gap counted. Not yet run with an SL 3.
+    - Ported from the SL 2's `7c3ed63` (its entry 93).
 
 ## Testing
 

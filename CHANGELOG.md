@@ -94,6 +94,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - An unexpected failure in a USB call no longer leaves the driver stuck until the audio system restarts: it is logged, the box is closed, and the next use opens it again (bug catalogue entry 41). `make faulttest` tests it on a stand-in box.
 - The driver, `sl3flash`, `sl3panel` and Sl3Api look for the SL 3's newer USB entry, the only one that opens on an Intel Mac (bug catalogue entry 42). Not yet tried with an SL 3 on one.
 - On macOS 12, audio from the SL 3 would have been full of gaps: the driver gave the Mac's audio system a slightly different time each time it asked about the same moment (bug catalogue entry 43). Seen on an SL 2.
+- After a long USB stall, soon after an app starts, playback could stay silent until the next start. Seen on an SL 2; the driver no longer counts the silence from before its own restart (bug catalogue entry 44).
 
 ## [1.4.4] — 2026-12-09
 
