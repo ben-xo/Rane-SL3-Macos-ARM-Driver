@@ -76,6 +76,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - The builds fail on a system call that isn't known to be on macOS 12 (`tools/check-macos-calls.sh`, `tools/macos12-calls.txt`; `make macos-calls` builds the program that looks them up on such a Mac).
 - On older Macs with USB 2 only (EHCI), the driver chooses a longer input safety offset by itself, 6 ms, as input can't be read early there. Every other Mac keeps 1.5 ms, and a setting you chose comes first. Measured with an SL 2; not yet with an SL 3.
 - The driver keeps two samples in reserve in the box's playback, so its audio can't slip by a sample when another box streams on the same USB bus (seen on an SL 2). The output latency reported is 2 samples more (bug catalogue entry 47).
+- `make hwtest` on a device with no switches and no steps of its own no longer ends "but switches weren't done".
 
 ### Fixed
 - The test kit's Serato step found Serato DJ Pro 2.5.5 only under the name "Serato DJ Pro.app", so it skipped a renamed copy; it now finds every copy by its bundle ID, names the 2.5.5 copy in its prompt, and says which versions it found when there is none. The diagnostic lists every copy, with its version (from the SL 2's 398e4b8).
