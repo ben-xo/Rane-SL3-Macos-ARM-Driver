@@ -413,7 +413,7 @@ keys would move only channels 1–2, the Aux deck.
   flags. The `sl3s` status carries them per deck, in the box's order Aux, Left, Right.
 - **Unplugging while streaming**, and **StartIO failing without a box**: as on the SL 2.
 
-### 7. The HID path for clients (`sl3h`, `sl3s`, `sl3q`, `sl3m`, `sl3i`)
+### 7. The HID path for clients (`sl3h`, `sl3s`, `sl3q`, `sl3m`, `sl3i`, `sl3d`)
 
 - **`sl3h`:** writing a 64-byte command sends it to the box and keeps the reply for the calling process; the
   next read returns it once, and a read never sends anything. The driver tags each request with its own
@@ -430,6 +430,10 @@ keys would move only channels 1–2, the Aux deck.
 - **`sl3i`:** the input safety offset setting, in microseconds. Writing it is refused while a stream runs.
 - **`sl3m`:** level meters per client process: the peak of each of the 6 inputs as captured and 6 outputs as
   sent (after the volume) since that client's last read.
+- **`sl3d`:** Serato's decks. Sl3Api writes it inside Serato DJ Pro 2.5.5, when Serato reads a deck's output source
+  (`ask_for_decks`). A write puts the decks back as Serato left them, from the plug-in's storage, unless a stream has
+  already set them, and keeps them so when Serato's stream starts (`app_decks`; bug catalogue entry 45). A read returns 1
+  from that write until the decks go back on thru, 0 otherwise.
 - **No heartbeat.** The driver doesn't send `0x37`. The OpenSL3 driver sent one every 100 ms, believing the
   box plays USB audio only while it gets one; the firmware has no watchdog or timer that could act on it,
   Rane's kext never sends it, and the same belief proved false on the SL 2. `make hwtest`'s glitch test runs
