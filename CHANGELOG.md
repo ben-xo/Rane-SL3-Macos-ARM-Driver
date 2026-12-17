@@ -88,7 +88,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `make hwtest`'s "early capture read working" passes on a USB 2 (EHCI) controller when the driver says the early read isn't possible there and no input dropped out; `tools/macos12-calls.txt` and `tools/macos-calls.m` are one list for all four Rane drivers.
 - `make validate`'s Serato step and the test kit open Serato DJ Pro 2.5.5 themselves, and ask you to only if macOS doesn't. When both run together it opens once.
 - The SL 3 Control Panel's note under the decks says that the first app to play switches them to USB, or Serato to how you left them, and they go back to Thru when the last one stops.
-- The SL 3 Control Panel's level meters update 20 times a second, each one colour for its level: at 60 a second, with shaded bars, they cost about a third of a core on an old Mac (measured with the SL 2's).
+- The SL 3 Control Panel's level meters update 20 times a second, each one colour for its level, and are drawn without the rest of the window: with the panel open, it and its window took about three quarters of a core on an old Mac (measured with the SL 2's). The window is also drawn again only when something in it changes.
 - `make package` first runs `make hosttests`: every test that needs no box (`mixtest`, `flashargstest`, `kittest`, `reporttest`, `faulttest`, `paneltest`, `controlpaneltest`), so no package is built from a tree that fails one. They took about a minute.
 
 ### Fixed
