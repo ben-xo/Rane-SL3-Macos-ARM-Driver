@@ -132,7 +132,12 @@ controlpanel:
 # the installer package and download zip, built into build/ (VERSION=x.y.z, default from VERSION); then
 # their language checks (tools/check-package.sh: the installer's English and Spanish pages and title, the
 # end-user scripts' messages, the instructions in both languages). Installs nothing.
-package:
+# hosttests: every test that needs no box and is safe with one attached (the driver's code on stand-ins, the panels, the kit, the
+# flasher's arguments), each ending PASS or FAIL. make package runs them first, so no package is built from a tree that fails one.
+# (flashstandintest and flashimagetest aren't among them: they refuse while a Rane device is attached.)
+hosttests: mixtest flashargstest kittest reporttest faulttest paneltest controlpaneltest
+
+package: hosttests
 	Installer/build-pkg.sh $(VERSION)
 	tools/check-package.sh build/$(PKG_FILE) $(VERSION)
 
@@ -178,4 +183,4 @@ clean:
 	rm -f SL3Device Sl3Api sl3panel sl3apitest sl3dump sl3flash
 	rm -rf tools/latency/bin "SL 3 Control Panel.app" build
 
-.PHONY: all plugin check-kernel-buffers check-txlists macos-calls install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together clean mixtest reporttest faulttest paneltest controlpaneltest kittest
+.PHONY: hosttests all plugin check-kernel-buffers check-txlists macos-calls install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together clean mixtest reporttest faulttest paneltest controlpaneltest kittest
