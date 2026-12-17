@@ -637,6 +637,47 @@ struct OverloadFlags: View {
 
 // MARK: - The window
 
+/// A section of the window. On macOS 13 and later, a form's own section. On macOS 12, whose form has no grouped style
+/// (it puts each section's labels in a column of their own, and its headers against the rows), drawn by hand: the
+/// header, the rows in a box, and the footer.
+struct PanelSection<Content: View, Header: View, Footer: View>: View {
+    let content: Content, header: Header, footer: Footer
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
+        self.content = content(); self.header = header(); self.footer = footer()
+    }
+    var body: some View {
+        if #available(macOS 13, *) {
+            Section { content } header: { header } footer: { footer }
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                header.font(.headline)
+                GroupBox {
+                    VStack(alignment: .leading, spacing: 10) { content }
+                        .padding(6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                footer.font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+extension PanelSection where Header == EmptyView, Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content) { self.init(content: content, header: { EmptyView() }, footer: { EmptyView() }) }
+}
+extension PanelSection where Header == Text, Footer == EmptyView {
+    init(_ title: String, @ViewBuilder content: () -> Content) { self.init(content: content, header: { Text(title) }, footer: { EmptyView() }) }
+}
+
+/// A row with a switch at the trailing edge, as a grouped form draws a toggle; macOS 12 would draw a checkbox.
+struct SwitchRow: View {
+    let title: String
+    let isOn: Binding<Bool>
+    init(_ title: String, isOn: Binding<Bool>) { self.title = title; self.isOn = isOn }
+    var body: some View {
+        LabeledRow(title) { Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch) }
+    }
+}
+
 /// A form row: a label, and its value or control at the trailing edge.
 struct LabeledRow<Content: View>: View {
     let title: String
@@ -699,14 +740,15 @@ struct PanelView: View {
     private func column<Content: View>(@ViewBuilder _ sections: () -> Content) -> some View {
         Group {
             // The grouped form style, which puts the form in a scroll view, and turning that scrolling
-            // off: macOS 13 and later. On macOS 12 a form has neither: it is laid out as it is, padded.
+            // off: macOS 13 and later. macOS 12's form has no grouped style, and lays sections out as
+            // columns of labels: there the sections (PanelSection) are a plain stack.
             if #available(macOS 13, *) {
                 Form { sections() }
                     .formStyle(.grouped)
                     .scrollDisabled(true)
                     .scrollIndicators(.never)
             } else {
-                Form { sections() }
+                VStack(alignment: .leading, spacing: 16) { sections() }
                     .padding()
             }
         }
@@ -729,7 +771,7 @@ struct PanelView: View {
     /// The left column: the box, its audio settings and the decks.
     @ViewBuilder
     private func boxSections(_ box: BoxState) -> some View {
-        Section("Rane SL 3") {
+        PanelSection("Rane SL 3") {
             LabeledRow("Status", value: box.streaming ? "Connected, streaming audio" : "Connected")
             // The firmware in red if it's older than the newest known, with a button that runs the
             // update (or, without the bundled script, the newest version beside it).
@@ -755,7 +797,7 @@ struct PanelView: View {
             }
             LabeledRow("On External Power", value: box.externalPower.map { $0 ? "Yes" : "No" } ?? "—")
         }
-        Section {
+        PanelSection {
             Picker("Sample rate", selection: Binding(get: { box.sampleRate },
                                                      set: { model.setSampleRate($0) })) {
                 Text("44.1 kHz").tag(44100)
@@ -778,7 +820,7 @@ struct PanelView: View {
             Text("Latency as the driver reports it, not counting each app's own buffer (in Serato DJ: USB Buffer Size). Raise the input safety offset if you hear gaps in the input.")
                 .foregroundStyle(.secondary)
         }
-        Section {
+        PanelSection {
             deckGrid(box)
         } header: {
             Text("Decks")
@@ -942,7 +984,7 @@ struct PanelView: View {
     private func levelSections(_ box: BoxState) -> some View {
         let warnings = (model.notice.map { [$0] } ?? []) + Self.warnings(box)
         if !warnings.isEmpty {
-            Section {
+            PanelSection {
                 ForEach(warnings, id: \.self) { text in
                     Label(text, systemImage: "exclamationmark.triangle.fill")
                         .symbolRenderingMode(.multicolor)
@@ -950,7 +992,7 @@ struct PanelView: View {
                 }
             }
         }
-        Section {
+        PanelSection {
             // The meters as one block, greyed out with a note over them while nothing streams.
             VStack(spacing: 12) {
                 DeckMeters(meters: model.meters, first: 0)
@@ -974,7 +1016,7 @@ struct PanelView: View {
             Text("The level of each deck's input, left and right, while an app is using the SL 3 (as its input or output device). With nothing using it the decks are on thru, and the box sends the computer no audio. The overload flags are the six the box reports.")
                 .foregroundStyle(.secondary)
         }
-        Section {
+        PanelSection {
             if let volume = box.volume {
                 LabeledRow("Volume") {
                     HStack {
@@ -987,7 +1029,7 @@ struct PanelView: View {
                 }
             }
             if let muted = box.muted {
-                Toggle("Mute", isOn: Binding(get: { muted }, set: { model.setMuted($0) }))
+                SwitchRow("Mute", isOn: Binding(get: { muted }, set: { model.setMuted($0) }))
             }
             DeckMeters(meters: model.meters, first: SL3Driver.channels)
         } header: {
