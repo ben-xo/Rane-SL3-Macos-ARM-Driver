@@ -918,7 +918,8 @@ setting or early read (44), and the heartbeat below.
     - Fix: the driver asks whether the call is there. Where it isn't, the clock comes from `frameNumberWithTime:`, which gives
       the 1 ms frame's number and the time of the call, anywhere in the frame. Used as it is, that would be up to 1 ms out; so
       the driver asks until the number changes, which is the frame's start (`fn_edge`). Everything that uses the clock is as it
-      was, and so is the latency it reports.
+      was, and so is the latency it reports. `make plugin` and the tools' builds fail on a call that isn't known to be on
+      macOS 12 (`tools/check-macos-calls.sh`).
     - Measured by the SL 2, on a 2010 MacBook Air with macOS 12.7.6: a call takes 0.008 ms, and 3,300 frame starts in a row lie
       within 0.005 ms (99%) of a straight line. The early capture read waits 0.125 ms. A controller that is asleep gives time 0
       and a number that doesn't change: then there is no clock, and the stream doesn't start.

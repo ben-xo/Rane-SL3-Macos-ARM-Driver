@@ -73,6 +73,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - The diagnostic covers the last 24 hours, not 30 minutes, and adds the USB hubs between the SL 3 and the Mac, the process that runs the driver, and that process's errors. It still keeps no names.
 - The SL 3 Control Panel says so when a deck doesn't switch between USB and Thru, and its messages for no SL 3 and for firmware that isn't running are shorter.
 - `tools/latency/bin/devprobe` has to be given the device's name. It and seven more of the test tools are now the same files in the Rane drivers that have them (`tools/shared.txt`).
+- The builds fail on a system call that isn't known to be on macOS 12 (`tools/check-macos-calls.sh`, `tools/macos12-calls.txt`; `make macos-calls` builds the program that looks them up on such a Mac).
 
 ### Fixed
 - The test kit's Serato step found Serato DJ Pro 2.5.5 only under the name "Serato DJ Pro.app", so it skipped a renamed copy; it now finds every copy by its bundle ID, names the 2.5.5 copy in its prompt, and says which versions it found when there is none. The diagnostic lists every copy, with its version (from the SL 2's 398e4b8).
