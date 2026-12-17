@@ -292,7 +292,7 @@ struct BoxState: Equatable {
     var input: InputHealth?  // nil from a driver too old to report it
     struct InputHealth: Equatable {
         let safetyUs: Int        // the input safety offset (the setting, as CoreAudio is using it)
-        let earlyRead: UInt32    // 0 not judged yet, 1 working, 2 not working
+        let earlyRead: UInt32    // 0 not judged yet, 1 working, 2 not working, 3 not possible on this Mac's USB (the driver chose the offset for it)
         let hubs: Int            // USB hubs between the box and the Mac
         let dropouts: UInt64     // IO cycles in which input wasn't captured in time, since the box connected
                                  // or the input safety offset changed

@@ -242,6 +242,18 @@ here, which counts twice in the round trip; the input safety offset (counted onc
     itself: applying it takes the device out of the device list for a moment, which apps holding it idle
     (or the system's default output) would see as the device going away. Changing the setting has the next
     stream judge afresh. `sl3dbg noearly 1` *(debug)* switches the early reader off to test this.
+- **On a USB 2 (EHCI) controller the driver chooses a longer offset by itself: 6 ms, with the early read off** (`g_late_input`).
+  Only older Macs have one; every other Mac keeps 1.5 ms.
+  - It is decided when the box is opened, from the controller's class in the registry (`AppleUSBEHCI` among the box's ancestors),
+    before the device is listed. So no app sees it change, and nothing changes while a stream runs. If the box
+    opens only at a retry, the device is set up again then.
+  - A setting somebody chose comes first. Setting the driver's own value gives the choice back to it.
+  - Measured with an SL 2 on a 2010 MacBook Air with macOS 12.7.6, 40 s tests, idle and busy, at both rates: 2 ms, 13 to 31
+    glitches; 4 ms, 1 to 5; 6 ms, none. Without the early read the offset covers how late macOS delivers each 1 ms transfer,
+    which doesn't depend on the box, so 6 ms is expected to do for the SL 3 [inferred; to be measured].
+  - Why no early read: on the SL 2 at 48 kHz about 70% of the frames it placed there were wrong, however long it waited. Its
+    samples have a byte that is always 0 to mark what has arrived; the SL 3's fill template (§ Early read, in
+    `plugin/SL3Device.m`) relies on the same thing, the controller writing each packet in its own microframe.
 - **Input health is reported.** The status (`sl3s`) carries the offset in use, the early read's judgement,
   the IO cycles in which input wasn't captured in time (ReadInput returned silence) since the device was set
   up (the box connected, or the offset changed: dropouts at another offset say nothing about this one),

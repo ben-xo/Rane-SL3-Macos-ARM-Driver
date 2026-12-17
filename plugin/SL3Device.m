@@ -286,23 +286,34 @@ static uint64_t g_clk_last_fix = 0;  /* captured-frame count at the last clk_tra
 /* Input safety offset. It covers the early read (see "Early read"), not completion delivery: at
    1.5 ms, ReadInput found every frame it was asked for at least 0.6 ms early, idle and under load
    (measured).
-   - g_in_safety_set_us is the setting: 'sl3i', kept in the plug-in's storage so it survives restarts.
-   - Where the early read turns out not to work (early_read_judge), the driver says so (the log and
-     the status) and IN_SAFETY_SAFE_US is the setting to choose; it doesn't change it by itself,
-     which would take the device away from apps holding it.
+   - g_in_safety_set_us is the setting somebody chose: 'sl3i', kept in the plug-in's storage so it survives
+     restarts; 0: none, and the driver chooses (in_safety_setting).
+   - The driver's choice is IN_SAFETY_DEFAULT_US, but IN_SAFETY_LATE_US on a Mac whose USB controller is an EHCI one
+     (g_late_input: USB 2 only, in older Macs). The early read is off there (cap_read_early): on an SL 2 at 48 kHz most
+     of what it placed was wrong, however long it waited after a packet's microframe, and what it placed rightly was
+     too little to help. So the offset covers completion delivery. That is known when the box is opened, before
+     any app sees the device.
+   - Where the early read turns out not to work on another controller (early_read_judge), the driver says so (the
+     log and the status) and IN_SAFETY_SAFE_US is the setting to choose; it doesn't change it by itself then,
+     as a stream is running, and setting the device up again takes it away from apps holding it.
    - The HAL reads the offset only when it sets the device up, so g_in_safety_us, the value the
      property reports, changes only just before the device is listed (in_safety_apply): it is always
      the value the HAL is using. */
 #define IN_SAFETY_DEFAULT_US   1500
 #define IN_SAFETY_SAFE_US      8000   /* covers completion delivery, for where the early read doesn't work */
+#define IN_SAFETY_LATE_US      6000   /* the driver's choice on an EHCI controller: the smallest with no glitch, idle and busy, at
+                                         both rates, in 40 s tests (measured with an SL 2 on a 2010 MacBook Air, macOS 12.7.6) */
 #define IN_SAFETY_MIN_US       500
 #define IN_SAFETY_MAX_US       20000
 #define IN_SAFETY_STORAGE_KEY  CFSTR("input safety offset us")
-static _Atomic int  g_in_safety_set_us = IN_SAFETY_DEFAULT_US;
+static _Atomic int  g_in_safety_set_us = 0;
 static _Atomic int  g_in_safety_us = IN_SAFETY_DEFAULT_US;
+static _Atomic bool g_late_input = false;   /* the box is on an EHCI controller (usb_open_hid) */
+static int in_safety_auto(void) { return atomic_load(&g_late_input) ? IN_SAFETY_LATE_US : IN_SAFETY_DEFAULT_US; }
+static int in_safety_setting(void) { int us = atomic_load(&g_in_safety_set_us); return us ? us : in_safety_auto(); }
 /* Just before the device is listed, so the HAL reads it as it sets the device up. */
 static void in_safety_apply(void) {
-    atomic_store(&g_in_safety_us, atomic_load(&g_in_safety_set_us));
+    atomic_store(&g_in_safety_us, in_safety_setting());
 }
 /* The setting, from and to the plug-in's storage (the HAL keeps it for the plug-in). */
 static void in_safety_load(void) {
@@ -317,6 +328,7 @@ static void in_safety_load(void) {
 static void in_safety_save(void) {
     if (!g_host) return;
     int us = atomic_load(&g_in_safety_set_us);
+    if (!us) { g_host->DeleteFromStorage(g_host, IN_SAFETY_STORAGE_KEY); return; }
     CFNumberRef n = CFNumberCreate(NULL, kCFNumberIntType, &us);
     if (!n) return;
     g_host->WriteToStorage(g_host, IN_SAFETY_STORAGE_KEY, n);
@@ -1577,7 +1589,7 @@ static uint64_t g_er_at_fc[CAP_MAP_N], g_er_at_pos[CAP_MAP_N];   /* position at 
    transfer, not frame: an errored packet the early reader had placed shifts every frame after it, so
    one packet can make hundreds of frames differ, but only the few transfers they lie in.) If it doesn't, the log and the
    status say so, with the input dropouts. */
-enum { EARLY_UNKNOWN = 0, EARLY_WORKING = 1, EARLY_FAILED = 2 };
+enum { EARLY_UNKNOWN = 0, EARLY_WORKING = 1, EARLY_FAILED = 2, EARLY_NONE = 3 };   /* NONE: an EHCI controller (g_late_input) */
 static _Atomic uint32_t g_early_state;            /* this connection's latest judgement */
 static _Atomic uint64_t g_er_placed;              /* frames placed early in this stream */
 static uint64_t g_er_differ;                      /* g_q: of those, frames the completion found different */
@@ -1692,6 +1704,7 @@ static void cap_read_early(void) {
 #if SL3_DEBUG
     if (atomic_load_explicit(&dbg_no_early, memory_order_relaxed)) return;   /* test hook 0xF5 */
 #endif
+    if (atomic_load_explicit(&g_late_input, memory_order_relaxed)) return;   /* an EHCI controller: nothing to rely on */
     /* Busy, then check the stream is running, both seq_cst: usb_stop_streaming clears g_io_running
        before cap_release waits for g_er_busy, so either cap_release waits for this read, or this read
        sees the stream stopped and touches no capture buffer. */
@@ -1813,6 +1826,7 @@ static uint64_t cap_frames_in(uint64_t uframes) {
    say so, once per connection. */
 static void early_read_judge(void) {
     atomic_store(&g_er_judged, true);
+    if (atomic_load(&g_late_input)) { atomic_store(&g_early_state, EARLY_NONE); return; }   /* nothing to judge */
     uint64_t placed = atomic_load(&g_er_placed);
     bool works = placed > 0 && g_er_xfers > 0 && g_er_xfers_differ * 20 <= g_er_xfers;   /* under 5% */
     uint32_t was = atomic_exchange(&g_early_state, works ? EARLY_WORKING : EARLY_FAILED);
@@ -2051,16 +2065,19 @@ static bool svc_has_firmware(io_service_t svc) {
 }
 
 /* USB hubs between the box and the Mac: the USB devices among the box's ancestors (each hub is one;
-   the Mac's own ports belong to its controller). Reported in the status. */
+   the Mac's own ports belong to its controller). Reported in the status. And whether that controller is an
+   EHCI one (USB 2 only, in older Macs): see g_late_input. */
 static _Atomic uint32_t g_hub_depth;
-static uint32_t usb_hub_depth(io_service_t svc) {
+static uint32_t usb_hub_depth(io_service_t svc, bool *ehci) {
     uint32_t hubs = 0;
+    *ehci = false;
     io_registry_entry_t e = svc, parent;
     IOObjectRetain(e);
     for (int i = 0; i < 32 && IORegistryEntryGetParentEntry(e, kIOServicePlane, &parent) == KERN_SUCCESS; i++) {
         IOObjectRelease(e);
         e = parent;
         if (IOObjectConformsTo(e, kIOUSBHostDeviceClassName)) hubs++;
+        if (IOObjectConformsTo(e, "AppleUSBEHCI")) *ehci = true;
     }
     IOObjectRelease(e);
     return hubs;
@@ -2163,9 +2180,13 @@ static bool usb_open_hid_do(bool idle_routing, bool *routed) {
         uint64_t rid = 0;
         IORegistryEntryGetRegistryEntryID(svc, &rid);
         atomic_store(&g_dev_regid, g_dev ? rid : 0);
-        uint32_t hubs = usb_hub_depth(svc);
+        bool ehci;
+        uint32_t hubs = usb_hub_depth(svc, &ehci);
+        atomic_store(&g_late_input, ehci);
         atomic_store(&g_hub_depth, hubs);
         if (hubs) LOG("Rane SL 3 is connected through %u USB hub%{public}s", hubs, hubs > 1 ? "s" : "");
+        if (ehci) LOG("The SL 3 is on a USB 2 (EHCI) controller, where input can't be read early: input safety offset %.1f ms",
+                      in_safety_setting() / 1000.0);
         IOObjectRelease(svc);
         if (!g_dev) { LOG("Failed to open IOUSBHostDevice: %{public}@", e); return false; }
         g_has_microframes = [g_dev respondsToSelector:@selector(currentMicroframeWithTime:error:)];
@@ -2685,7 +2706,7 @@ static void relist_device(void) {
 static void relist_if_safety_changed(void) {
     if (!g_hotplug_q) return;
     dispatch_async(g_hotplug_q, ^{
-        if (atomic_load(&g_in_safety_us) != atomic_load(&g_in_safety_set_us)) relist_device();
+        if (atomic_load(&g_in_safety_us) != in_safety_setting()) relist_device();
     });
 }
 
@@ -2775,7 +2796,10 @@ static void connect_box(int attempt) {
         });
     }
     if (ok) {
-        if (attempt > 0) LOG("Rane SL 3 opened on attempt %d", attempt + 1);
+        if (attempt > 0) {
+            LOG("Rane SL 3 opened on attempt %d", attempt + 1);
+            relist_if_safety_changed();   /* the device was listed before the box was open, so before g_late_input was known */
+        }
         /* Check again once the DSP has surely booted (see settle_check). */
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, SETTLE_CHECK_MS * NSEC_PER_MSEC), g_hotplug_q,
                        ^{ settle_check("After connecting"); });
@@ -3662,7 +3686,7 @@ static OSStatus get_property_data(AudioServerPlugInDriverRef d, AudioObjectID oi
             }
             case kSL3PropInSafety: {
                 /* The input safety offset setting, in us (the status says what the HAL is using). */
-                int us = atomic_load(&g_in_safety_set_us);
+                int us = in_safety_setting();
                 *(CFNumberRef*)outData = CFNumberCreate(kCFAllocatorDefault, kCFNumberIntType, &us);
                 *outSize = sizeof(CFNumberRef);
                 return 0;
@@ -3828,7 +3852,7 @@ static OSStatus SL3_SetPropertyData(AudioServerPlugInDriverRef d, AudioObjectID 
         if (!n || CFGetTypeID(n) != CFNumberGetTypeID() || !CFNumberGetValue(n, kCFNumberIntType, &us) ||
             us < IN_SAFETY_MIN_US || us > IN_SAFETY_MAX_US) return kAudioHardwareIllegalOperationError;
         if (atomic_load(&g_io_running)) return kAudioHardwareIllegalOperationError;
-        atomic_store(&g_in_safety_set_us, us);
+        atomic_store(&g_in_safety_set_us, us == in_safety_auto() ? 0 : us);   /* what the driver would choose: leave it to it */
         atomic_store(&g_early_state, EARLY_UNKNOWN);
         in_safety_save();
         LOG("Input safety offset setting: %.1f ms", us / 1000.0);
