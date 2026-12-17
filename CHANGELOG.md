@@ -80,6 +80,7 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `make validate-together` leaves the power supply step out on a device whose driver doesn't report one, instead of ending "but power wasn't done".
 - `make validate-together` says "That's everything from you, thank you. The rest runs by itself." when nobody is needed any more.
 - `make validate` and `make validate-together` say at the start if something, such as Internet Sharing, keeps the Mac from sleeping, and hwtest names it.
+- `make hwtest`'s "IO buffer sizes" also shows how many samples the driver had too late to send at each size (debug build).
 
 ### Fixed
 - The test kit's Serato step found Serato DJ Pro 2.5.5 only under the name "Serato DJ Pro.app", so it skipped a renamed copy; it now finds every copy by its bundle ID, names the 2.5.5 copy in its prompt, and says which versions it found when there is none. The diagnostic lists every copy, with its version (from the SL 2's 398e4b8).
