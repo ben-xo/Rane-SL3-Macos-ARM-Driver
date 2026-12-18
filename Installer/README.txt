@@ -174,8 +174,8 @@ To uninstall, double-click "Uninstall.command", in this folder.
 
 6. HELPING TO TEST THE DRIVER
 -----------------------------
-Tested on two SL 3s so far. You can help by running the test kit on
-yours. Never test before a gig.
+You can help by running the test kit on your SL3. Never test before a
+gig.
 1. Install the driver (section 3) and connect the SL3. Keep the mixer's
    master, booth and headphone levels low.
 2. Double-click "Test-Kit.command". It checks the driver by itself, then

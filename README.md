@@ -1,15 +1,15 @@
-<h1 align="center">Rane SL 3 macOS Driver (Apple Silicon and Intel)</h1>
+<h1>Rane SL 3 macOS Driver (Apple Silicon and Intel)</h1>
 
 **Looking for the Rane SL 2, SL 4, Sixty-One, Sixty-Two, Sixty-Four or Sixty-Eight?** → [SL 2 driver](https://github.com/pepeleedj/Rane-SL2-Macos-ARM-Driver) · [SL 4 driver](https://github.com/pepeleedj/Rane-SL4-macOS-ARM-Driver) · [Sixty-series driver](https://github.com/ben-xo/Rane-SL2-SL3-SL4-Sixty-macOS-ARM-Driver)
 
 **¿Buscas el Rane SL 2, SL 4, Sixty-One, Sixty-Two, Sixty-Four o Sixty-Eight?** → [driver del SL 2](https://github.com/pepeleedj/Rane-SL2-Macos-ARM-Driver) · [driver del SL 4](https://github.com/pepeleedj/Rane-SL4-macOS-ARM-Driver) · [driver de la serie Sixty](https://github.com/ben-xo/Rane-SL2-SL3-SL4-Sixty-macOS-ARM-Driver)
 
-<p align="center">
+<p>
   <strong>Native User-Space CoreAudio Driver + Serato DJ Pro 2.5.5 Bridge (<code>Sl3Api.framework</code>) for Rane SL3 on Modern Macs</strong><br>
   <em>Original idea & project by <strong>pepelee (PPLEE)</strong> — <a href="https://www.instagram.com/pepeleedj/">@pepeleedj</a> &nbsp;|&nbsp; Ultra-low-latency audio engine & CoreAudio architecture with <strong>Ben XO</strong> (<a href="https://github.com/ben-xo">@ben-xo</a>)</em>
 </p>
 
-<p align="center">
+<p>
   <a href="https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/releases/latest/download/Rane-SL3-Installer-macOS-Universal.zip"><strong>⬇️ DOWNLOAD INSTALLER (.ZIP)</strong></a>
   &nbsp;|&nbsp;
   <a href="https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/releases/latest/download/RaneSL3-macOS-Universal.pkg"><strong>📦 DOWNLOAD .PKG DIRECTLY</strong></a>
@@ -48,10 +48,9 @@ When Apple transitioned to **Apple Silicon (M1 / M2 / M3 / M4)** and modern macO
 4. Approve it when macOS asks (with your Mac's password or Touch ID).
 5. **Done!** The audio engine (coreaudiod) restarts by itself. No restart needed, except on an Intel Mac that had Rane's original driver loaded. Plug in your Rane SL3 via USB!
 
-> ℹ️ **Tested on two SL 3s so far.** One on firmware 2.31, then 2.50, and one on 2.50, on two Apple Silicon Macs. If you
-> have an SL 3, the test kit in the download (`Test-Kit.command`) checks it (not yet timed on this model): see
-> `docs/COMMUNITY-TESTING.md`. Run `Diagnostic-Capture.command` for when something's wrong: no questions, one text file
-> on your Desktop to attach to a Bug report.
+To help test the driver, run the test kit in the download (`Test-Kit.command`): see `docs/COMMUNITY-TESTING.md`. For when
+something's wrong, `Diagnostic-Capture.command` asks no questions and leaves one text file on your Desktop to attach to a
+Bug report.
 
 Working on the code: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -96,9 +95,8 @@ Tienes dos formas de instalarlo, y ambas instalan exactamente lo mismo. **No hac
 * Instala **Serato DJ Pro 2.5.5**. Serato DJ Pro 2.5.5 es la última versión oficial compatible con la SL 3.
 * Conecta tu Rane SL3 por USB y abre Serato DJ Pro 2.5.5: detectará la tarjeta al instante y activará los dos platos con control por vinilo/CDJ (DVS).
 
-> ℹ️ **De momento, probado con dos SL 3.** Una con firmware 2.31 y después 2.50, y otra con 2.50, en dos Mac Apple
-> Silicon. Si tienes una SL 3, el kit de pruebas de la descarga (`Español/Pruebas.command`) la comprueba (aún sin
-> cronometrar en este modelo): mira `docs/COMMUNITY-TESTING.md`.
+Para ayudar a probar el driver, ejecuta el kit de pruebas de la descarga (`Español/Pruebas.command`): mira
+`docs/COMMUNITY-TESTING.md`.
 
 #### Canales de Audio (6 Entradas / 6 Salidas a 24-bit, 44.1 / 48 kHz)
 * **Canales 1–2:** Aux (Entrada / Salida Auxiliar)
