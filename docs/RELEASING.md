@@ -39,7 +39,8 @@ make package STRICT=1   # build/RaneSL3-macOS-Universal.pkg and build/Rane-SL3-I
 For a test package with its own numeric version, pass it without changing `VERSION` (for example,
 `make package VERSION=1.4.5`). The package, driver, tools, control panel and test kit all receive that version.
 
-`build-pkg.sh` builds everything from source (the release driver, no debug code), fills the version into the
+`make package` first runs `make hosttests`, every test that needs no box (the driver's code on stand-ins, the panels, the kit, the
+flasher's arguments), and stops at the first that fails. `build-pkg.sh` then builds everything from source (the release driver, no debug code), fills the version into the
 installer's pages, and draws the installer's background. On macOS 27, `pkgbuild` prints "write: Permission
 denied" four times on every build, even for a one-file payload; it exits 0 and the package checks out, so
 the lines are harmless. `make package` then runs `tools/check-package.sh` (its header lists the checks, the

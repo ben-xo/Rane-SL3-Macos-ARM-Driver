@@ -7,21 +7,13 @@ the estimated DVS round trip from ~105 ms to 12.2 ms measured at a 128-frame IO 
 11.8 ms at a 128-frame IO buffer and 8.5 ms at Serato's 48 frames (48 kHz; see "Expected results" and
 `docs/SL3-AUDIO-ENGINE.md`, "Results").
 
-The measurement tools work with any CoreAudio device. `dptest.sh`, `restartcheck.sh` and `logq.sh` take
-the device name, the driver's log subsystem and the loopback from environment variables: `SL_LOOP_OUT` and
-`SL_LOOP_IN`, the output played into and the input it comes back on, which hwtest sets; or `SL_LOOP_CH`,
-one channel for both (default 3). `restartcheck.sh` takes the driver's bundle too (the other tools take the
-device name and channels as arguments):
+Most of them are the same in the SL 2, SL 3 and SL 4 drivers (`tools/shared.txt`), and the measurement tools work with any
+CoreAudio device. The scripts read the device's name and the driver's log subsystem from `tools/device.sh`, but for
+`restartcheck.sh`, which hwtest gives them; its log lines are this driver's. `dptest.sh` and `restartcheck.sh` take the
+loopback from `SL_LOOP_OUT` and `SL_LOOP_IN`, the output played into and the input it comes back on, which hwtest sets, or
+`SL_LOOP_CH`, one channel for both. By themselves they use Left Deck L, channel 3.
 
-```bash
-SL_DEVICE="SL 3" SL_LOG_SUBSYSTEM=com.rane.sl3 SL_LOOP_CH=3 SL_DRIVER_BUNDLE=SL3Device.driver tools/latency/restartcheck.sh
-```
-
-`tools/hwtest.sh` reads `SL_LOOP_CH` too (3, the Left deck's left channel, if unset), so the loopback can
-go on any channel, out to in on the same one.
-
-The log lines the scripts look for are the SL 3 driver's (the same as the SL 2 driver's), so they need
-adapting for another driver.
+`tools/hwtest.sh` reads `SL_LOOP_CH` too (3 if unset), so the loopback can go on any channel, out to in on the same one.
 
 ## Setup
 
@@ -107,7 +99,7 @@ second Ctrl-C quits at once.
 | `restartcheck.sh` | Three streams in a row: each must start cleanly and find all its clicks, and the driver's host process must survive them (`SL_DRIVER_BUNDLE`, default `SL3Device.driver`). What each stop left behind must pass `tools/stoplog.sh`, the rule `make validate` uses. It reads the rate once, at the start. With no device or no driver host it says "not run" (exit 2) | prints PASS |
 | `driver-host.sh <bundle>` | Prints the pid of the process CoreAudio runs a HAL driver in, "Core Audio Driver (<bundle>)", e.g. `driver-host.sh SL3Device.driver`. A crash in the driver restarts that process, not coreaudiod, so the survival checks (`hwtest.sh`, `restartcheck.sh`) watch it. On a macOS that runs no such processes at all, it prints coreaudiod's pid (the driver is hosted there) and says so on stderr. Exits 1 if the driver has no host (it isn't loaded) | a pid |
 | `bin/startcheck <device> <out-ch> <in-ch> [runs]` | Stale audio at stream start: a stream that plays a tone on output <out-ch>, then a silent one recorded on input <in-ch> through the loopback; any signal in the silent one is the earlier stream's audio sent again when capture restarted. It fails, saying why, if a channel isn't one of the device's, IO doesn't start, the silent stream records too little, or the tone doesn't reach the input (no loopback between those channels) | "0 of N" |
-| `bin/sl3dbg stall <ms> \| errpkts <n>` | Debug build only: test hooks that stall the driver's USB queue or error capture packets on demand. (The input safety offset is a setting in every build: `sl3panel safety <ms>`.) | — |
+| `bin/sl3dbg stall <ms> \| errpkts <n> \| noearly 1\|0 \| reserve <n> \| oldclock 1\|0` | Debug build only: test hooks that stall the driver's USB queue, error capture packets, switch the early capture read off, change the box's playback reserve, or take the USB clock from frame numbers, as on macOS 12 to 15. (The input safety offset is a setting in every build: `sl3panel safety <ms>`.) | — |
 | `bin/chtone <device> <seconds> <ch...>` | A 440 Hz tone on chosen output channels, the way Audio MIDI Setup's test tone plays it | heard on each channel |
 | `bin/chrec <device> <seconds> <out.wav \| ->` | Starts IO from cold and records the input, reporting when signal first appears and any dropouts; with `-` for the WAV it only holds a stream open, counting the frames and keeping none | no dropouts |
 | `envelope.py <wav>` | Peak level of a `chrec` recording in 100 ms windows | — |

@@ -4,8 +4,15 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-18
+
 ### Added
 - `make hwtest`'s audio section checks both channels of the looped deck ("loopback channels"): a different tone on L and R at the same time, each of which must come back on its own input, at the loop's gain, and on no other. It catches a silent, swapped or misplaced channel, which no other test shows. The setup check names the lead at fault, and every text asks for a stereo cable from the deck's output to its input. `tools/latency/bin/chancheck` does the measuring.
+- `sl3panel watch [seconds]` shows the SL 3's state, then each report the box sends as it arrives, with its time, its bytes and what it says: the power supply going in or out, the LINE/PHONO switches, the decks' outputs and the overload flags. It only reads. A box on firmware 2.31 sends no report for its power supply or its outputs.
+- The SL 3 Control Panel shows whether the SL 3 is on external power, "Yes" or "No", and follows the power supply as it is plugged in and unplugged. A box on firmware 2.31 doesn't report it, so there the app asks every 2 seconds while its window can be seen. `make controlpaneltest` tests it on a stand-in driver.
+- `sl3panel status` shows the output and input latency the driver reports.
+- The driver logs a report from the SL 3 of a type it doesn't know, once each time the box connects. Firmware 2.31 and 2.50 can't send one. `make hwtest` fails on one, and `make reporttest` tests the logging on a stand-in.
+- The SL 3 Control Panel says when the Mac missed input from the SL 3, how often and when last, with what to try, in place of the advice to raise the input safety offset, which can't help then. `sl3panel status` shows "Input Lost".
 
 ### Changed
 - `make package` (check-package, check 5) fails on a script with a single quote in the word of a `${NAME:-word}` expansion (any of `-`, `=`, `?` and `+`, with or without the colon) outside a double-quoted part of it and outside a `$(...)` in it: macOS's bash 3.2 reads it as an opening quote, and the script can still parse, as something else.
@@ -63,6 +70,26 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - `make hwtest`, `make validate` and `make validate-together` take the same options for running a part of a test: `--only-<section>` or `--no-<section>`, for debug, basics, audio, switches, sleep, replug, serato, kit, power and flash (`--help` lists them, from `tools/sections.sh`). Such a run says so in its verdict ("PASS, only serato and power (not a full validation)"), lists what wasn't asked for, asks only for the cables and the approval it needs, and doesn't install a package that is already installed. `make validate`'s Serato step is part of every run where the device has one, and `--serato` is gone.
 - A plain PASS from `make hwtest`, `make validate` or `make validate-together` means everything ran. Otherwise the last line names each section that nobody did, or that somebody skipped ("PASS, but power wasn't done (not a full validation)"), still with exit status 0. Once a wait shows that nobody is at the box, the steps after it don't wait again.
 - `make validate-together`'s power supply step asks for a 7.5 V power supply, as one fits all three SL boxes. It reads the box again after a stream, so a supply that the box reports late isn't taken for one being unplugged, and it says so if the reading comes and goes.
+- `sl3panel` has the same commands as the other SL drivers' panels. `rate` shows or sets the sample rate (`sr` still works); `sens` alone, or with a deck, shows the phono sensitivity; `--help` lists everything; and `status` says "yes", "no" or "not known" for the SL 3's power supply ("Ext. Power"; it was 1 or 0). `rate` and `sens` check that the box did it. Wrong usage exits with 2, no box or a refusal with 1, and a box that goes away with 3.
+- The installer's first page lists the macOS versions the driver is for, Monterey (12) to Golden Gate (27), and `LEEME.txt` says how to uninstall it, as `README.txt` does.
+- The installer, README.txt and LEEME.txt say that an Intel Mac that had Rane's original driver loaded needs a restart.
+- The diagnostic covers the last 24 hours, not 30 minutes, and adds the USB hubs between the SL 3 and the Mac, the process that runs the driver, and that process's errors. It still keeps no names.
+- The SL 3 Control Panel says so when a deck doesn't switch between USB and Thru, and its messages for no SL 3 and for firmware that isn't running are shorter.
+- `tools/latency/bin/devprobe` has to be given the device's name. It and seven more of the test tools are now the same files in the Rane drivers that have them (`tools/shared.txt`).
+- The builds fail on a system call that isn't known to be on macOS 12 (`tools/check-macos-calls.sh`, `tools/macos12-calls.txt`; `make macos-calls` builds the program that looks them up on such a Mac).
+- On older Macs with USB 2 only (EHCI), the driver chooses a longer input safety offset by itself, 6 ms, as input can't be read early there. Every other Mac keeps 1.5 ms, and a setting you chose comes first. Measured with an SL 2; not yet with an SL 3.
+- The driver keeps two samples in reserve in the box's playback, so its audio can't slip by a sample when another box streams on the same USB bus (seen on an SL 2). The output latency reported is 2 samples more (bug catalogue entry 47).
+- `make hwtest` on a device with no switches and no steps of its own no longer ends "but switches weren't done".
+- `make validate-together` leaves the power supply step out on a device whose driver doesn't report one, instead of ending "but power wasn't done".
+- `make validate-together` says "That's everything from you, thank you. The rest runs by itself." when nobody is needed any more.
+- `make validate` and `make validate-together` say at the start if something, such as Internet Sharing, keeps the Mac from sleeping, and hwtest names it.
+- `make hwtest`'s "IO buffer sizes" also shows how many samples the driver had too late to send at each size (debug build).
+- The test kits of all three SL boxes ask the same about Serato DJ Pro 2.5.5: what the decks show when it opens, then whether any track plays cleanly for about a minute. The SL 3's also asks what Deck 3 (AUX) showed.
+- `make hwtest`'s "early capture read working" passes on a USB 2 (EHCI) controller when the driver says the early read isn't possible there and no input dropped out; `tools/macos12-calls.txt` and `tools/macos-calls.m` are one list for all four Rane drivers.
+- `make validate`'s Serato step and the test kit open Serato DJ Pro 2.5.5 themselves, and ask you to only if macOS doesn't. When both run together it opens once.
+- The SL 3 Control Panel's note under the decks says that the first app to play switches them to USB, or Serato to how you left them, and they go back to Thru when the last one stops.
+- The SL 3 Control Panel's level meters update 20 times a second, each one colour for its level, and are drawn without the rest of the window: with the panel open, it and its window took about three quarters of a core on an old Mac (measured with the SL 2's). The window is also drawn again only when something in it changes.
+- `make package` first runs `make hosttests`: every test that needs no box (`mixtest`, `flashargstest`, `kittest`, `reporttest`, `faulttest`, `paneltest`, `controlpaneltest`), so no package is built from a tree that fails one. They took about a minute.
 
 ### Fixed
 - The test kit's Serato step found Serato DJ Pro 2.5.5 only under the name "Serato DJ Pro.app", so it skipped a renamed copy; it now finds every copy by its bundle ID, names the 2.5.5 copy in its prompt, and says which versions it found when there is none. The diagnostic lists every copy, with its version (from the SL 2's 398e4b8).
@@ -76,6 +103,24 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 - The check that the driver's transaction lists can't cross a memory page (`make check-txlists`, run by `make plugin` and `make hwtest`) fails if it can't read the driver, or if either of its two slices is missing; it passed with nothing checked. `make validate` fails if the installed driver fails it, and no longer counts that hwtest as "not run", which could end in PASS.
 - `make validate` fails when a step that had to run didn't, with the reason: the box missing or in its bootloader as hwtest starts, or a pre-check that stopped the run. Each was "not run" before, and the run could end in PASS without its tests. Only Serato, the test kit and the power supply can be "not run", and only while the box is there. `make validate-together` fails if a box it was given isn't tested.
 - `sl3panel status` gives "Ext. Power" as the box reports it at that moment. It gave the driver's copy, which changes only when the box sends a report of its own, and firmware 2.31 sends none for it.
+- Uninstall.command also removes macOS's record that the package is installed.
+- `tools/latency/bin/sinetest` stops if it can't read the device's sample rate. It assumed 44100 Hz, and would have reported glitches that weren't there.
+- `make hwtest`'s "no unknown reports from the box" reads the system log: it gave `log show` arguments that it refuses, and passed without reading anything. A log that can't be read is now a FAIL there, and the test kit, the diagnostic and `restartcheck.sh` say so instead of showing nothing.
+- The driver streams on macOS 12 to 15: those don't have the USB call its timing came from, so every release since 1.4.0 gave no sound there. On those it finds the start of each USB frame from the older call (bug catalogue entry 40). Nothing changes on macOS 26 and later.
+- An unexpected failure in a USB call no longer leaves the driver stuck until the audio system restarts: it is logged, the box is closed, and the next use opens it again (bug catalogue entry 41). `make faulttest` tests it on a stand-in box.
+- The driver, `sl3flash`, `sl3panel` and Sl3Api look for the SL 3's newer USB entry, the only one that opens on an Intel Mac (bug catalogue entry 42). Not yet tried with an SL 3 on one.
+- On macOS 12, audio from the SL 3 would have been full of gaps: the driver gave the Mac's audio system a slightly different time each time it asked about the same moment (bug catalogue entry 43). Seen on an SL 2.
+- After a long USB stall, soon after an app starts, playback could stay silent until the next start. Seen on an SL 2; the driver no longer counts the silence from before its own restart (bug catalogue entry 44).
+- The SL 3 Control Panel's "Sound Settings" link asks macOS 12 for its own Sound pane, which has another name there.
+- Serato DJ Pro 2.5.5 opens each deck as it was left, the Aux too: it opened each as the opposite. Sl3Api asks the driver for the decks Serato left before Serato reads them, and the driver holds back the box's report of a half-done change. How Serato left them is kept when the Mac restarts, too (bug catalogue entry 45).
+- After a sample rate change, CoreAudio is told of the driver's new timeline once the audio has restarted on it, not just before.
+- With the SL 3 plugged in while Serato DJ Pro 2.5.5 is open, Sl3Api waits for the driver to open the box before it asks for Serato's decks, as the question after it does.
+- A deck put on thru while an app plays stays on thru when the app's audio stops for less than a second, when another app starts, and when the sample rate changes. The driver sets the decks only when the first app starts to play and after the last has stopped (bug catalogue entry 46).
+- hwtest's tools (`tools/latency/bin` and `sl3apitest`) are built for Apple silicon and Intel from macOS 12, and checked against the macOS 12 list: they were built for the Mac they were built on only, so hwtest couldn't run on an Intel Mac or on macOS 12 to 26.
+- The SL 3 Control Panel marks the input safety offset that the driver chose for this Mac as the default: 6 ms on an older Mac's USB controller, where it marked 1.5 ms.
+- The SL 3 Control Panel looks as it does on later macOS on macOS 12, where its sections had no boxes, their headings crowded the rows and Mute was a checkbox.
+- On a Mac with a USB 2 controller, the driver's count of input dropouts no longer grows by one with every stream's start, which isn't late input (bug catalogue entry 48).
+- On a Mac with a USB 2 controller, the input safety offset the driver chooses (6 ms) is the one macOS uses, also when the audio system starts with the SL 3 already plugged in, after an install or a restart; it could keep 1.5 ms then (bug catalogue entry 49).
 
 ## [1.4.4] — 2026-12-09
 

@@ -4,7 +4,9 @@ VERSION ?= $(shell tr -d '[:space:]' < VERSION)
 ifeq ($(VERSION),)
 $(error no version: VERSION is missing or empty)
 endif
-CFLAGS = -fobjc-arc -O2 -mmacosx-version-min=12.0 -DSL3_VERSION=\"$(VERSION)\"
+# -Werror=unguarded-availability: a call that Apple's headers mark as newer than macOS 12 stops the build. What they
+# don't mark, check-macos-calls looks for in the built binaries
+CFLAGS = -fobjc-arc -O2 -mmacosx-version-min=12.0 -Werror=unguarded-availability -DSL3_VERSION=\"$(VERSION)\"
 # make plugin DEBUG=1 builds the driver with its streaming diagnostics and its debug commands
 # (tools/latency/bin/sl3dbg: test hooks); make install DEBUG=1 also installs it
 PLUGIN_DEFS = $(if $(DEBUG),-DSL3_DEBUG=1)
@@ -18,9 +20,12 @@ endif
 
 all: plugin api panel dump flash controlpanel
 
+# -fobjc-arc-exceptions: the driver catches exceptions from USB calls and carries on (usb_guard), so what the
+# interrupted function held has to be released too, or a leaked interface would keep the box busy
 plugin:
-	$(CC) $(ARCH) -bundle $(CFLAGS) $(PLUGIN_DEFS) -framework Foundation -framework CoreAudio -framework IOKit -framework IOUSBHost plugin/SL3Device.m -o SL3Device
+	$(CC) $(ARCH) -bundle $(CFLAGS) -fobjc-arc-exceptions $(PLUGIN_DEFS) -framework Foundation -framework CoreAudio -framework IOKit -framework IOUSBHost plugin/SL3Device.m -o SL3Device
 	tools/check-kernel-buffers.sh SL3Device
+	tools/check-macos-calls.sh SL3Device
 
 # every buffer the driver and sl3flash hand to the kernel is page-safe: the transaction lists aligned in
 # the built driver (check-txlists, docs/SL3-AUDIO-ENGINE.md bug catalogue entry 31), and no IO buffer
@@ -32,6 +37,12 @@ check-kernel-buffers:
 check-txlists:
 	tools/check-txlists.sh SL3Device
 
+# macos-calls: the program that looks the calls up on a Mac with macOS 12, for tools/macos12-calls.txt; it builds for
+# that Mac, and runs there (tools/macos-calls.m)
+macos-calls:
+	@mkdir -p build
+	$(CC) $(ARCH) -fobjc-arc -O2 -mmacosx-version-min=12.0 -framework Foundation tools/macos-calls.m -o build/macos-calls
+
 # build the driver and install it into the installed driver bundle, then restart coreaudiod
 # (tools/install-sl3.sh; asks for administrator approval). The release package must be installed first.
 # make install DEBUG=1 installs a debug build; make install puts a release build back.
@@ -40,15 +51,19 @@ install: plugin
 
 api:
 	$(CC) $(ARCH) -dynamiclib $(CFLAGS) -install_name /Library/Frameworks/Sl3Api.framework/Versions/A/Sl3Api -current_version $(VERSION) -compatibility_version 1.0.0 -framework Foundation -framework CoreAudio -framework IOKit -Iplugin tools/Sl3Api.m -o Sl3Api
+	tools/check-macos-calls.sh Sl3Api
 
 panel:
 	$(CC) $(ARCH) $(CFLAGS) -framework Foundation -framework CoreAudio -framework IOKit -Itools -Iplugin tools/sl3panel.m tools/SL3Passthrough.m -o sl3panel
+	tools/check-macos-calls.sh sl3panel
 
 dump:
 	$(CC) $(ARCH) $(CFLAGS) -Itools -framework Foundation -framework CoreAudio tools/sl3dump.m tools/SL3Passthrough.m -o sl3dump
+	tools/check-macos-calls.sh sl3dump
 
 flash:
 	$(CC) $(ARCH) $(CFLAGS) -Itools -framework Foundation -framework CoreAudio -framework IOKit -framework IOUSBHost tools/firmware/sl3flash.m tools/SL3Passthrough.m -o sl3flash
+	tools/check-macos-calls.sh sl3flash
 
 # flashargstest: sl3flash's argument rules (exactly one action, and the options that go with it), on a
 # build that stops after parsing them: reads no image and touches no device (tools/firmware/test-sl3flash-args.sh);
@@ -79,12 +94,36 @@ kittest:
 mixtest:
 	@T=$$(mktemp -d) && $(CC) -O2 -Wall -Werror -Iplugin tools/test-mix.c -o $$T/test-mix && $$T/test-mix; rc=$$?; rm -rf $$T; exit $$rc
 
-# paneltest: `sl3panel stream` shows a NaN at an input wherever it is in a buffer (hwtest's "input peaks" relies on
-# it), on the panel's own code with CoreAudio's calls replaced: no box needed (tools/test-panel-peaks.m)
+# reporttest: what the driver does with the reports the box sends, on a stand-in for its HID interface: one it doesn't know
+# is logged once a connection, and a late reply isn't taken for one (tools/test-reports.m)
+reporttest:
+	@mkdir -p build
+	$(CC) $(CFLAGS) -framework Foundation -framework CoreAudio -framework IOKit -framework IOUSBHost -Iplugin tools/test-reports.m -o build/test-reports
+	build/test-reports
+
+# faulttest: the driver against a stand-in box whose USB calls throw: no lock stays held, and the next stream starts; and its
+# USB clock on macOS 12 to 15, from frame numbers (tools/test-usb-faults.m)
+faulttest:
+	@mkdir -p build
+	$(CC) $(CFLAGS) -fobjc-arc-exceptions -framework Foundation -framework CoreAudio -framework IOKit -framework IOUSBHost -Iplugin tools/test-usb-faults.m -o build/test-usb-faults
+	build/test-usb-faults
+
+# paneltest: on the panel's own code with CoreAudio's calls replaced, so no box is needed: `sl3panel stream` shows a
+# NaN at an input wherever it is in a buffer, which hwtest's "input peaks" relies on (tools/test-panel-peaks.m); each
+# command's output and exit status (tools/test-panel-commands.m); and `sl3panel watch` names what each of the box's
+# reports says (tools/test-panel-watch.m)
 paneltest:
 	@mkdir -p build
 	$(CC) $(CFLAGS) -framework Foundation -framework CoreAudio -framework IOKit -Iplugin -Itools tools/test-panel-peaks.m tools/SL3Passthrough.m -o build/test-panel-peaks
 	build/test-panel-peaks
+	$(CC) $(CFLAGS) -framework Foundation -framework CoreAudio -framework IOKit -Iplugin -Itools tools/test-panel-commands.m -o build/test-panel-commands
+	build/test-panel-commands
+	$(CC) $(CFLAGS) -framework Foundation -framework CoreAudio -framework IOKit -Iplugin -Itools tools/test-panel-watch.m -o build/test-panel-watch
+	build/test-panel-watch
+
+# controlpaneltest: the control panel's external power row, and a deck that doesn't switch, on a stand-in driver (tools/controlpanel/test-control-panel.sh)
+controlpaneltest:
+	tools/controlpanel/test-control-panel.sh
 
 # SL 3 Control Panel.app (SwiftUI, universal, macOS 12+), in the repository root
 controlpanel:
@@ -93,21 +132,28 @@ controlpanel:
 # the installer package and download zip, built into build/ (VERSION=x.y.z, default from VERSION); then
 # their language checks (tools/check-package.sh: the installer's English and Spanish pages and title, the
 # end-user scripts' messages, the instructions in both languages). Installs nothing.
-package:
+# hosttests: every test that needs no box and is safe with one attached (the driver's code on stand-ins, the panels, the kit, the
+# flasher's arguments), each ending PASS or FAIL. make package runs them first, so no package is built from a tree that fails one.
+# (flashstandintest and flashimagetest aren't among them: they refuse while a Rane device is attached.)
+hosttests: mixtest flashargstest kittest reporttest faulttest paneltest controlpaneltest
+
+package: hosttests
 	Installer/build-pkg.sh $(VERSION)
 	tools/check-package.sh build/$(PKG_FILE) $(VERSION)
 
 # sl3apitest: checks Sl3Api as Serato DJ Pro 2.5.5 uses it (run the x86_64 slice with arch -x86_64)
 apitest:
-	$(CC) $(ARCH) -O2 tools/sl3apitest.c -o sl3apitest
+	$(CC) $(ARCH) -O2 -mmacosx-version-min=12.0 tools/sl3apitest.c -o sl3apitest
+	tools/check-macos-calls.sh sl3apitest
 
 # latency and glitch test tools (tools/latency/README.md), built into tools/latency/bin
 LATENCY_TOOLS = rtlat sinetest chancheck chtone chrec devprobe setrate sl3dbg volctl meters startcheck memload
 latency: $(addprefix tools/latency/bin/,$(LATENCY_TOOLS))
+	tools/check-macos-calls.sh $^
 
 tools/latency/bin/%: tools/latency/%.c tools/latency/common.h tools/latency/run.h
 	@mkdir -p tools/latency/bin
-	$(CC) -O2 -framework CoreAudio -framework CoreFoundation -framework AudioToolbox $< -o $@
+	$(CC) $(ARCH) -O2 -mmacosx-version-min=12.0 -framework CoreAudio -framework CoreFoundation -framework AudioToolbox $< -o $@
 
 # a whole validation pass in one window (tools/validate.sh, docs/TEST-DESIGN.md goal 1a): it installs the
 # debug build and then the release package itself (it asks for administrator approval once), captures the
@@ -137,4 +183,4 @@ clean:
 	rm -f SL3Device Sl3Api sl3panel sl3apitest sl3dump sl3flash
 	rm -rf tools/latency/bin "SL 3 Control Panel.app" build
 
-.PHONY: all plugin check-kernel-buffers check-txlists install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together clean mixtest paneltest kittest
+.PHONY: hosttests all plugin check-kernel-buffers check-txlists macos-calls install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together clean mixtest reporttest faulttest paneltest controlpaneltest kittest

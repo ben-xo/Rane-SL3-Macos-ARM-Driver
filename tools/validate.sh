@@ -19,7 +19,7 @@
 #      what is installed differs: if not, no administrator approval is needed. A run that installs the debug build
 #      always ends with the package installed.
 #   4. A step with Serato DJ Pro 2.5.5, where the device has one (its copy found by bundle ID, whatever its name):
-#      open it, quit it; the log must show the decks kept off thru while it ran and back on thru about 1 s after it
+#      it opens by itself, or by the test kit, and you quit it; the log must show the decks kept off thru while it ran and back on thru about 1 s after it
 #      stopped. The result names the copy that ran, with a note if it wasn't 2.5.5.
 #   5. The driver's log is checked, and one summary is printed: every step, each failure with its reason,
 #      what wasn't tested and why, and the test configuration, ready to paste. A step that had to run and
@@ -51,23 +51,17 @@ TOOLS="panel apitest latency dump flash"     # make targets built first, before 
 # its position.
 LOOP_CABLE="LEFT (3-4) Out to LEFT (3-4) In"
 LOOP_AT="LEFT (3-4) on LINE"
-# When the person is needed, in minutes from the run's start, without the wait for someone to reach the box.
-# AT_BOX_AFTER_MIN and RUN_MIN measured in build/validate-20261212-105410 (SL 3, firmware 2.50, 2026-12-12): the
-# steps at the box began 13.1 min in, and the run took 15.4 min without its Serato step (0.6 min). AT_BOX_FOR_MIN
-# from build/validate-20261208-190118 (SL 3, 48 kHz, 2026-12-08): the steps at the box took 2.5 min (19:17:54 to
-# 19:20:23, with a person who was waiting), of which about 0.7 min were hwtest's 1000 status reads, with the volume
-# check before them (19:19:24 to 19:20:06), which run after the last step at the box: 1.8 min at the box (1.6 min
-# in build/validate-20261212-105410). The prologue rounds them (about_min); "": not yet timed.
-AT_BOX_AFTER_MIN=13.1
-AT_BOX_FOR_MIN=1.8
-RUN_MIN=15.4
+# When the person is needed, in minutes from the run's start, without the wait for someone to reach the box (27 s),
+# measured in build/validate-20261217-171156 (SL 3, firmware 2.50, 44.1 and 48 kHz, 2026-12-17, by itself, on the
+# 1.5.0 package), with tools/timings.sh: the steps at the box began 13.3 min in and took 1.4 min, and the run took
+# 15.5 min without its Serato step (0.5 min). The prologue rounds them (about_min); "": not yet timed.
+AT_BOX_AFTER_MIN=13.3
+AT_BOX_FOR_MIN=1.4
+RUN_MIN=15.5
 RTLAT_ARGS=(3 3 20 48)                       # rtlat's out channel, in channel, clicks and IO buffer
 # The round trip measured before at that buffer, at each rate: "<Hz>:<ms> ...". 48 kHz: build/validate-20261208-190118
 # (8.6 in the two runs of 2026-12-09); 44.1 kHz: build/validate-20261212-105410 (8.9 in build/validate-20261216-092355).
 RTLAT_REF="48000:8.5 44100:8.8"
-# What the box reports for its power supply: "1" or "0", the status's Ext. Power, which each call asks the box for
-# (control byte 21, a 0x32 read; docs/OPEN-QUESTIONS.md, BOX-01).
-POWER_READ="./sl3panel status | sed -nE 's/^ *Ext\\. Power +: ([0-9]+)\$/\\1/p'"
 # Commands run first; any failure stops the run. With SL3_EEPROM_IMAGE set to an image of the box's EEPROM
 # (Rane's, from extract-sl3-firmware.py; never committed), the EEPROM must match it and be bootable.
 PRE_CHECKS=()
@@ -80,7 +74,8 @@ RESTORE="curl -fLo /tmp/$PKG_FILE https://github.com/$REPO/releases/latest/downl
 # ============================================================================================================
 
 # With other boxes it has validate-together's sections, but for the flashers' tests, which that runs itself.
-if together; then sections_for validate-together flash $([ -n "$SERATO" ] || echo serato)
+# No power step where the driver's panel has no line for a power supply.
+if together; then sections_for validate-together flash $([ -n "$SERATO" ] || echo serato) $(grep -qs 'Ext\. Power' "$ROOT"/tools/*panel.m || echo power)
 else sections_for validate $([ -n "$SERATO" ] || echo serato); fi
 PACKAGE=""
 while [ $# -gt 0 ]; do
@@ -380,22 +375,28 @@ serato_from() {   # <path> <en|es>: "from Applications" (/Applications, ~/Applic
     case $d in /Applications | "~/Applications") if [ "$2" = es ]; then echo "desde Aplicaciones"; else echo "from Applications"; fi ;;
         *) if [ "$2" = es ]; then echo "desde $d"; else echo "from $d"; fi ;; esac
 }
-# Serato DJ Pro 2.5.5: its copy found by bundle ID and named in the prompt, then opened and quit by the person. Its
-# decks open the stream by themselves, so nothing has to be played: the loopback is in, with no timecode and
+# Serato DJ Pro 2.5.5: its copy found by bundle ID and opened, here or by the test kit where that shares the session; the
+# person quits it, and opens it only if macOS didn't. Its decks open the stream by themselves, so nothing has to be played: the loopback is in, with no timecode and
 # nothing to hear. Then the log, from its first stream on (a thru restore before that is an earlier stream's), must
 # show the decks kept off thru while it streamed (no restore before its last stop) and one restore about 1 s after
 # that stop. The result names the copy that ran, from its process,
 # with a note if it wasn't 2.5.5.
 check_serato() {
-    local t0 t1 w=0 lines last_stop restores copies c run v a who
+    local t0 t1 w=0 lines last_stop restores copies c name run v a who
     # The copy of 2.5.5, whatever its name; none: not run, with the versions found.
     copies=$(serato_copies)
     c=$(serato_pick "$copies" 2.5.5)
     [ -n "$c" ] || { echo "not run: no copy of $SERATO 2.5.5 on this Mac$([ -z "$copies" ] ||
         printf ' (found: %s)' "$(printf '%s\n' "$copies" | cut -f1 | paste -sd, - | sed 's/,/, /g')")"; return 2; }
     listen
-    if [ -n "$KIT_T0" ]; then act client.serato "Open $(basename "$c" .app) when the test kit asks. Answer the kit's questions about it, then quit it." 900
-    else act client.serato "Open $(basename "$c" .app) $(serato_from "$c" en). Wait until its decks appear, then quit it." 900; fi
+    name=$(basename "$c" .app)
+    if [ -z "$KIT_T0" ] && ! pgrep -x "$SERATO" >/dev/null; then
+        echo "    Opening $name $(serato_from "$c" en)"
+        if open "$c"; then until pgrep -x "$SERATO" >/dev/null || [ $w -ge 60 ]; do sleep 1; w=$((w + 1)); done; w=0; fi
+    fi
+    if [ -n "$KIT_T0" ]; then act client.serato "Answer the test kit's questions about $name, which the kit opens. Then quit it." 900
+    elif run=$(serato_running); then act client.serato "Wait until the decks appear in $(basename "${run#*$'\t'}" .app), then quit it." 1800
+    else act client.serato "Open $name $(serato_from "$c" en). Wait until its decks appear, then quit it." 900; fi
     until pgrep -x "$SERATO" >/dev/null; do sleep 1; w=$((w + 1)); skipped && { echo "not run: skipped by the person at the box"; return 2; }; [ $w -ge 900 ] && { gone_away; echo "not run: $SERATO wasn't opened within 900 s"; return 2; }; done
     # The copy that runs: its version and path; another version than 2.5.5 gets a note.
     run=$(serato_running); v=${run%%$'\t'*}; a=${run#*$'\t'}
@@ -404,7 +405,7 @@ check_serato() {
     else who="$SERATO $v at $a"; [ "$v" = 2.5.5 ] || who="$who; $SERATO $v was opened, not 2.5.5"; fi
     t0=$(now); echo "    $SERATO is running ($who); waiting for it to quit"
     w=0
-    while pgrep -x "$SERATO" >/dev/null; do sleep 1; w=$((w + 1)); [ $w -ge 1800 ] && { echo "not run: $SERATO still running after 30 min; $who"; return 2; }; done
+    while pgrep -x "$SERATO" >/dev/null; do sleep 1; w=$((w + 1)); skipped && { echo "not run: skipped by the person at the box"; return 2; }; [ $w -ge 1800 ] && { gone_away; echo "not run: $SERATO still running after 30 min; $who"; return 2; }; done
     sleep 3; t1=$(now)
     lines=$(log_since "$t0" | grep -E 'Streaming started|Streaming stopped|Analogue thru restored' | awk '/Streaming started/ { s = 1 } s')
     [ -n "$lines" ] || { echo "no stream started while $SERATO ran; $who"; return 1; }
@@ -478,11 +479,12 @@ check_kit() {
         sleep 1; w=$((w + 1)); [ $w -ge 1800 ] && { nobody_there && echo "not run: nobody at the $UNIT" || echo "not run: no results on the Desktop within 1800 s"; gone_away; return 2; }
     done
 }
-# What the box reports for its power supply (POWER_READ, the device block's command), without it, with it and
+# What the box reports for its power supply (the panel's status, "Ext. Power : yes" or "no"), without it, with it and
 # without it again. The readings are a measurement, so only a box that doesn't work after a change fails. A
 # reading that never changes is an answer too, but only where the person types y: the supply is in, or out. Return
 # alone leaves the step out, so a supply nobody has can't count as tested.
-power_read() { bash -c "$POWER_READ" 2>/dev/null | tail -1; }
+# 1 and 0 are yes and no from an SL 3's older panel. Nothing where the panel has no such line, or the box didn't say.
+power_read() { panel_field 'Ext\. Power' | sed -nE 's/^(yes|1)$/yes/p; s/^(no|0)$/no/p'; }
 # power_change <id> <instruction> <reading before> [<reading without the supply>]: 0 done, 2 left out or not seen.
 # CHANGED is the reading that ended it ("" where y did), LATE one that came only now; LEFT_USB=1 if the box went. With
 # the fourth, the supply is being unplugged: only its return to that reading says so. Another one is the supply's going
@@ -504,14 +506,14 @@ power_change() {
             return 0
         fi
         [ "$1" = power.plug ] && { typed "" || skipped; } && return 2
-        sleep 1
+        sleep 0.2      # a supply that comes and goes can be on for only half a second
     done
     return 2
 }
 box_streams() { "$B/chrec" "$DEV" 2 - 2>/dev/null | grep -qE '^captured [1-9][0-9]* frames'; }
 check_power() {
     local r0 r1 r2 said bad="" LEFT_USB=0 CHANGED LATE
-    [ -n "${POWER_READ:-}" ] || { echo "not run: the device block sets no POWER_READ"; return 2; }
+    "$PANEL" status 2>/dev/null | grep -q '^  Ext\. Power ' || { echo "not run: ${PANEL#./} has no line for a power supply"; return 2; }
     without power && { echo "not run: no power supply"; return 2; }
     nobody_there && { echo "not run: nobody at the $UNIT"; return 2; }
     r0=$(power_read); r0=${r0:-nothing}
@@ -574,7 +576,8 @@ else
     echo "works by itself until the steps at the box, in phase $(phase_letter $K) (hwtest on the release package). How long it takes is"
     echo "not yet timed on this model."
 fi
-! asked serato || echo "Then, last, the $SERATO step: open $SERATO and quit it when asked."
+! asked serato || echo "Then, last, the $SERATO step: it opens by itself; quit it when asked."
+together || say_awake
 if [ $LOOPED = 1 ]; then
     printf '>>> %s%s.\n    (press Return when it'\''s set up; validate.setup)\n' "${LOOP_CABLE:+Connect a stereo cable from $LOOP_CABLE, with }" "$LOOP_AT"
 else printf '>>> Press Return to start.\n    (no cable is needed; validate.setup)\n'; fi

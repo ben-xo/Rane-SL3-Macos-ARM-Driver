@@ -1,0 +1,239 @@
+// test-control-panel.swift — the control panel on a stand-in driver (make controlpaneltest): its external power row, and
+// what it says when a deck doesn't switch. No box and no CoreAudio: test-control-panel.sh builds it with the app's own
+// source, where the functions below take the place of CoreAudio's, as a module's own do over an imported one's.
+//   (no arguments)         the checks; PASS or FAIL for each, exit 1 if any failed
+//   --picture yes|no <png> the window as it looks with the supply in or out
+
+import AppKit
+import CoreAudio
+import SwiftUI
+
+/// The stand-in driver and its box.
+enum Standin {
+    static var attached = true          // the box on USB: the driver lists its device only then
+    static var answers = true           // the box answers a read of its control bytes
+    static var power = false
+    static var firmware: UInt32 = 50    // 2.50, or 31 for 2.31
+    static var stored = false           // the driver's copy of the box's power input, in its status
+    static var deviceID = AudioObjectID(77)
+    static var asked = 0
+    static var source: [UInt8] = [0, 0, 0]   // each deck's output: 1 = USB audio, 0 = thru
+    static var reply: [UInt8]?
+    static var dropouts: UInt64 = 0, lost: UInt32 = 0     // the input counts the status gives
+
+    /// The supply plugged in or out: firmware 2.50 reports it by itself, so the driver's copy follows; 2.31 doesn't.
+    static func supply(_ on: Bool) { power = on; if firmware >= 50 { stored = on } }
+    static func unplug() { attached = false }
+    /// The box back on USB: the driver reads its state as it connects.
+    static func plug(power on: Bool) { attached = true; power = on; stored = on; deviceID += 1 }
+
+    static func give<T>(_ value: T, _ size: UnsafeMutablePointer<UInt32>, _ out: UnsafeMutableRawPointer) -> OSStatus {
+        out.storeBytes(of: value, as: T.self); size.pointee = UInt32(MemoryLayout<T>.size); return noErr
+    }
+    static func data(_ bytes: [UInt8]) -> Unmanaged<CFData> { Unmanaged.passRetained(Data(bytes) as CFData) }
+    static func get(_ s: AudioObjectPropertySelector, _ size: UnsafeMutablePointer<UInt32>, _ out: UnsafeMutableRawPointer) -> OSStatus {
+        switch s {
+        case kAudioHardwarePropertyTranslateUIDToDevice: return give(attached ? deviceID : 0, size, out)
+        case kAudioHardwarePropertyTranslateBundleIDToPlugIn: return give(AudioObjectID(5), size, out)
+        case kAudioDevicePropertyVolumeScalar: return give(Float32(1), size, out)
+        case kAudioDevicePropertyVolumeDecibels: return give(Float32(0), size, out)
+        case kAudioDevicePropertyMute, kAudioStreamPropertyLatency: return give(UInt32(0), size, out)
+        case kAudioDevicePropertyLatency: return give(UInt32(60), size, out)
+        case kAudioDevicePropertySafetyOffset: return give(UInt32(72), size, out)
+        case kAudioDevicePropertyStreams: return give(AudioObjectID(6), size, out)
+        case SL3Driver.propStatus:
+            var p = SL3StatusPacket()
+            p.connected = 1; p.sample_rate = 48000; p.version_maj = 2; p.version_min = firmware; p.usb_state = 2; p.thru = (1 - source[0], 1 - source[1], 1 - source[2], 0)
+            p.in_safety_us = 1500; p.early_read = 1; p.hub_depth = 1; p.ext_power = stored ? 1 : 0
+            p.in_dropouts = dropouts; p.in_lost = lost; p.in_lost_at = lost > 0 ? 1797500000 : 0
+            withUnsafeMutableBytes(of: &p.serial) { $0.copyBytes(from: Array("SL3.01.00".utf8)) }
+            return give(data(withUnsafeBytes(of: &p) { [UInt8]($0) }), size, out)
+        case SL3Driver.propHID:
+            guard let r = reply else { return kAudioHardwareUnspecifiedError }
+            reply = nil; return give(data(r), size, out)
+        default: return kAudioHardwareUnknownPropertyError
+        }
+    }
+    static func set(_ s: AudioObjectPropertySelector, _ value: UnsafeRawPointer) -> OSStatus {
+        guard s == SL3Driver.propHID else { return noErr }
+        let command = [UInt8](value.load(as: Unmanaged<CFData>.self).takeUnretainedValue() as Data)
+        // The app may read the control bytes and switch a deck's output, nothing else: this box's other commands can
+        // write to it.
+        if command[0] == 0x33, command[6] == 1, [8, 14, 20].contains(command[5]), command[7] <= 1 {
+            if answers { source[Int(command[5] - 8) / 6] = command[7] }
+            reply = answers ? Array(command[0..<5]) + [UInt8](repeating: 0, count: 59) : [UInt8](repeating: 0, count: 64)
+            return noErr
+        }
+        guard command[0] == 0x32 else { fatalError("sent the box command \(command[0])") }
+        asked += 1
+        var r = [UInt8](repeating: 0, count: 64)   // all zero, as the driver gives where the box doesn't answer
+        if answers {
+            r.replaceSubrange(0..<5, with: command[0..<5])
+            for deck in 0..<3 { r[5 + 3 + 6 * deck] = 5 }
+            r[5 + 21] = power ? 1 : 0
+        }
+        reply = r
+        return noErr
+    }
+}
+
+func AudioObjectGetPropertyData(_ o: AudioObjectID, _ a: UnsafePointer<AudioObjectPropertyAddress>, _ qs: UInt32, _ q: UnsafeRawPointer?,
+                                _ size: UnsafeMutablePointer<UInt32>, _ out: UnsafeMutableRawPointer) -> OSStatus { Standin.get(a.pointee.mSelector, size, out) }
+@discardableResult
+func AudioObjectSetPropertyData(_ o: AudioObjectID, _ a: UnsafePointer<AudioObjectPropertyAddress>, _ qs: UInt32, _ q: UnsafeRawPointer?,
+                                _ size: UInt32, _ value: UnsafeRawPointer) -> OSStatus { Standin.set(a.pointee.mSelector, value) }
+@discardableResult
+func AudioObjectAddPropertyListenerBlock(_ o: AudioObjectID, _ a: UnsafePointer<AudioObjectPropertyAddress>, _ q: DispatchQueue?,
+                                         _ b: @escaping AudioObjectPropertyListenerBlock) -> OSStatus { noErr }
+@discardableResult
+func AudioObjectRemovePropertyListenerBlock(_ o: AudioObjectID, _ a: UnsafePointer<AudioObjectPropertyAddress>, _ q: DispatchQueue?,
+                                            _ b: @escaping AudioObjectPropertyListenerBlock) -> OSStatus { noErr }
+
+@main
+enum ControlPanelTest {
+    @MainActor static func wait(_ s: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+    /// What the row says: Yes, No or —; "no box" while the panel shows no box.
+    @MainActor static func row(_ m: PanelModel) -> String {
+        guard case .connected(let box) = m.state else { return "no box" }
+        return box.externalPower.map { $0 ? "Yes" : "No" } ?? "—"
+    }
+    @MainActor static func main() {
+        _ = NSApplication.shared; NSApp.setActivationPolicy(.prohibited)   // the app's meters look for its windows
+        setvbuf(stdout, nil, _IOLBF, 0)
+        let args = CommandLine.arguments
+        if args.count == 4, args[1] == "--picture" { picture(power: args[2] == "yes", to: args[3]); return }
+        var failed = 0
+        func check(_ what: String, _ got: String, _ want: String) {
+            print("\(got == want ? "PASS" : "FAIL")  \(what): \(got)\(got == want ? "" : ", wanted \(want)")"); if got != want { failed += 1 }
+        }
+        // Firmware 2.50 reports the supply and the driver's status follows it: the app reads that twice a second. With
+        // 2.31 the app has to ask the box, every 2 s.
+        for (firmware, name, soon) in [(UInt32(50), "2.50", 0.8), (31, "2.31", 2.8)] {
+            Standin.firmware = firmware
+            for on in [true, false] {
+                Standin.plug(power: on)
+                let m = PanelModel(); wait(0.3)
+                check("\(name): opened with the supply \(on ? "in" : "out")", row(m), on ? "Yes" : "No")
+            }
+            Standin.supply(true)
+            // The box is asked again only while the window can be seen; the test shows none, so it says so itself.
+            let m = PanelModel(); m.visible = { true }; wait(0.3); check("\(name): plugged in since the box connected, then opened", row(m), "Yes")
+            Standin.supply(false); wait(soon); check("\(name): plugged out while open", row(m), "No")
+            Standin.supply(true); wait(soon); check("\(name): plugged in again", row(m), "Yes")
+            Standin.asked = 0; wait(5); check("\(name): asks the box again only where it must", Standin.asked > 0 ? "asks" : "doesn't ask", firmware == 31 ? "asks" : "doesn't ask")
+            check("\(name): and at most every 2 s", Standin.asked <= 3 ? "yes" : "\(Standin.asked) times in 5 s", "yes")
+            m.visible = { false }; Standin.asked = 0; wait(3); check("\(name): the window hidden, times it asks", "\(Standin.asked)", "0")
+            m.visible = { true }
+            Standin.unplug(); wait(0.8); check("\(name): the box unplugged", row(m), "no box")
+            Standin.plug(power: false); wait(0.8); check("\(name): back, with the supply out", row(m), "No")
+            Standin.answers = false; Standin.unplug(); wait(0.8); Standin.plug(power: true); wait(0.8); check("\(name): back, the box not answering", row(m), "—")
+            Standin.answers = true; wait(2.8); check("\(name): then answering", row(m), "Yes")
+        }
+        // A deck the box doesn't switch says so, by its name, for 5 s; one it switches says nothing.
+        Standin.answers = true; Standin.plug(power: false)
+        let m = PanelModel(); wait(0.3)
+        m.setThru(deck: 1, on: false); wait(0.3); check("a deck switched: what it says", m.notice ?? "nothing", "nothing")
+        check("and it switched", "\(Standin.source)", "[0, 1, 0]")
+        Standin.answers = false
+        for (deck, name) in ["Aux", "The left deck", "The right deck"].enumerated() {
+            m.setThru(deck: deck, on: true); check("deck \(deck) not switched", m.notice ?? "nothing", "\(name) wasn't switched: the SL 3 didn't take the command.")
+        }
+        wait(3); m.setThru(deck: 0, on: true); wait(2.5); check("a newer message keeps its own 5 s", m.notice == nil ? "gone" : "shown", "shown")
+        wait(3); check("then goes", m.notice == nil ? "gone" : "shown", "gone")
+        // What it says about the input: lost input instead of the dropouts it also caused; dropouts alone; nothing.
+        Standin.answers = true; Standin.plug(power: false)
+        let w = PanelModel(); wait(0.3)
+        func said(_ lost: Int, _ dropouts: UInt64, at: Date? = nil) -> String {
+            guard case .connected(var b) = w.state else { return "no box" }
+            b.input = BoxState.InputHealth(safetyUs: 1500, safetyAutoUs: 1500, earlyRead: 1, hubs: 1, dropouts: dropouts, lost: lost, lostAt: at)
+            return PanelView.warnings(b).joined(separator: " | ")
+        }
+        check("input lost 3 times, and dropouts", said(3, 40),
+              "The Mac missed input from the SL 3 3 times since it was connected. Each time the decks' input was silent for a moment. If it keeps happening, quit other apps, then try another USB port.")
+        check("input lost once, with its time", String(said(1, 0, at: Date()).prefix(76)),
+              "The Mac missed input from the SL 3 once since it was connected, last at \(Date().formatted(date: .omitted, time: .shortened).prefix(4))")
+        check("dropouts only", String(said(0, 2).prefix(45)), "Input dropped out 2 times since the SL 3 was ")
+        check("neither", said(0, 0), "")
+        // The window is told only of a change: refreshing a box that hasn't changed tells it nothing.
+        var told = 0
+        let watcher = m.objectWillChange.sink { _ in told += 1 }
+        m.refresh(); m.refresh(); m.refresh()
+        check("three refreshes of a box that hasn't changed: the window told", "\(told)", "0")
+        // The box taken away (here firmware 2.31, which doesn't report its supply by itself, is the stand-in's last).
+        Standin.unplug(); wait(0.8)
+        check("  and of one that has", told > 0 ? "told" : "not told", "told")
+        Standin.plug(power: false); wait(0.8)
+        watcher.cancel()
+        // What a meter tick costs: the window on screen, transparent and out of sight, as the app hosts it; 100 new levels, each
+        // drawn; the CPU time they took, printed (the Monterey Mac's top and sample give the real figure).
+        let host = NSHostingView(rootView: PanelView(model: m))
+        let shown = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: host.fittingSize.width, height: host.fittingSize.height),
+                             styleMask: [.borderless], backing: .buffered, defer: false)
+        shown.alphaValue = 0; shown.contentView = host; shown.orderFrontRegardless(); wait(0.5)
+        func cpu() -> Double { var u = rusage(); getrusage(RUSAGE_SELF, &u); return Double(u.ru_utime.tv_sec + u.ru_stime.tv_sec) + Double(u.ru_utime.tv_usec + u.ru_stime.tv_usec) / 1e6 }
+        let t0 = cpu()
+        for i in 0..<100 {
+            m.meters.levels = (0..<2 * SL3Driver.channels).map { Float(-50 + (i * 7 + $0 * 5) % 50) }
+            RunLoop.main.run(until: Date()); shown.displayIfNeeded()
+        }
+        let spent = (cpu() - t0) * 1000
+        print(String(format: "      100 meter ticks drawn: %.0f ms of CPU", spent))
+        // A meter shows its channel's level as a share of its width, and SwiftUI isn't told of a tick: 100 of them take 14 to 18 ms
+        // of CPU on an Apple silicon Mac, where through SwiftUI they took 77 to 99. The check is at half the latter.
+        let bar = MeterBar(frame: NSRect(x: 0, y: 0, width: 200, height: 6))
+        m.meters.attach(bar, channel: 3)
+        m.meters.levels[3] = -30
+        check("a meter at -30 dB covers half its width", String(format: "%.2f", bar.fraction), "0.50")
+        // A level that stays within a pixel (-30.1 dB is 99.67 of 200 pixels, which rounds to 100, as -30 does) changes no layer;
+        // one that moves more, does.
+        let before = bar.commits
+        for d: Float in [-30.1, -30.05, -30.1, -30.0] { m.meters.levels[3] = d }
+        check("a meter that moves under a pixel: its layers changed", "\(bar.commits - before)", "0")
+        m.meters.levels[3] = -20
+        check("  and one that moves more: changed", "\(bar.commits - before)", "1")
+        check("100 meter ticks cost under 40 ms of CPU here", spent < 40 ? "yes" : String(format: "no, %.0f ms", spent), "yes")
+        shown.orderOut(nil)
+        // Climbing counts: the window is told when a warning first shows, then not again for 5 s, however often they change.
+        Standin.dropouts = 0; Standin.lost = 0; m.refresh()
+        told = 0
+        let counted = m.objectWillChange.sink { _ in told += 1 }
+        for _ in 0..<10 { Standin.dropouts += 7; m.refresh() }
+        check("ten refreshes with dropouts climbing: the window told", "\(told)", "1")
+        Standin.lost = 3; m.refresh()
+        check("  input lost too, within 5 s of that: not yet", "\(told)", "1")
+        // With the lost-input warning shown, dropouts climbing change nothing on screen.
+        PanelModel.countsEveryForTest = 0; m.refresh(); told = 0
+        for _ in 0..<10 { Standin.dropouts += 7; m.refresh() }
+        check("  with input lost shown, dropouts climbing: the window told", "\(told)", "0")
+        counted.cancel(); Standin.dropouts = 0; Standin.lost = 0; PanelModel.countsEveryForTest = nil; m.refresh()
+        // The meters: 20 times a second, falling 180 dB a second, one colour for the level.
+        check("meter updates a second, and their fall", "\(MeterModel.ticksPerSecond) \(Float(MeterModel.ticksPerSecond) * MeterModel.fallDbPerTick)", "20.0 180.0")
+        check("meter colours at -20, -12, -3 and 0 dB", ([-20, -12, -3, 0] as [Float]).map { "\(MeterBar.color($0))" }.joined(separator: " "), "green yellow red red")
+        // The input safety offset menu on a USB 2 controller, where the driver chooses 6 ms: the same before a stream has judged
+        // the early read (0) as after (3), and after a setting of 2 ms.
+        func menu(_ setting: Int, _ early: UInt32) -> String {
+            let i = BoxState.InputHealth(safetyUs: setting, safetyAutoUs: 6000, earlyRead: early, hubs: 0, dropouts: 0, lost: 0, lostAt: nil)
+            return PanelView.safetyChoices(i).map { PanelView.ms($0) + PanelView.safetyNote($0, i) }.joined(separator: ", ")
+        }
+        let ehci = "0.5 ms (not recommended), 1 ms (not recommended), 1.5 ms (not recommended), 2 ms (not recommended), 3 ms (not recommended), 4 ms (not recommended), 6 ms (default), 8 ms"
+        check("the offsets offered on a USB 2 controller, not judged yet", menu(6000, 0), ehci)
+        check("  once a stream has judged it", menu(6000, 3), ehci)
+        check("  after a setting of 2 ms", menu(2000, 0), ehci)
+        let older = BoxState.InputHealth(safetyUs: 1500, safetyAutoUs: 0, earlyRead: 1, hubs: 1, dropouts: 0, lost: 0, lostAt: nil)
+        check("from a driver too old to say: 1.5 ms is the default", PanelView.safetyNote(1500, older), " (default)")
+        print("controlpaneltest: \(failed == 0 ? "PASS" : "FAIL")"); exit(failed == 0 ? 0 : 1)
+    }
+    /// The window's content, drawn into a PNG without showing it.
+    @MainActor static func picture(power: Bool, to path: String) {
+        Standin.plug(power: power)
+        let model = PanelModel(); wait(0.3)
+        model.meters.levels = [-60, -60, -6, -9, -60, -60, -60, -60, -2, -14, -60, -60]   // the meters, as with a track playing on the left deck
+        let view = NSHostingView(rootView: PanelView(model: model).background(Color(nsColor: .windowBackgroundColor)))
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: view.fittingSize), styleMask: [.titled], backing: .buffered, defer: false)
+        window.title = "SL 3 Control Panel"; window.contentView = view; window.setContentSize(view.fittingSize); view.layoutSubtreeIfNeeded(); wait(1)
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(1) }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        guard let png = rep.representation(using: .png, properties: [:]), (try? png.write(to: URL(fileURLWithPath: path))) != nil else { exit(1) }
+        print("wrote \(path)")
+    }
+}

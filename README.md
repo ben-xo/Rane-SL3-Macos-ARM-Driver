@@ -5,10 +5,6 @@
   <em>Original idea & project by <strong>pepelee (PPLEE)</strong> — <a href="https://www.instagram.com/pepeleedj/">@pepeleedj</a> &nbsp;|&nbsp; Ultra-low-latency audio engine & CoreAudio architecture with <strong>Ben XO</strong> (<a href="https://github.com/ben-xo">@ben-xo</a>)</em>
 </p>
 
-> **Needs macOS 26 (Tahoe) or later for now.** On macOS 12 to 15, the driver installs but can't play or record audio. We're working on a fix.
-
-> **Por ahora necesita macOS 26 (Tahoe) o posterior.** En macOS 12 a 15, el driver se instala, pero no puede reproducir ni grabar audio. Estamos trabajando en una solución.
-
 <p align="center">
   <a href="https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/releases/latest/download/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip"><strong>⬇️ DOWNLOAD INSTALLER (.ZIP)</strong></a>
   &nbsp;|&nbsp;
@@ -29,7 +25,7 @@ When Apple transitioned to **Apple Silicon (M1 / M2 / M3 / M4)** and modern macO
 **This project brings the Rane SL3 back to life on all Apple Silicon Macs (M1, M2, M3, M4 — Base, Pro, Max, Ultra) and modern macOS (Monterey, Ventura, Sonoma, Sequoia, and newer):**
 
 * ✅ **Works natively with Serato DJ Pro 2.5.5.** Serato DJ Pro 2.5.5 is the last official version to support the SL 3. It unlocks DVS `ABS` / `REL` / `INT` modes and `THRU` control.
-* ✅ **NO SIP Disable Required. No restart needed.** Runs 100% in user space via Apple's modern `AudioServerPlugIn` (CoreAudio HAL) and `IOUSBHost` frameworks, plus a custom Universal `Sl3Api.framework` user-space bridge.
+* ✅ **NO SIP Disable Required. No restart needed, except on an Intel Mac that had Rane's original driver loaded.** Runs 100% in user space via Apple's modern `AudioServerPlugIn` (CoreAudio HAL) and `IOUSBHost` frameworks, plus a custom Universal `Sl3Api.framework` user-space bridge.
 * ✅ **Includes the SL 3 Control Panel app** (in Applications, macOS 12+) and a terminal control utility (`sl3panel`) to show each deck's **Phono / Line** switch (one per deck on the SL 3), toggle **Thru** per deck, set the **phono sensitivity**, and change sample rates (**44.1 kHz / 48 kHz**; 48 kHz by default, as Serato uses it).
 * ✅ **Works as a 6-In / 6-Out (24-bit) CoreAudio Soundcard** in **Mixxx, Traktor, Ableton Live, Rekordbox, Logic Pro**, and system-wide macOS audio: channels 1–2 Aux, 3–4 Left deck, 5–6 Right deck.
 * ✅ **Low-latency DVS engine, shared with the Rane SL 2 driver:** deep-scheduled late-write playback and early-read capture (`docs/SL3-AUDIO-ENGINE.md`). On the SL 3 it measures an 8.5 ms DVS round trip at Serato's 1 ms (48-frame) buffer at 48 kHz.
@@ -46,7 +42,7 @@ When Apple transitioned to **Apple Silicon (M1 / M2 / M3 / M4)** and modern macO
    ```
 3. Open the **`Rane-SL3-Installer`** folder: `README.txt` says which command to run. Double-click **`Install.command`** (or **`RaneSL3-macOS-Universal.pkg`**). If macOS blocks it, `README.txt`'s "IF MACOS BLOCKS IT" gives the steps.
 4. Approve it when macOS asks (with your Mac's password or Touch ID).
-5. **Done!** The audio engine (coreaudiod) restarts by itself. No restart needed. Plug in your Rane SL3 via USB!
+5. **Done!** The audio engine (coreaudiod) restarts by itself. No restart needed, except on an Intel Mac that had Rane's original driver loaded. Plug in your Rane SL3 via USB!
 
 > ℹ️ **Tested on two SL 3s so far.** One on firmware 2.31, then 2.50, and one on 2.50, on two Apple Silicon Macs. If you
 > have an SL 3, the test kit in the download (`Test-Kit.command`) checks it (not yet timed on this model): see
@@ -84,7 +80,7 @@ Con la llegada de los procesadores **Apple Silicon (M1 / M2 / M3 / M4)** y los n
 **Este driver devuelve a la vida tu Rane SL3 en cualquier Mac moderno (M1, M2, M3, M4 y variantes Pro, Max, Ultra):**
 
 * ✅ **Funciona nativamente con Serato DJ Pro 2.5.5.** Serato DJ Pro 2.5.5 es la última versión oficial compatible con la SL 3. Activa los modos DVS `ABS` / `REL` / `INT` y `THRU`.
-* ✅ **SIN desactivar la seguridad del Mac (SIP). No hace falta reiniciar el Mac.** Todo funciona en espacio de usuario mediante un plugin HAL de CoreAudio (`SL3Device.driver` sobre `IOUSBHost`) junto con un puente nativo Universal (`Sl3Api.framework`).
+* ✅ **SIN desactivar la seguridad del Mac (SIP). No hace falta reiniciar el Mac, salvo en un Mac Intel que tuviera cargado el driver original de Rane.** Todo funciona en espacio de usuario mediante un plugin HAL de CoreAudio (`SL3Device.driver` sobre `IOUSBHost`) junto con un puente nativo Universal (`Sl3Api.framework`).
 * ✅ **Incluye la app SL 3 Control Panel** (en Aplicaciones, macOS 12+) y la utilidad de control (`Español/Panel-de-Control.command` / `sl3panel`) para ver el selector **Phono / Line** de cada plato, activar/desactivar **Thru** por plato, ajustar la **sensibilidad phono** y elegir entre **44.1 kHz y 48 kHz** (48 kHz por defecto).
 * ✅ **Funciona como tarjeta de sonido de 6 Entradas y 6 Salidas (24-bit)** en **Ableton Live, Traktor, Mixxx, Rekordbox, Logic Pro** y el audio general de macOS.
 * ✅ **Motor de audio de baja latencia, compartido con el driver de la Rane SL 2** (escritura tardía y lectura anticipada de la captura; en la SL 3 mide 8.5 ms de ida y vuelta DVS con el búfer de Serato de 48 frames a 48 kHz).
@@ -94,7 +90,7 @@ Con la llegada de los procesadores **Apple Silicon (M1 / M2 / M3 / M4)** y los n
 
 ### 🚀 Instalación Paso a Paso
 
-Tienes dos formas de instalarlo, y ambas instalan exactamente lo mismo. **No hace falta reiniciar el Mac.**
+Tienes dos formas de instalarlo, y ambas instalan exactamente lo mismo. **No hace falta reiniciar el Mac, salvo en un Mac Intel que tuviera cargado el driver original de Rane.**
 
 1. [**Descarga `Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip`**](https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/releases/latest/download/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip) y descomprímelo.
 2. Si macOS bloquea los archivos descargados de Internet, abre la app Terminal y escribe: `xattr -cr ` (con un espacio al final), arrastra la carpeta descomprimida dentro de la Terminal y pulsa **Retorno**:

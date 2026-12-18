@@ -23,6 +23,7 @@
 #import <CoreAudio/CoreAudio.h>
 #import <IOKit/IOKitLib.h>
 #import <IOKit/usb/IOUSBLib.h>
+#import <IOKit/usb/IOUSBHostFamilyDefinitions.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <os/log.h>
@@ -33,6 +34,7 @@
 #define kSL3PropHIDCommand  'sl3h'
 #define kSL3PropStatus      'sl3s'
 #define kSL3PropUnsolQueue  'sl3q'
+#define kSL3PropAppDecks    'sl3d'
 
 enum {
     SL3_OK          = 0,
@@ -189,7 +191,7 @@ static bool box_connected(void) {
 
 /* A box with the SL 3's vendor and product IDs is in the USB registry. */
 static bool in_usb_registry(void) {
-    CFMutableDictionaryRef m = IOServiceMatching(kIOUSBDeviceClassName);
+    CFMutableDictionaryRef m = IOServiceMatching(kIOUSBHostDeviceClassName);   /* the entry the driver opens (find_sl3_service) */
     if (!m) return false;
     int v = VID, p = PID;
     CFNumberRef vn = CFNumberCreate(NULL, kCFNumberIntType, &v);
@@ -477,11 +479,31 @@ EXPORT int sl3_get_status(void *h, uint8_t *status) {
     return RET(SL3_OK);
 }
 
+/* Inside Serato DJ Pro, ask the driver for the decks as Serato left them, before Serato reads them from the box: Serato
+   counts on the box having kept them, and this driver puts them on thru in between (g_decks_set in plugin/SL3Device.m).
+   By the app's identifier, as Rane's control panel reads the same bytes, and opening a control panel must not take the
+   turntables off thru. With a driver that doesn't know the property, nothing happens. */
+static void ask_for_decks(void) {
+    CFStringRef app = CFBundleGetIdentifier(CFBundleGetMainBundle());
+    if (!app || !CFEqual(app, CFSTR("com.serato.seratodj"))) return;
+    AudioObjectID dev = ready_hal_device();   /* as the question that follows does: the box may just have been plugged in */
+    if (dev == kAudioObjectUnknown) return;
+    int one = 1;
+    CFNumberRef n = CFNumberCreate(NULL, kCFNumberIntType, &one);
+    AudioObjectPropertyAddress a = { kSL3PropAppDecks, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
+    OSStatus st = AudioObjectSetPropertyData(dev, &a, 0, NULL, sizeof n, &n);
+    TRACE(" -> %d", (int)st);
+    CFRelease(n);
+}
+
 /* The 22-byte audio control block (0x32): bytes offset..offset+len-1 of it. See docs/SL3-COMMANDS.md
    for what the bytes are; Serato reads a deck's output source (8 aux, 14 left, 20 right). */
 EXPORT int sl3_get_audio_controls(void *h, int offset, uint8_t *buf, int len) {
     if (!handle_ok(h) || !buf || len <= 0 || offset < 0 || offset > SL3_CONTROLS_LEN - 1 || offset + len > SL3_CONTROLS_LEN)
         return RET(SL3_ERR_BAD_ARG);
+    /* Serato reads each deck's output source, one byte at 8, 14 or 20: its decks come back first. */
+    for (int at = 8; at <= 20; at += 6)
+        if (offset <= at && at < offset + len) { ask_for_decks(); break; }
     uint8_t r[HID_REPORT_LEN];
     int e = send_hid_cmd(SL3_CMD_GET_CONTROLS, NULL, 0, r);
     if (e) return RET(e);

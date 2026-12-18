@@ -33,6 +33,8 @@ sudo rm -rf "/Applications/SL 3 Control Panel.app"
 sudo rm -rf "/Library/PreferencePanes/SL 3 Audio Control Panel.prefPane"   # installed by earlier versions
 sudo rm -rf "/Library/Extensions/Sl3Driver.10.9.kext"
 sudo rm -f "/usr/local/bin/sl3panel" "/usr/local/bin/sl3dump" "/usr/local/bin/sl3flash"
+# macOS's record that the package is installed, so nothing that asks macOS still finds it there.
+sudo pkgutil --forget com.pepelee.ranesl3.driver >/dev/null 2>&1 || true
 sudo launchctl kickstart -kp system/com.apple.audio.coreaudiod >/dev/null 2>&1 || sudo killall coreaudiod >/dev/null 2>&1 || true
 # AirPlayXPCHelper with it: one that was running before can loop re-registering with the new coreaudiod, keeping
 # coreaudiod busy and every app that uses audio slow. launchd starts it again; it ignores SIGTERM.

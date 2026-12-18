@@ -14,7 +14,7 @@ tones.
 |---|---|---|
 | Does it work on your Mac, your macOS and your USB ports and hubs? | Tested on two SL 3s so far, on two Macs | everyone |
 | Does audio come out of the SL 3? | The basics, on a box other than ours | everyone |
-| Is the SL 3's power supply plugged in, and what does the box report for it ("Ext. Power")? | The box powers up with its decks on thru or on USB by it. Two boxes with no power supply connected reported 0, and one of them 1 with it plugged in | everyone |
+| Is the SL 3's power supply plugged in, and what does the box report for it ("Ext. Power")? | The box powers up with its decks on thru or on USB by it. Two boxes with no power supply connected reported none, and one of them reported it when it was plugged in | everyone |
 | Which firmware does your SL 3 run? | Boxes run 2.31 or 2.50 that we know of | everyone (automatic) |
 | Does Serato DJ Pro 2.5.5 play through the SL 3 without the driver missing any capture? | Now and then a millisecond goes missing, and we don't yet know why | Serato DJ Pro 2.5.5 users |
 | Was the installer in your Mac's language? | It was on two Macs so far, one in Spanish and one in English | everyone |
@@ -33,7 +33,7 @@ You need:
 - the SL 3, connected to the Mac by USB, with its decks cabled to your DJ mixer as you use them;
 - the driver installed from the download (`Install.command`, or `Español/Instalar.command`), version 1.4.4 or later;
 - headphones or speakers on the mixer, turned down;
-- Serato DJ Pro 2.5.5, only if you use it. The kit never opens or closes it.
+- Serato DJ Pro 2.5.5, only if you use it. The kit opens it for that step, and never closes it.
 
 ## 3. Running the test kit
 
@@ -57,7 +57,7 @@ If you close the window or press Control-C, the kit stops and still writes the z
 | Automatic checks | Lines starting `DONE`: your Mac, the driver, the SL 3's firmware and USB link, its state, then 10 seconds of silence played through the driver | All `DONE`. A `FAIL` line says what went wrong |
 | The tone | The kit plays a quiet tone on the SL 3's **LEFT (3-4)** output. Turn that mixer channel all the way down, then up a little. Type **y** if you hear it, **n** if not | You hear a steady tone |
 | Power supply | Type **y** or **n**: is the SL 3's power supply plugged in? | Either |
-| Serato (only if Serato DJ Pro 2.5.5 is installed) | Open Serato DJ Pro 2.5.5, if it isn't open, and play a track through the SL 3: type **y** when it's playing. Let it play for a few minutes, as you would in a set, then type **y** again | Serato plays on as usual: the kit reads what the driver logged |
+| Serato (only if Serato DJ Pro 2.5.5 is installed) | Quit Serato if it's open; the kit then opens version 2.5.5. When its decks appear, type what each shows, left then right: **REL**, **ABS**, **INT** or **THRU**. Then play any track for about a minute, and type **y** if it played cleanly, **n** if not. Last, what Deck 3 (AUX) showed when Serato opened | The decks: each as you left it. The track: plays cleanly |
 | The installer | Type **y** or **n**: was the installer's window in your Mac's language? | Yes |
 
 The SL 3 has no THRU lamps. If you want to see a deck's thru, listen at the mixer, look at Serato's deck, or
@@ -82,7 +82,8 @@ The zip holds:
   macOS, and the Mac's model;
 - `steps.txt` and `timings.txt`: how long each step took, and the whole run and the steps for you;
 - the diagnostic: which of the driver's and Rane's files are installed, the SL 3's USB details, `sl3panel`'s
-  status, Serato DJ Pro's version, the driver's log during the run, and how long the diagnostic took.
+  status, the USB hubs between it and the Mac (by their IDs), the process that runs the driver, Serato DJ Pro's
+  version, the driver's log and that process's errors during the run, and how long the diagnostic took.
 
 It never holds your name, your Mac's name, its serial number, anything from your home folder (a path there
 becomes `~`), the SL 3's serial number (only "SL3.01.00", which every SL 3 has, or "other"), other devices'
@@ -101,8 +102,8 @@ names, or network details. Read the files before you attach them: they are plain
 - An answer becomes a [measured] fact where the question's "Used in" column says, with the configuration from
   the summary, and the question moves to "Answered" there. One tester's answer settles a question about their
   box; "every box" questions (USB-03, FW-01) need several.
-- BOX-01 pairs the tester's answer about the power supply with the box's "Ext. Power": 1 with the supply
-  plugged in and 0 without says PD4 is the supply's sense, as the firmware suggests.
+- BOX-01 pairs the tester's answer about the power supply with the box's "Ext. Power": yes with the supply
+  plugged in and no without (1 and 0 from `sl3panel` 1.4.4 and earlier) says PD4 is the supply's sense, as the firmware suggests.
 - SERATO-01: the capture gaps are the driver's "ms not captured" lines while Serato played, with the time it
   played. A box on firmware 2.31 shows in `auto.status`: its own log lines are in the diagnostic.
 - The stream and the tone need the driver and `sl3panel` of 1.4.4 or later (`sl3panel stream`): with an older
@@ -122,9 +123,9 @@ names, or network details. Read the files before you attach them: they are plain
   Spanish names ("Ajustes del Sistema", "Privacidad y seguridad", "Abrir igualmente") are [inferred] until a
   person has seen them, so `LEEME.txt` names no dialog button but "Abrir igualmente". `README.txt` ("IF MACOS
   BLOCKS IT"), `LEEME.txt` ("SI MACOS LO BLOQUEA") and the release notes give the steps.
-- Timings, from real runs only. The whole kit is not yet timed on this model. The diagnostic took about 1 s on
-  a Mac with no SL 3 attached (4 Dec 2026, the download's `Diagnostic-Capture.command`); with one
-  attached, 1.43 s (9 Dec 2026, as the kit runs it: driver and kit 1.4.4, macOS 27.0.1).
+- Timings, from real runs only. The whole kit is not yet timed on this model. The diagnostic took 8.1 s with
+  no SL 3 attached and a day of test runs in the log (16 Dec 2026, `tools/kit/sl3diag.sh --stdout`); with one
+  attached, not yet timed since it covers a day.
   The kit's own fixed parts: the silent stream is 10 s, as `sl3panel stream` is told.
 - The kit's design is `docs/TEST-DESIGN.md`'s: automatic checks first, prompts that lead with the instruction,
   generous waits, SKIP for a step nobody did, results printed as they come, and one zip.
