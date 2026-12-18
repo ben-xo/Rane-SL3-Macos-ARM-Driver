@@ -229,6 +229,7 @@ enum ControlPanelTest {
         check("a meter at -1 dB, at 30, 120, 150, 188 and 199 pixels", meterPicture(-1, at: [30, 120, 150, 188, 199]),
               "green green yellow red track")
         check("  and at -20 dB, at 30, 80, 110 and 150", meterPicture(-20, at: [30, 80, 110, 150]), "green green track track")
+        check("  and silent (the floor), at 0, 1 and 100", meterPicture(MeterModel.meterFloorDb, at: [0, 1, 100]), "track track track")
         check("meter widths at -64, -40, -32, -18.75, -12, -3 and 0 dB (the volume slider's curve)",
               ([-64, -40, -32, -18.75, -12, -3, 0] as [Float]).map { String(format: "%.2f", MeterBar.fraction($0)) }.joined(separator: " "),
               "0.00 0.14 0.25 0.50 0.66 0.91 1.00")
