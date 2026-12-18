@@ -44,7 +44,7 @@ REPO=pepeleedj/Rane-SL3-Macos-ARM-Driver
 PKG_ID=com.pepelee.ranesl3.driver
 PKG_FILE=RaneSL3-macOS-Universal.pkg
 ZIP_TOP=Rane-SL3-Installer
-ZIP_FILE=$ZIP_TOP-Mac-M1-M2-M3-M4.zip
+ZIP_FILE=$ZIP_TOP-macOS-Universal.zip
 # ============================================================================================================
 
 # The names that follow from the block, the same for every driver.
