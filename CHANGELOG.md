@@ -4,6 +4,9 @@ All notable changes to the Rane SL3 macOS ARM Driver project are documented in t
 
 ## [Unreleased]
 
+### Fixed
+- The SL 3 Control Panel's level meters are green up to -12 dB, yellow up to -3 dB and red above, each part in its own colour, as in 1.4.4; in 1.5.0 the whole bar took the colour of its level.
+
 ## [1.5.0] — 2026-12-18
 
 ### Added
