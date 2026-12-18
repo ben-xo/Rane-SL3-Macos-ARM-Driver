@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/releases/latest/download/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip"><strong>⬇️ DOWNLOAD INSTALLER (.ZIP)</strong></a>
+  <a href="https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/releases/latest/download/Rane-SL3-Installer-macOS-Universal.zip"><strong>⬇️ DOWNLOAD INSTALLER (.ZIP)</strong></a>
   &nbsp;|&nbsp;
   <a href="https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/releases/latest/download/RaneSL3-macOS-Universal.pkg"><strong>📦 DOWNLOAD .PKG DIRECTLY</strong></a>
   &nbsp;|&nbsp;
@@ -35,7 +35,7 @@ When Apple transitioned to **Apple Silicon (M1 / M2 / M3 / M4)** and modern macO
 
 ### 🚀 Quick Installation (1-Click)
 
-1. [**Download `Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip`**](https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/releases/latest/download/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip) and unzip it on your Mac.
+1. [**Download `Rane-SL3-Installer-macOS-Universal.zip`**](https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/releases/latest/download/Rane-SL3-Installer-macOS-Universal.zip) and unzip it on your Mac.
 2. Open Terminal and clear macOS Gatekeeper quarantine on the downloaded folder (type `xattr -cr ` with a space at the end, drag the unzipped folder into Terminal, and press **Return**):
    ```bash
    xattr -cr ~/Downloads/Rane-SL3-Installer
@@ -92,7 +92,7 @@ Con la llegada de los procesadores **Apple Silicon (M1 / M2 / M3 / M4)** y los n
 
 Tienes dos formas de instalarlo, y ambas instalan exactamente lo mismo. **No hace falta reiniciar el Mac, salvo en un Mac Intel que tuviera cargado el driver original de Rane.**
 
-1. [**Descarga `Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip`**](https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/releases/latest/download/Rane-SL3-Installer-Mac-M1-M2-M3-M4.zip) y descomprímelo.
+1. [**Descarga `Rane-SL3-Installer-macOS-Universal.zip`**](https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/releases/latest/download/Rane-SL3-Installer-macOS-Universal.zip) y descomprímelo.
 2. Si macOS bloquea los archivos descargados de Internet, abre la app Terminal y escribe: `xattr -cr ` (con un espacio al final), arrastra la carpeta descomprimida dentro de la Terminal y pulsa **Retorno**:
    ```bash
    xattr -cr ~/Downloads/Rane-SL3-Installer
