@@ -48,9 +48,8 @@ When Apple transitioned to **Apple Silicon (M1 / M2 / M3 / M4)** and modern macO
 4. Approve it when macOS asks (with your Mac's password or Touch ID).
 5. **Done!** The audio engine (coreaudiod) restarts by itself. No restart needed, except on an Intel Mac that had Rane's original driver loaded. Plug in your Rane SL3 via USB!
 
-To help test the driver, run the test kit in the download (`Test-Kit.command`): see `docs/COMMUNITY-TESTING.md`. For when
-something's wrong, `Diagnostic-Capture.command` asks no questions and leaves one text file on your Desktop to attach to a
-Bug report.
+> ℹ️ **To help test it:** if you have an SL 3, run the test kit in the download (`Test-Kit.command`): see `docs/COMMUNITY-TESTING.md`.
+> If something's wrong, run `Diagnostic-Capture.command`: no questions, one text file on your Desktop to attach to a Bug report.
 
 Working on the code: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -95,8 +94,8 @@ Tienes dos formas de instalarlo, y ambas instalan exactamente lo mismo. **No hac
 * Instala **Serato DJ Pro 2.5.5**. Serato DJ Pro 2.5.5 es la última versión oficial compatible con la SL 3.
 * Conecta tu Rane SL3 por USB y abre Serato DJ Pro 2.5.5: detectará la tarjeta al instante y activará los dos platos con control por vinilo/CDJ (DVS).
 
-Para ayudar a probar el driver, ejecuta el kit de pruebas de la descarga (`Español/Pruebas.command`): mira
-`docs/COMMUNITY-TESTING.md`.
+> ℹ️ **Para ayudar a probarlo:** si tienes una SL 3, ejecuta el kit de pruebas de la descarga (`Español/Pruebas.command`): mira
+> `docs/COMMUNITY-TESTING.md`.
 
 #### Canales de Audio (6 Entradas / 6 Salidas a 24-bit, 44.1 / 48 kHz)
 * **Canales 1–2:** Aux (Entrada / Salida Auxiliar)
