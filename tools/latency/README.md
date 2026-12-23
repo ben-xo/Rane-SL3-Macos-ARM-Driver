@@ -122,6 +122,15 @@ On an SL 3 (firmware 2.31), 128-frame buffer:
 - `rtlat "SL 3" 3 3 20 48` (Serato's 48 frames at 48 kHz): "DVS round trip est. 8.5 ms".
 - `dptest.sh 30` (debug build): "0 glitches" idle and loaded, `memload`'s GB/s for the loaded run, then PASS.
 - `DBG capture packet sizes`: 5 and 6 frames at 44.1 kHz; at 48 kHz 6, with about 0.5% of 5s and 7s.
+- The fault hooks (debug build). The sizes of the gaps are the SL 2's [measured on an SL 2]; on an SL 3, hwtest's
+  "fault hook" tests check only that the stall's gap is logged, that playback stays matched to capture after the
+  errored packets, and that the stream carries on.
+  - `sl3dbg stall 300` during a `sinetest`: one gap, shorter than the stall (the one-millisecond capture transfers
+    already queued keep receiving audio, so only the rest is lost: 256 of them, about 50 ms lost for a 300 ms stall),
+    the driver logs "Capture: N ms not captured", and the stream carries on.
+  - `sl3dbg stall 150`: no gap (on USB 2, with no early read, the input reaches the HAL late, as silence).
+    `sl3dbg stall 20`: no gap (the early capture read covers it).
+  - `sl3dbg errpkts 20`: a gap of about 3 ms, sent − captured within ±2.
 
 The SL 2 driver (the same engine) at 44.1 kHz, for comparison:
 
@@ -132,9 +141,3 @@ The SL 2 driver (the same engine) at 44.1 kHz, for comparison:
 - The debug build's `DBG dp` counters (`logq.sh`): late 0, unscheduled flat after start-up, enqueue refused
   0, resyncs 0, sent − captured within ±2, rewritten samples 0. Its `DBG early read` lines: completion
   found 0 different, SILENCE (not captured yet) 0, least margin above 0.5 ms.
-- `sl3dbg stall 300` during a `sinetest`: one gap, shorter than the stall (the one-millisecond capture transfers
-  already queued keep receiving audio, so only the rest is lost: 256 of them, about 50 ms lost for a 300 ms stall), the
-  driver logs "Capture: N ms not captured", and the stream carries on. `sl3dbg stall 150`: no gap (on USB 2, with no early
-  read, the input reaches the HAL late, as silence). `sl3dbg stall 20`: no gap (the
-  early capture read covers it). `sl3dbg errpkts 20`: a gap of about 3 ms, sent − captured within ±2.
-
