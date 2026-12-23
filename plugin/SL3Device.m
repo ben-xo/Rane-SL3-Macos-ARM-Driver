@@ -2385,9 +2385,9 @@ static void usb_stop_streaming(bool box_attached) {
 }
 
 /* The box's own part of closing it, and of finding it: what the code shared with the other SL drivers below calls.
-   usb_forget_box: what is reset when the box is closed (the device's registry entry; no bootstrap loader can still
-   be running). svc_is_loader: the USB device is the box with no firmware running (no strings in its descriptors).
-   device_list_told: after the HAL is told the device list changed (nothing to note on the SL 3). */
+   usb_forget_box: what is reset when the box is closed, before it is marked disconnected (the device's registry entry,
+   which on_usb_removed compares, first; no bootstrap loader can still be running). svc_is_loader: the USB device is
+   the box with no firmware running (no strings in its descriptors). device_list_told: after the HAL is told the device list changed (nothing to note on the SL 3). */
 static void usb_forget_box(void) { atomic_store(&g_dev_regid, 0); atomic_store(&g_bootstrap_open, false); }
 static bool svc_is_loader(io_service_t s) { return !svc_has_firmware(s); }
 static void device_list_told(void) { }

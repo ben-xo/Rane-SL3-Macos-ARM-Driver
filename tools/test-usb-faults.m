@@ -11,6 +11,7 @@
 //   5. A report of the decks half set by the driver doesn't reach the clients.
 //   6. The input safety offset on a USB 2 (EHCI) controller: the driver's choice, and somebody's own.
 //   7. The USB clock from frame numbers: against the stand-in's own frames, whose start is known.
+//   8. A removal arriving while the box closes: the box's identity (g_dev_regid) is gone before it is marked disconnected.
 #import <Foundation/Foundation.h>
 #import <IOKit/IOKitLib.h>
 #import <IOUSBHost/IOUSBHost.h>
@@ -20,6 +21,11 @@ static int services;   // how many the next iterator has
 static io_service_t next_service(io_iterator_t i) { return services > 0 ? services--, (io_service_t)1 : IO_OBJECT_NULL; }
 #define IOIteratorNext next_service
 #define IOObjectRelease(o) ((void)(o))
+// Every atomic_store the driver makes is seen first (at_store), so the test can look at the moment between two of them.
+#include <stdatomic.h>
+static void at_store(const volatile void *obj, bool zero);
+#undef atomic_store
+#define atomic_store(obj, v) (at_store((const volatile void *)(obj), (v) == 0), atomic_store_explicit((obj), (v), memory_order_seq_cst))
 #include "SL3Device.m"
 #undef IOServiceMatching
 
@@ -136,6 +142,15 @@ static const AudioServerPlugInHostInterface host = { .PropertiesChanged = host_c
                                                      .DeleteFromStorage = host_delete, .RequestDeviceConfigurationChange = host_request };
 
 static int failed;
+// The moment the box is marked disconnected, while probing: a removal arriving then, on the hot-plug queue, takes the
+// removed device for the open one if g_dev_regid still names it (on_usb_removed).
+static bool probing;
+static int marked_down, identity_left;
+static void at_store(const volatile void *obj, bool zero) {
+    if (!probing || obj != (const volatile void *)&g_hw_connected || !zero) return;
+    marked_down++;
+    if (atomic_load(&g_dev_regid)) identity_left++;
+}
 static void check(bool ok, const char *what, const char *where) {
     printf("%s: %s%s%s\n", ok ? "PASS" : "FAIL", what, *where ? ": " : "", where);
     failed += !ok;
@@ -234,6 +249,21 @@ int main(void) { @autoreleasepool {
         check(done && all_unlocked() && nothing_held(), "  and the HID read it had queued completes after it, harmlessly", idle[i]);
         check(stream_runs(), "  and the next stream starts", "");
     }
+
+    // A removal arriving while the box closes, by an unplug and after a fault: its identity is gone before it is marked
+    // disconnected, so on_usb_removed can't take a device for the one closing.
+    throw_at = "";
+    plug_in();
+    probing = true; marked_down = identity_left = 0;
+    pthread_mutex_lock(&g_mutex);
+    usb_ensure_hid();
+    usb_close_all();
+    pthread_mutex_unlock(&g_mutex);
+    plug_in();
+    usb_fault();
+    probing = false;
+    check(marked_down >= 2 && identity_left == 0, "a removal while the box closes can't be taken for it: its identity goes first", "");
+    check(stream_runs(), "  and the next stream starts", "");
 
     // A command to the box: that call alone fails.
     plug_in();
