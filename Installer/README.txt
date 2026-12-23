@@ -1,7 +1,9 @@
 ========================================================================
             RANE SL 3 MACOS DRIVER (APPLE SILICON AND INTEL)
               Original idea and project by: pepelee (PPLEE)
+                Co-authored and maintained with: Ben XO
             Instagram: @pepeleedj (instagram.com/pepeleedj/)
+                Instagram: @benxo (instagram.com/benxo/)
 ========================================================================
 
 En español: la carpeta Español tiene estas instrucciones (LEEME.txt) y
@@ -70,7 +72,7 @@ macOS 12 to 14: right-click the command -> Open, then Open.
 2. WHAT'S IN THIS FOLDER
 ------------------------
 - RaneSL3-macOS-Universal.pkg  -> The graphical macOS installer, with
-                                  pepelee's (@pepeleedj) logo and credits.
+                                  pepelee's (@pepeleedj) logo and the credits.
                                   It installs the CoreAudio driver, the
                                   Sl3Api.framework library for Serato DJ
                                   Pro 2.5.5, the SL 3 Control Panel app and
@@ -190,6 +192,8 @@ one text file on your Desktop to attach to a Bug report. Neither keeps
 names, serial numbers or personal files.
 
 ========================================================================
-  Credits: original idea and project by pepelee (PPLEE)
+  Credits: original idea and project by pepelee (PPLEE); co-authored and
+  maintained with Ben XO
   Instagram: https://www.instagram.com/pepeleedj/ (@pepeleedj)
+  Instagram: https://www.instagram.com/benxo/ (@benxo)
 ========================================================================
