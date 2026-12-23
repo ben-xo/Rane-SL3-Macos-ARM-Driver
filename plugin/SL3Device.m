@@ -157,9 +157,11 @@ static os_log_t g_log;
 #ifndef SL3_DEBUG
 #define SL3_DEBUG 0
 #endif
-/* The engine files (plugin/engine/) test ENGINE_DEBUG: the same switch, under a name every Rane driver defines. */
+/* The same switch under a name every Rane driver defines, which the engine (plugin/engine/ and the code that is the
+   same in the four drivers) tests; and the driver's reverse-DNS name, for its log subsystem and queue labels. */
 #define ENGINE_DEBUG SL3_DEBUG
-#if SL3_DEBUG
+#define DRIVER_ID "com.rane.sl3"
+#if ENGINE_DEBUG
 #define DBG_LOG(fmt, ...) LOG(fmt, ##__VA_ARGS__)
 #define DBG_DO(stmt)      do { stmt; } while (0)
 #else
@@ -167,7 +169,7 @@ static os_log_t g_log;
 #define DBG_DO(stmt)      do { } while (0)
 #endif
 
-#if SL3_DEBUG
+#if ENGINE_DEBUG
 /* Debug-only state. The counters and histograms describe one stream: dbg_reset clears them when
    it starts. The test hooks are set by the 'sl3h' debug commands (dbg_command). */
 static uint32_t dbg_capdelay_hist[24];   /* capture handler time - bus start of its frame: 0.5 ms bins from -2 ms */
@@ -1021,7 +1023,7 @@ static bool dp_gone(IOReturn st) {
            st == kIOReturnOffline;
 }
 
-#if SL3_DEBUG
+#if ENGINE_DEBUG
 /* Count a completed playback transfer's packets (its handler, on g_q), and those whose status isn't success.
    Nothing else in the driver shows one that the controller didn't send: the transfer still completes, its slot is
    queued again as usual, and every other counter stays clean, while the box has no audio for that 125 us. So a
@@ -1051,7 +1053,7 @@ static void dp_submit(int slot, uint32_t gen) {
         if (g_dp_next_frame < now_f + DP_DRY_LEAD) {
             /* The schedule has (almost) run dry: under DP_DRY_LEAD frames ahead of the bus, after
                a completion stall of nearly DP_SLOTS ms (or repeated refusals). Re-anchor ahead. */
-#if SL3_DEBUG   /* how far the restart moves the content: frames the box got nothing for, and the positions passed over */
+#if ENGINE_DEBUG   /* how far the restart moves the content: frames the box got nothing for, and the positions passed over */
             uint64_t was_f = g_dp_next_frame, was_pos = g_dp_next_pos;
 #endif
             dp_anchor(now_f + DP_START_LEAD);
@@ -1133,7 +1135,7 @@ static void dp_submit(int slot, uint32_t gen) {
 static bool dp_alloc(void) {
     NSError *e = nil;
     g_dp_slots = DP_SLOTS;
-#if SL3_DEBUG   /* 0xFC: another depth, for an experiment */
+#if ENGINE_DEBUG   /* 0xFC: another depth, for an experiment */
     uint32_t pd = atomic_load(&dbg_play_depth);
     if (pd) { g_dp_slots = pd < DP_SLOTS ? (int)pd : DP_SLOTS; DBG_LOG("DBG playback depth %d (hook)", g_dp_slots); }
 #endif
@@ -1400,7 +1402,7 @@ static _Atomic uint64_t g_in_dropouts;            /* IO cycles in which some inp
 static _Atomic uint32_t g_in_lost;                /* gaps in capture filled with silence since the box connected: input that
                                                      never came, which a longer input safety offset can't help */
 static _Atomic int64_t  g_in_lost_at;             /* when the last one was (time()) */
-#if SL3_DEBUG
+#if ENGINE_DEBUG
 static _Atomic uint32_t dbg_er_restarts, dbg_er_refilled, dbg_er_cc_differs, dbg_er_errored;
 static _Atomic uint32_t dbg_er_by_kernel_count;   /* the template matched off a frame boundary: counted by completeCount */
 static _Atomic uint32_t dbg_er_left;              /* ... with no completeCount yet: left to the completion */
@@ -1468,7 +1470,7 @@ static inline int cap_written_bytes(const volatile uint8_t *p, const uint8_t *fi
 /* ReadInput (IO thread): place the packets that have arrived since the last completion (see "Early
    read"). No locks, no allocation, no IOKit calls. */
 static void cap_read_early(void) {
-#if SL3_DEBUG
+#if ENGINE_DEBUG
     if (atomic_load_explicit(&dbg_no_early, memory_order_relaxed)) return;   /* test hook 0xF5 */
 #endif
     if (atomic_load_explicit(&g_late_input, memory_order_relaxed)) return;   /* an EHCI controller: nothing to rely on */
@@ -1484,7 +1486,7 @@ static void cap_read_early(void) {
        from them (a new stream, the completions overtook us, or they placed frames differently). */
     uint64_t at = pfc & (CAP_MAP_N - 1);
     if (g_er_gen != gen || g_er_fc < pfc || g_er_at_fc[at] != pfc || g_er_at_pos[at] != ppos) {
-#if SL3_DEBUG
+#if ENGINE_DEBUG
         if (g_er_gen == gen && g_er_fc > pfc) atomic_fetch_add_explicit(&dbg_er_restarts, 1, memory_order_relaxed);
 #endif
         g_er_gen = gen; g_er_fc = pfc; g_er_k = 0; g_er_pos = ppos;
@@ -1605,7 +1607,7 @@ static void early_read_judge(void) {
 
 static void cap_submit(int idx, uint32_t gen);
 
-#if SL3_DEBUG
+#if ENGINE_DEBUG
 /* Log a capture packet that is errored, or not live audio (cap_bytes_live): where it came in the
    stream, its neighbours in its transfer, and how many frames had been captured before it. At most 8
    per stream. */
@@ -1625,7 +1627,7 @@ static void dbg_cap_odd_log(const IOUSBHostIsochronousTransaction *done, int k, 
 /* A capture transfer for USB frame fc completed: put its frames in the ring, keep the clock and the
    playback steering up to date, and queue the transfer again. */
 static void cap_complete(int idx, uint64_t fc, IOUSBHostIsochronousTransaction *done, uint32_t gen) {
-#if SL3_DEBUG
+#if ENGINE_DEBUG
     {   /* test hook 0xF3: hold g_q, as a stall in the USB stack's completion delivery would */
         uint32_t ms = atomic_exchange(&dbg_stall_ms, 0);
         if (ms) { DBG_LOG("DBG stalling the USB queue for %u ms", ms); usleep(ms * 1000); }
@@ -1634,10 +1636,10 @@ static void cap_complete(int idx, uint64_t fc, IOUSBHostIsochronousTransaction *
     /* Times below are bus times, from the USB frame clock (dp_ref_*): a completion's own
        timeStamp is when the stack processed it, which can be many ms after the bus. */
     if ((double)(mach_absolute_time() - g_dp_last_refresh) > 0.5 * ticks_per_ms()) dp_ref_refresh();
-#if SL3_DEBUG   /* for a refusal of the request this completion queues next: which frame finished, and how late it was handled */
+#if ENGINE_DEBUG   /* for a refusal of the request this completion queues next: which frame finished, and how late it was handled */
     dbg_cap_inflight--; dbg_cap_done_fc = fc; dbg_cap_done_late = dp_frame_at(mach_absolute_time()) - (double)fc;
 #endif
-#if SL3_DEBUG
+#if ENGINE_DEBUG
     {   /* when this handler runs, and the stack's completion stamp, relative to the bus
            start of the transfer's frame (the transfer covers [0, 1) ms of it) */
         double start = (double)usb_frame_time((double)fc);
@@ -1660,7 +1662,7 @@ static void cap_complete(int idx, uint64_t fc, IOUSBHostIsochronousTransaction *
        (on the SL 4 also one too long for the transfer: kIOReturnOverrun). None of it is live audio. */
     if (before == 0 && g_cap_start_left > 0) {
         g_cap_start_left--;
-#if SL3_DEBUG
+#if ENGINE_DEBUG
         if (!dbg_cap_fc0) dbg_cap_fc0 = fc;
         for (int k = 0; k < CAP_PKTS; k++)
             if (done[k].status != kIOReturnSuccess || !cap_bytes_live(done[k].completeCount))
@@ -1681,7 +1683,7 @@ static void cap_complete(int idx, uint64_t fc, IOUSBHostIsochronousTransaction *
     uint64_t ring_pos = g_cap_base + before;   /* timeline position of the next frame to write */
     uint64_t early_head = atomic_load_explicit(&g_cap_early_head, memory_order_acquire);   /* placed early below it */
     bool xfer_early = false, xfer_differs = false;   /* this transfer held early-placed frames; any different */
-    bool check_early = SL3_DEBUG || !atomic_load(&g_er_judged);   /* the same-frame check, until judged */
+    bool check_early = ENGINE_DEBUG || !atomic_load(&g_er_judged);   /* the same-frame check, until judged */
     uint64_t got = 0;                          /* frames placed by this completion, fill included */
     uint64_t missed = 0, filled = 0;           /* USB frames with no capture request before it, and the fill for them */
     uint64_t ts = 0;                           /* bus time of the first of them */
@@ -1709,7 +1711,7 @@ static void cap_complete(int idx, uint64_t fc, IOUSBHostIsochronousTransaction *
            the 126-byte packet): the box clocked a packet's worth of frames regardless. */
         bool bad = done[k].status != kIOReturnSuccess || done[k].completeCount > PKT_MAX ||
                    !cap_bytes_live(done[k].completeCount);
-#if SL3_DEBUG
+#if ENGINE_DEBUG
         if (!bad && dbg_take_err_pkt()) bad = true;   /* test hook 0xF4 */
 #endif
         if (!ts) ts = usb_frame_time((double)fc + k / 8.0);
@@ -1788,7 +1790,7 @@ static void cap_submit_for(int idx, uint32_t gen, uint64_t want) {
         if (want > now_f + DP_DRY_LEAD) f = want;
         else {
             if (g_cap_frame < now_f + DP_DRY_LEAD) g_cap_frame = now_f + DP_START_LEAD;
-#if SL3_DEBUG   /* lose input (0xF9): skip frames, which the next completion finds missed, as after a stall */
+#if ENGINE_DEBUG   /* lose input (0xF9): skip frames, which the next completion finds missed, as after a stall */
             uint32_t lose = atomic_exchange(&dbg_lose_ms, 0);
             if (lose) { DBG_LOG("DBG capture skips %u USB frames from frame %llu", lose, g_cap_frame); g_cap_frame += lose; }
 #endif
@@ -1921,7 +1923,7 @@ static io_service_t find_sl3_service(void) {
    docs/SL3-AUDIO-ENGINE.md. */
 static dispatch_queue_t usb_queue_create(void) {
     dispatch_queue_attr_t qa = dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0);
-    return dispatch_queue_create("com.rane.sl3.usb", qa);
+    return dispatch_queue_create(DRIVER_ID ".usb", qa);
 }
 
 /* Open the open device's interface with bInterfaceNumber ifnum, if it is there and nobody else holds
@@ -1936,7 +1938,7 @@ static IOUSBHostInterface *usb_open_interface(int ifnum, bool *there, NSString *
     IORegistryEntryGetChildIterator(g_dev.ioService, kIOServicePlane, &it);
     io_service_t ch;
     while ((ch = IOIteratorNext(it))) {
-        /* Only the modern interface entries, as for the device (find_sl3_service). */
+        /* Only the modern interface entries, as for the device itself. */
         if (!IOObjectConformsTo(ch, kIOUSBHostInterfaceClassName)) { IOObjectRelease(ch); continue; }
         CFNumberRef n = IORegistryEntryCreateCFProperty(ch, CFSTR("bInterfaceNumber"), kCFAllocatorDefault, 0);
         if (n) {
@@ -2115,7 +2117,7 @@ static void dp_release(void) {
 static bool cap_alloc(void) {
     NSError *e = nil;
     g_cap_nxf = CAP_NXF;
-#if SL3_DEBUG   /* 0xF0: another depth, for an experiment */
+#if ENGINE_DEBUG   /* 0xF0: another depth, for an experiment */
     uint32_t cd = atomic_load(&dbg_cap_depth);
     if (cd) { g_cap_nxf = cd < CAP_NXF ? (int)cd : CAP_NXF; DBG_LOG("DBG capture depth %d (hook)", g_cap_nxf); }
 #endif
@@ -2189,7 +2191,7 @@ static void usb_release_audio(void) {
         cap_release();
         g_cpipe = nil; g_ppipe = nil;
     });
-#if SL3_DEBUG
+#if ENGINE_DEBUG
     /* Transfers still queued now: time how long they take to complete (dbg_xf_done), or say at the next
        stream's start how many are left. The time is set before the count is read again, so the completion
        that brings it to 0 either finds the time or has already brought it to 0 here. */
@@ -2220,7 +2222,7 @@ static bool usb_open_all_do(void) {
     NSError *e = nil;
 
     /* Transfers the last stop left queued and still not completed. */
-#if SL3_DEBUG
+#if ENGINE_DEBUG
     uint64_t drain_t0 = atomic_exchange(&dbg_drain_t0, 0);
     if (drain_t0)
         LOG("DBG stop: still %d transfer(s) queued %.1f ms after the last release, at this stream's start",
@@ -2308,7 +2310,7 @@ static bool usb_open_all_do(void) {
     uint32_t gen = atomic_fetch_add(&g_stream_gen, 1) + 1;
     atomic_store(&g_io_running, true);
     uint64_t lead = 32;
-#if SL3_DEBUG   /* 0xF1: another lead, for an experiment */
+#if ENGINE_DEBUG   /* 0xF1: another lead, for an experiment */
     if (atomic_load(&dbg_cap_lead)) { lead = atomic_load(&dbg_cap_lead); DBG_LOG("DBG capture lead %llu frames (hook)", lead); }
     dbg_cap_inflight = 0; dbg_cap_done_fc = 0;
 #endif
@@ -2334,7 +2336,7 @@ static void usb_stop_streaming_do(bool box_attached) {
     if (!atomic_exchange(&g_io_running, false)) return;
     atomic_fetch_add(&g_stream_gen, 1);   /* completions and retries of this stream now do nothing */
     if (g_app_here) app_thru_note();   /* how Serato leaves its decks */
-#if SL3_DEBUG   /* this stream's results */
+#if ENGINE_DEBUG   /* this stream's results */
     if (g_dp_started)
         DBG_LOG("DBG dp result: written %u, late %u, unscheduled %u | enqueue refused %u, resyncs %u | "
             "sent-captured now %.1f, max %.1f frames | playback packets failed on USB %u of %u",
@@ -2437,7 +2439,7 @@ static void usb_close_all(void) {
    lists) only while a box is attached. A box in its bootloader keeps it published so clients can
    read boot_mode from the 'sl3s' status. */
 static _Atomic bool g_unlisted;   /* briefly out of the list, to be set up again (relist_device) */
-#if SL3_DEBUG
+#if ENGINE_DEBUG
 #define CFG_SAFETY 1   /* the configuration change action for a new input safety offset (a rate change's action is the rate) */
 #endif
 static bool device_published(void) {
@@ -2546,7 +2548,7 @@ static void app_decks(void) {
    queue. */
 static void relist_device(void) {
     if (atomic_load(&g_io_running) || !device_published()) return;
-#if SL3_DEBUG
+#if ENGINE_DEBUG
     /* On trial (sl3dbg cfgsafety 1): a configuration change instead, which keeps the device listed. Apple's
        AudioServerPlugIn.h names "changing the safety offset" among the changes that go through it, and says the
        HAL works out what changed after PerformDeviceConfigurationChange returns; whether it reads the offset
@@ -2802,7 +2804,7 @@ static void start_power_monitor(void) {
 /* Watch for the box being plugged in and unplugged, and handle one already attached. */
 static void start_hotplug_monitor(void) {
     /* A serial queue for hot-plug work, and an IOKit notification port that delivers onto it. */
-    dispatch_queue_t hq = g_hotplug_q = dispatch_queue_create("com.rane.sl3.hotplug", DISPATCH_QUEUE_SERIAL);
+    dispatch_queue_t hq = g_hotplug_q = dispatch_queue_create(DRIVER_ID ".hotplug", DISPATCH_QUEUE_SERIAL);
     g_notify_port = IONotificationPortCreate(kIOMainPortDefault);
     IONotificationPortSetDispatchQueue(g_notify_port, hq);
 
@@ -2856,7 +2858,7 @@ static ULONG SL3_AddRef(void *inDriver) { return ++g_ref_count; }
 static ULONG SL3_Release(void *inDriver) { return g_ref_count > 0 ? --g_ref_count : 0; }
 
 static OSStatus SL3_Initialize(AudioServerPlugInDriverRef inDriver, AudioServerPlugInHostRef inHost) {
-    g_log = os_log_create("com.rane.sl3", "HAL");
+    g_log = os_log_create(DRIVER_ID, "HAL");
     g_host = inHost;
     in_safety_load();
     rate_load();
@@ -2866,7 +2868,7 @@ static OSStatus SL3_Initialize(AudioServerPlugInDriverRef inDriver, AudioServerP
     clk_reset();
     start_hotplug_monitor();
     start_power_monitor();
-    LOG("SL3Device %{public}s (%{public}s) AudioServerPlugIn Initialized", SL3_VERSION, SL3_DEBUG ? "DEBUG" : "release");
+    LOG("SL3Device %{public}s (%{public}s) AudioServerPlugIn Initialized", SL3_VERSION, ENGINE_DEBUG ? "DEBUG" : "release");
     return kAudioHardwareNoError;
 }
 
@@ -2880,7 +2882,7 @@ static OSStatus SL3_RemoveDeviceClient(AudioServerPlugInDriverRef d, AudioObject
    must not change it any other way: the HAL would keep rendering at the cached rate into a box
    clocked at the new one. */
 static OSStatus SL3_PerformDeviceConfigurationChange(AudioServerPlugInDriverRef d, AudioObjectID id, UInt64 action, void *info) {
-#if SL3_DEBUG
+#if ENGINE_DEBUG
     /* A new input safety offset (relist_device, on trial): IO is stopped; the HAL reads what changed when this returns. */
     if (id == kObjDevice && action == CFG_SAFETY) {
         in_safety_apply();
@@ -3558,7 +3560,7 @@ static OSStatus get_property_data(AudioServerPlugInDriverRef d, AudioObjectID oi
                 g_st.cap_frames = atomic_load(&g_total_cap_frames);
                 g_st.play_frames = atomic_load(&g_total_play_frames);
                 g_st.boot_mode = atomic_load(&g_boot_mode) ? 1 : 0;
-                g_st.debug_build = SL3_DEBUG ? 1 : 0;
+                g_st.debug_build = ENGINE_DEBUG ? 1 : 0;
                 g_st.in_safety_us = (uint32_t)atomic_load(&g_in_safety_us);
                 g_st.early_read = atomic_load(&g_early_state);
                 g_st.hub_depth = atomic_load(&g_hub_depth);
@@ -3702,7 +3704,7 @@ static OSStatus SL3_GetPropertyData(AudioServerPlugInDriverRef d, AudioObjectID 
     return 0;
 }
 
-#if SL3_DEBUG
+#if ENGINE_DEBUG
 /* 'sl3h' debug commands: SL3_CMD_DBG_* (the enum at the top gives each one's arguments, from byte [5] onwards). */
 static OSStatus dbg_command(const uint8_t *c, CFIndex len) {
     /* Every command needs at least its first argument byte, [5]. */
@@ -3792,7 +3794,7 @@ static OSStatus SL3_SetPropertyData(AudioServerPlugInDriverRef d, AudioObjectID 
             /* Debug commands (SL3_CMD_DEBUG_FIRST and up) are handled by the driver, never sent to the box. */
             if (cd && CFGetTypeID(cd) == CFDataGetTypeID() && CFDataGetLength(cd) >= 1 &&
                 CFDataGetBytePtr(cd)[0] >= SL3_CMD_DEBUG_FIRST) {
-#if SL3_DEBUG
+#if ENGINE_DEBUG
                 return dbg_command(CFDataGetBytePtr(cd), CFDataGetLength(cd));
 #else
                 return kAudioHardwareIllegalOperationError;
@@ -3941,13 +3943,13 @@ static OSStatus SL3_DoIOOperation(AudioServerPlugInDriverRef d, AudioObjectID oi
         /* After the first capture: count what ReadInput asked for, and, once capture has caught up with it, the cycles it
            had to fill with silence because the frames weren't captured in time. */
         if (done_head) {
-            if (SL3_DEBUG || !atomic_load_explicit(&g_er_judged, memory_order_relaxed))
+            if (ENGINE_DEBUG || !atomic_load_explicit(&g_er_judged, memory_order_relaxed))
                 atomic_fetch_add_explicit(&g_rd_frames, frames, memory_order_relaxed);
             if (pos + frames <= head) atomic_store_explicit(&g_rd_served, true, memory_order_relaxed);
             else if (atomic_load_explicit(&g_rd_served, memory_order_relaxed))
                 atomic_fetch_add_explicit(&g_in_dropouts, 1, memory_order_relaxed);
         }
-#if SL3_DEBUG
+#if ENGINE_DEBUG
         if (done_head) {   /* how much the early read gave, and the margin */
             uint64_t end = pos + frames;
             if (end > done_head) {
@@ -3989,7 +3991,7 @@ static OSStatus SL3_DoIOOperation(AudioServerPlugInDriverRef d, AudioObjectID oi
            or this call sees the schedule switched off. */
         int writers = atomic_fetch_add_explicit(&g_dp_writers, 1, memory_order_seq_cst);
         if (atomic_load_explicit(&g_dp_active, memory_order_seq_cst)) {
-#if SL3_DEBUG
+#if ENGINE_DEBUG
             {   /* WriteMix calling pattern: with several clients the HAL calls it from more than one
                    IO thread, but never concurrently and never for a position already written (each
                    call carries the full mix; these counters check that), which is what lets

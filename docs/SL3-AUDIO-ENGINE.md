@@ -1264,7 +1264,7 @@ release package must be installed first) and restarts coreaudiod and the process
 `--api` also installs a built Sl3Api into `Sl3Api.framework`, saving the previous one, which
 `--restore-api` puts back.
 
-**Debug build.** `make plugin DEBUG=1` defines `SL3_DEBUG`, which compiles in the streaming diagnostics
+**Debug build.** `make plugin DEBUG=1` defines `SL3_DEBUG`, which the driver passes on as `ENGINE_DEBUG`, the switch its code tests, and which compiles in the streaming diagnostics
 (counters, the capture timing histogram, the WriteMix calling-pattern check) and the debug commands
 (`sl3dbg`). A plain `make plugin` builds none of it, refuses every debug command, and logs only: driver
 start, connect and disconnect, bootloader mode, opens that needed a retry, stream start and stop, sample-rate

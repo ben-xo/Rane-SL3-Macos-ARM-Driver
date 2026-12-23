@@ -170,7 +170,7 @@ the design:
   schedule), `usb_`, `hid_`, `dbg_`. Globals start with `g_`.
 - Name protocol values: `SL3_CMD_*`, `SL3_CTL_*`, `HID_REPORT_LEN` and friends, each with a comment <!-- per-device: the code prefix -->
   giving the request and reply layout. No bare command numbers in code.
-- Debug-only code goes behind `SL3_DEBUG` (`DBG_LOG`, `DBG_DO`, the `dbg_` block). The release build must <!-- per-device: the code prefix -->
+- Debug-only code goes behind `ENGINE_DEBUG` (`DBG_LOG`, `DBG_DO`, the `dbg_` block). The release build must
   stay quiet: log connect, disconnect, stream start and stop, rate changes (where the device has more than one
   rate), retries, refusals and errors, nothing per-cycle. The release build refuses debug commands (`0xF0` and above).
 - Code that is replaced is removed from the tip in its own commit, so it stays findable in history. Don't
