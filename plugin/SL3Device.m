@@ -96,6 +96,7 @@ enum {
     SL3_CMD_GET_OVERLOAD   = 0x35,   /* reply [5..10] six overload flags */
     SL3_CMD_REPORTS        = 0x36,   /* [5] non-zero: send unsolicited reports (cleared at every enumeration) */
     SL3_CMD_CHALLENGE      = 0x37,   /* [5..12] challenge -> reply [5..12] response */
+    SL3_CMD_PORT_STATUS    = 0x45,   /* the SL 2's and SL 4's USB ports: the SL 3 has none, and refuses it (0xFF) */
     SL3_REPORT_OVERLOAD    = 0x34,   /* the box's unsolicited reports: [1..3] 0, [4] report number, then: */
     SL3_REPORT_PHONO       = 0x38,   /*   [5..7] control bytes 0-2: the LINE/PHONO switches (1 = phono) */
     SL3_REPORT_THRU        = 0x39,   /*   [5..8] control bytes 8, 14, 20 (1 = USB, 0 = thru) and 21 */
@@ -148,6 +149,7 @@ enum {
 
 static os_log_t g_log;
 #define LOG(fmt, ...) os_log(g_log, "[SL3] " fmt, ##__VA_ARGS__)
+#define LOG_BOX(fmt, ...) LOG("Rane SL 3" fmt, ##__VA_ARGS__)   /* a line that starts with the box's name (fmt continues it) */
 #define LOG_ERR(fmt, ...) os_log_error(g_log, "[SL3] " fmt, ##__VA_ARGS__)
 
 /* Debug build (make plugin DEBUG=1): streaming diagnostics (counters, timing histograms, periodic
@@ -707,70 +709,25 @@ static bool hid_cmd(uint8_t cmd, const uint8_t *pl, size_t plen, uint8_t *reply_
     return accepted;
 }
 
-/* The open box isn't running its firmware, from its version: on the SL 3, Rane's firmware loader (2.25). The other way of
-   telling is svc_kind, from USB, before the box is opened. */
+/* What the driver reads from a box it has just opened, and turning its reports on (hw_read_version,
+   refresh_hw_status, reports_on), shared with the other drivers; under the names it uses for the commands. The SL 3
+   refuses 0x45 at once (its firmware answers any command it doesn't have with 0xFF), so its USB ports stay 0. */
+#define CMD_VERSION     SL3_CMD_VERSION
+#define CMD_PORT_SPEED  SL3_CMD_USB_STATE
+#define CMD_PORT_STATUS SL3_CMD_PORT_STATUS
+#define CMD_REPORTS     SL3_CMD_REPORTS
+#include "engine/hw-status.inc.m"
+
+/* The SL 3's own part of it. version_is_loader: Rane's firmware loader (the RAM-loaded EEPROM writer that sl3flash and
+   Rane's updater load into a box with no firmware) enumerates exactly like the running firmware and answers 2.25: that
+   box has no audio. The other way of telling a box isn't running its firmware is svc_kind, from USB, before it is
+   opened. box_read_state: the state the box's reports change, read once: the control bytes (LINE/PHONO switches, each
+   deck's output source) and the overload flags. */
 static bool version_is_loader(uint8_t maj, uint8_t min) { return (maj << 8 | min) == SL3_BOOTSTRAP_VERSION; }
-
-/* Firmware version via HID command 0x01, as Rane's Sl3Api reads it: reply[5] = major, reply[6] =
-   minor (02 32 = 2.50), a 32-bit build stamp at reply[7..10]. Rane's RAM-loaded EEPROM writer
-   enumerates exactly like the running firmware and answers 02 19 (2.25): that box has no audio, and
-   boot mode is set for it. The first query after the HID pipes open (usb_open_hid). */
-static void hw_read_version(void) {
-    uint8_t r[64];
-    uint8_t maj = 0, min = 0;   /* 0.00, not the previous box's, if this one doesn't answer */
-    for (int attempt = 0; attempt < 2; attempt++) {   /* the box may still be booting its DSP */
-        if (hid_cmd(SL3_CMD_VERSION, NULL, 0, r, NULL)) {
-            maj = r[5];
-            min = r[6];
-            break;
-        }
-    }
-    ST_LOCK();
-    g_st.version_maj = maj; g_st.version_min = min;
-    g_st.usb_state = 0;
-    ST_UNLOCK();
-    bool loader = version_is_loader(maj, min);
-    atomic_store(&g_loader_open, loader);
-    if (loader) {
-        atomic_store(&g_boot_mode, true);
-        LOG("Rane SL 3 is running Rane's firmware loader (2.25), not its firmware: no audio until the "
-            "firmware is written and the box restarted.");
-    }
-}
-
-/* The box's status after its version (hw_read_version): the USB link, the serial, and the state its
-   reports change. */
-static void refresh_hw_status(void) {
-    uint8_t r[64];
-    /* USB state (0x0a: 1 = full-speed configuration, 2 = high speed). At full speed the box offers
-       only its HID interface, so there is no audio: say so, as the only other sign is a failed
-       stream start. */
-    if (hid_cmd(SL3_CMD_USB_STATE, NULL, 0, r, NULL)) {
-        ST_LOCK(); g_st.usb_state = r[5]; ST_UNLOCK();
-        if (r[5] == 1)
-            LOG("The SL 3 is on a full-speed (USB 1.1) link: no audio. Connect it to a USB 2.0 high-speed port.");
-    }
-    /* Serial from the USB iSerialNumber string. It is the same on every SL 3 ("SL3.01.00"); the box
-       has no command that gives a per-unit serial. */
-    CFTypeRef ser = IORegistryEntryCreateCFProperty(g_dev.ioService, CFSTR("USB Serial Number"), kCFAllocatorDefault, 0);
-    if (ser) {
-        char sb[sizeof g_st.serial] = {0};
-        if (CFGetTypeID(ser) == CFStringGetTypeID() && CFStringGetCString((CFStringRef)ser, sb, sizeof sb, kCFStringEncodingUTF8)) {
-            ST_LOCK(); memcpy(g_st.serial, sb, sizeof sb); ST_UNLOCK();
-        }
-        CFRelease(ser);
-    }
-    /* Enable the box's unsolicited reports (0x36; the box clears this at every enumeration, and drops
-       reports raised while it is off), then read the state they report changes to: the control bytes
-       (LINE/PHONO switches, each deck's output source) and the overload flags. Not on Rane's loader:
-       it holds the DSP in reset, so there is nothing to report, and the firmware tools are using it
-       (g_loader_open, from hw_read_version). */
-    if (!atomic_load(&g_loader_open)) {
-        uint8_t enable[1] = { 1 };
-        hid_cmd(SL3_CMD_REPORTS, enable, 1, NULL, NULL);
-        if (hid_cmd(SL3_CMD_GET_CONTROLS, NULL, 0, r, NULL)) note_controls(r + 5);
-        if (hid_cmd(SL3_CMD_GET_OVERLOAD, NULL, 0, r, NULL)) { ST_LOCK(); memcpy(g_st.overload, r + 5, sizeof g_st.overload); ST_UNLOCK(); }
-    }
+static void box_read_state(void) {
+    uint8_t r[HID_REPORT_LEN];
+    if (hid_cmd(SL3_CMD_GET_CONTROLS, NULL, 0, r, NULL)) note_controls(r + 5);
+    if (hid_cmd(SL3_CMD_GET_OVERLOAD, NULL, 0, r, NULL)) { ST_LOCK(); memcpy(g_st.overload, r + 5, sizeof g_st.overload); ST_UNLOCK(); }
 }
 
 static void send_hw_samplerate(int sr) {
@@ -2446,9 +2403,6 @@ static void app_decks(void) {
     }
     pthread_mutex_unlock(&g_mutex);
 }
-
-/* Log a line that starts with the box's name (fmt continues it). */
-#define LOG_BOX(fmt, ...) LOG("Rane SL 3" fmt, ##__VA_ARGS__)
 
 /* The box arriving and leaving, the settle check and setting the device up again (connect_box, on_usb_added,
    on_usb_removed, settle_check, on_power, relist_device ..), shared with the other drivers. */

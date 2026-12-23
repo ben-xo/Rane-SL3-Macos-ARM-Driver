@@ -406,6 +406,13 @@ keys would move only channels 1–2, the Aux deck.
 
 ### 6. Connect, disconnect and status
 
+What the driver reads from a box it has just opened is `plugin/engine/hw-status.inc.m`, the same in the four drivers:
+the version first (`hw_read_version`: 0x01, and `version_is_loader` for Rane's firmware loader), then
+`refresh_hw_status`: the USB link (0x0a), the serial string, the USB ports (0x45, which the SL 3 doesn't have: its
+firmware answers it, as any command it doesn't have, with 0xFF at once, so `port_a` and `port_b` stay 0, and nothing is
+logged), and on a box running its firmware the reports turned on (0x36) and the state it reports (`box_read_state`:
+the control bytes, 0x32, and the overload flags, 0x35).
+
 Closing the box and telling the HAL the device list changed (`usb_release_hid` to `notify_device_list_changed`) is
 `plugin/engine/usb-close.inc.m`, the same in the four drivers. `plugin/SL3Device.m` includes it, then defines the SL 3's
 own part of it (`usb_match_pid`, `svc_kind`, `box_stand_in`). The box arriving and leaving, the settle check after

@@ -148,7 +148,7 @@ static bool print_status(AudioObjectID dev) {
     unsigned box_hz = 0;
     if (s.connected && sl3h_get_rate(dev, &box_hz)) printf("  Box Rate      : %u Hz\n", box_hz);
     printf("  Firmware Ver  : %u.%02u\n", s.version_maj, s.version_min);
-    printf("  USB Link      : %s\n", s.usb_state == 2 ? "high speed" : s.usb_state == 1 ? "FULL SPEED (no audio: use a USB 2.0 port)" : "?");
+    printf("  USB Link      : %s\n", s.usb_link == 2 ? "high speed" : s.usb_link == 1 ? "FULL SPEED (no audio: use a USB 2.0 port)" : "?");
     /* The USB serial string, which is the same on every SL 3 (the box has no per-unit serial). */
     printf("  Serial Number : %s\n", s.serial[0] ? (const char *)s.serial : "N/A");
     /* Ask the box for its control block: the phono sensitivities are only there, and whether its power supply is

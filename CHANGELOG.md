@@ -5,6 +5,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 ## [Unreleased]
 
 ### Changed
+- What the driver reads from an SL 3 it has just opened (version, USB link, serial, USB ports, reports, state) is one shared code path with the SL 2, SL 4 and Sixty-series drivers; it now also asks for the USB ports, which the SL 3 refuses at once, so the status's ports stay 0.
 - As it starts, the driver logs each SL 3 it can see on USB, with its product ID and whether its firmware runs, or that it sees none, as the Sixty-series driver does: a diagnostic then tells a driver that can't see the box from one that saw it and failed to open it.
 - The package's build (Installer/build-pkg.sh), its install scripts, Distribution.xml and title strings are one template shared by the four Rane drivers, with the names from tools/device.sh; the package installs the same files as before.
 - Install.command, Uninstall.command and Control-Panel.command are one template shared by the four Rane drivers: each reads the driver's names from tools/device.sh, beside it in the download, and keeps only what is the SL 3's own in its device block.

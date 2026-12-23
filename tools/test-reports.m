@@ -9,7 +9,9 @@
 
 static int lines;          // "doesn't know" lines logged
 static char line[256];     // the last of them
+static int logged;         // every line logged
 static void keep(const char *fmt, ...) {
+    logged++;
     if (!strstr(fmt, "the driver doesn't know")) return;
     va_list a;
     va_start(a, fmt); vsnprintf(line, sizeof line, fmt, a); va_end(a);
@@ -21,6 +23,7 @@ static void keep(const char *fmt, ...) {
 
 typedef void (^Done)(IOReturn, NSUInteger);
 static bool box_answers;
+static int ports_asked;    // 0x45s sent, each refused as the SL 3's firmware refuses a command it doesn't have
 static uint8_t last_cmd[HID_REPORT_LEN];
 static Done pending;       // the read the driver keeps queued
 static NSMutableData *pending_buf;
@@ -51,6 +54,7 @@ static void box_sends(uint8_t type, uint8_t number, uint8_t first) {
     if (box_answers) {
         uint8_t r[HID_REPORT_LEN] = {0};
         memcpy(r, last_cmd, 5);
+        if (last_cmd[0] == SL3_CMD_PORT_STATUS) { r[0] = SL3_REJECTED; ports_asked++; }
         NSData *d = [NSData dataWithBytes:r length:sizeof r];
         dispatch_async(g_q, ^{ from_box(d.bytes); });
     }
@@ -75,7 +79,14 @@ static bool connect_standin(void) {
 int main(void) { @autoreleasepool {
     g_dev = (id)[Standin new]; g_hid = (id)[Standin new];
     box_answers = true;
+    uint64_t t0 = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
     check("the driver connects to the stand-in", connect_standin());
+    double connect_ms = (clock_gettime_nsec_np(CLOCK_UPTIME_RAW) - t0) / 1e6;
+    // The shared status read asks for the USB ports (0x45), which the SL 3 refuses at once: no wait for a reply, nothing
+    // logged, the ports left unread (0).
+    check("its refusal of 0x45 costs no wait, logs nothing and leaves the ports 0",
+          ports_asked == 1 && connect_ms < 100 && logged == 0 && g_st.port_a == 0 && g_st.port_b == 0);
+    printf("      connect %.1f ms, %d line(s) logged\n", connect_ms, logged);
 
     // The three reports it knows reach the clients and log nothing.
     uint64_t queued = g_unsol_w;
