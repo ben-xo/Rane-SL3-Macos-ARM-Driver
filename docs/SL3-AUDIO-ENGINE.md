@@ -1215,6 +1215,18 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest`: with the frame number stuck after an overdue look, the next 5 completions ask for it 0 times, one
       after 2 ms does.
     - Ported from the SL 2's `0df6d3c` (its entry 108).
+60. **Each time the device was added to the HAL's list, the driver told the HAL its DeviceIsAlive had changed, before the HAL knew the device.**
+    - Symptom: [inferred for the SL 3] one "PropertiesChanged: the object is not valid" line in coreaudiod's log at each
+      connect and each set-up-again, an error-looking line in every diagnostic. No audio effect. [measured on the
+      Sixty-series driver, which has the same code: macOS 27.0.1.]
+    - Cause: `notify_device_list_changed` sent `kAudioDevicePropertyDeviceIsAlive` on the device whichever way the list
+      changed; while the device is being added the HAL hasn't set it up, so it has no such object.
+    - Fix: DeviceIsAlive only when the device leaves the list (`device_published()` false); the plug-in's device list and
+      owned objects change both ways, as before. The Sixty-series driver's fix, carried over (unification audit, 12-23).
+    - Test: `make faulttest`: the stand-in HAL counts DeviceIsAlive by whether the device was listed; after the device is set
+      up again, once while unlisted and never while listed (on the code before, FAIL). On a box: replug with coreaudiod's log
+      open, no "the object is not valid".
+    - Ported from the SL 2's `e54e635` (its entry 109).
 
 ## Testing
 
