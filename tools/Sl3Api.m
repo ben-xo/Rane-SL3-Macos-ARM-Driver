@@ -49,7 +49,10 @@ enum {
 enum {
     HID_REPORT_LEN          = 64,
     HID_MAX_ARGS            = HID_REPORT_LEN - 5,
-    SL3_CONTROLS_LEN        = 22,     /* the audio control block (0x32 / 0x33) */
+    SL3_CONTROLS_LEN        = 22,     /* the audio control block (0x32 / 0x33): */
+    SL3_CTL_BLOCK           = 3,      /*   3-8 Aux, 9-14 Left, 15-20 Right, */
+    SL3_CTL_BLOCK_LEN       = 6,
+    SL3_CTL_SOURCE          = 5,      /*   +5 each deck's output source: 1 = USB audio, 0 = analogue thru */
     SL3_CMD_VERSION         = 0x01,   /* reply [5] major, [6] minor */
     SL3_CMD_STATUS          = 0x0a,   /* reply [5] */
     SL3_CMD_GET_RATE        = 0x30,   /* reply [5..6] rate, big-endian */
@@ -61,6 +64,9 @@ enum {
     SL3_REPORT_PHONO        = 0x38,   /*   [5..7] LINE/PHONO switches: aux, left, right */
     SL3_REPORT_THRU         = 0x39,   /*   [5..8] output source: aux, left, right, ? (0 = thru) */
 };
+
+#define SL3_NDECKS           3
+#define SL3_CTL_SOURCE_AT(d) (SL3_CTL_BLOCK + (d) * SL3_CTL_BLOCK_LEN + SL3_CTL_SOURCE)   /* 8, 14, 20 */
 
 #include "SL3Status.h"   /* the driver's status packet ('sl3s') */
 
@@ -502,8 +508,10 @@ EXPORT int sl3_get_audio_controls(void *h, int offset, uint8_t *buf, int len) {
     if (!handle_ok(h) || !buf || len <= 0 || offset < 0 || offset > SL3_CONTROLS_LEN - 1 || offset + len > SL3_CONTROLS_LEN)
         return RET(SL3_ERR_BAD_ARG);
     /* Serato reads each deck's output source, one byte at 8, 14 or 20: its decks come back first. */
-    for (int at = 8; at <= 20; at += 6)
+    for (int d = 0; d < SL3_NDECKS; d++) {
+        int at = SL3_CTL_SOURCE_AT(d);
         if (offset <= at && at < offset + len) { ask_for_decks(); break; }
+    }
     uint8_t r[HID_REPORT_LEN];
     int e = send_hid_cmd(SL3_CMD_GET_CONTROLS, NULL, 0, r);
     if (e) return RET(e);
