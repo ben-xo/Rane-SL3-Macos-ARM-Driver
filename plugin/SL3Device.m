@@ -2384,17 +2384,25 @@ static void usb_stop_streaming(bool box_attached) {
     if (box_attached) thru_restore_later();
 }
 
-/* The box's own part of closing it, and of finding it: what the code shared with the other SL drivers below calls.
-   usb_forget_box: what is reset when the box is closed, before it is marked disconnected (the device's registry entry,
-   which on_usb_removed compares, first; no bootstrap loader can still be running). svc_is_loader: the USB device is
-   the box with no firmware running (no strings in its descriptors). device_list_changing: just before the HAL is told
-   the device list changed, so what it notes holds when the HAL acts on it (nothing to note on the SL 3). */
-static void usb_forget_box(void) { atomic_store(&g_dev_regid, 0); atomic_store(&g_bootstrap_open, false); }
-static bool svc_is_loader(io_service_t s) { return !svc_has_firmware(s); }
-static void device_list_changing(void) { }
+#if ENGINE_DEBUG
+#define CFG_SAFETY 1   /* the configuration change action for a new input safety offset (a rate change's action is the rate) */
+#endif
 
-/* Closing the box and telling the HAL (usb_release_hid .. notify_device_list_changed), shared with the other SL drivers. */
+/* Closing the box and telling the HAL (usb_release_hid .. notify_device_list_changed), shared with the other drivers. */
 #include "engine/usb-close.inc.m"
+
+/* The box's own part of closing it, and of finding it: what the shared code above calls.
+   usb_forget_box: what is reset when the box is closed, before it is marked disconnected (the device's registry entry,
+   which on_usb_removed compares, first; no bootstrap loader can still be running). usb_match_pid: the one product ID
+   the SL 3 has. svc_kind: the box with no firmware running (no strings in its descriptors), or running it; the
+   matching already leaves out every other device. box_stand_in: the SL 3 has no stand-in. device_list_changing: just
+   before the HAL is told the device list changed, so what it notes holds when the HAL acts on it (nothing to note on
+   the SL 3). */
+static void usb_forget_box(void) { atomic_store(&g_dev_regid, 0); atomic_store(&g_bootstrap_open, false); }
+static int usb_match_pid(void) { return PID; }
+static SvcKind svc_kind(io_service_t s) { return svc_has_firmware(s) ? SVC_AUDIO : SVC_LOADER; }
+static bool box_stand_in(void) { return false; }
+static void device_list_changing(void) { }
 
 /* ----------------------------------------------------------------------------
  * Bootloader detection. The SL 3 keeps its firmware (the EZ-USB's code and the DSP's program) in
@@ -2641,8 +2649,8 @@ static void on_usb_removed(void *refcon, io_iterator_t iter) {
     }
     if (!removed) return;
     /* The removed service can no longer be asked what it was: see what is still attached. */
-    bool audio, bootloader;
-    scan_attached(&audio, &bootloader);
+    bool audio, bootloader, other;
+    scan_attached(&audio, &bootloader, &other);
     bool was_published = device_published();
 
     /* The box with firmware is gone, or the device the driver has open is (a replug that arrived
