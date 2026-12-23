@@ -2329,9 +2329,9 @@ static void usb_stop_streaming(bool box_attached) {
 
 /* The box's own part of closing it, and of finding it: what the shared code above calls.
    usb_match_pid: the one product ID the SL 3 has. svc_kind: the box with no firmware running (no strings in its
-   descriptors), or running it (a product name, as only the firmware's descriptors have); there is no third case to
-   leave alone, as the SL 3's bcdDevice is 0x0000 either way. The matching already leaves out every other device.
-   box_stand_in: the SL 3 has no stand-in. */
+   descriptors), or running it (a product name, as only the firmware's descriptors have). There is no third state to
+   leave alone (SVC_UNKNOWN): the SL 3's bcdDevice is 0x0000 either way. The matching already leaves out every other
+   device, so none is SVC_NONE. box_stand_in: the SL 3 has no stand-in. */
 static int usb_match_pid(void) { return PID; }
 static SvcKind svc_kind(io_service_t s) { return svc_has_firmware(s) ? SVC_AUDIO : SVC_LOADER; }
 static bool box_stand_in(void) { return false; }
