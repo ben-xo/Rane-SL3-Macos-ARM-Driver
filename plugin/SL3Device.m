@@ -1941,7 +1941,7 @@ out:
    of backed-up data at a stream's start (an odd length, c.f. the SL 2 and SL 4), or none. (The stale
    packets the box sends when capture starts are whole frames of the nominal size: only the discard in
    cap_complete keeps them out.) Rane's kext takes the same frame counts as audio
-   (docs/SL3-COMMANDS.md, "Kext and Sl3Api behaviour"). */
+   (docs/SL3-COMMANDS.md, "Rane's kext and Sl3Api"). */
 static bool cap_bytes_live(uint32_t bytes) {
     if (bytes % FRAME_BYTES) return false;
     int n = (int)(bytes / FRAME_BYTES);
@@ -2425,7 +2425,7 @@ static bool usb_open_hid_do(bool idle_routing, bool *routed) {
     memset(g_unknown_reports, 0, sizeof g_unknown_reports);   /* no read is queued on the new pipe yet */
     hid_read();
     /* The version first: Rane's firmware loader enumerates exactly like the running firmware
-       (docs/SL3-COMMANDS.md, "Firmware storage and boot"), so only its 0x01 reply tells them apart, and
+       (docs/SL3-COMMANDS.md, "Firmware storage and update"), so only its 0x01 reply tells them apart, and
        the routing's 0x33 writes mustn't go to the loader, which the firmware tools are using (as on the
        SL 2, its bug catalogue entry 46). */
     hw_read_version();

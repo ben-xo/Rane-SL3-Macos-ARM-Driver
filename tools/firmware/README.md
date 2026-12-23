@@ -55,7 +55,7 @@ read the EEPROM, asking first: that changes the box's state until it is power-cy
 So `--yes` and `--force` go with `--update` or `--backup-only`, never `--check`.) With no action,
 `sl3flash` prints its usage and does nothing.
 
-The protocol is in `docs/SL3-COMMANDS.md` ("Firmware storage and boot", and the ⚠ commands).
+The protocol is in `docs/SL3-COMMANDS.md` ("Firmware storage and update", and the ⚠ commands).
 
 **Tested on hardware: updating a running box.** An SL 3 was updated from firmware 2.31 to 2.50
 (2026-11-17): backup saved, 454 blocks written and checked, the image read back and matched, `0x16`,

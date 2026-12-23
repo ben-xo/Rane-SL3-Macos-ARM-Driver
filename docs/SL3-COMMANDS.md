@@ -132,7 +132,7 @@ string is a constant, `"SL3.01.00"`, in the descriptor (same on every box).
 - **EEPROM commands.** The running firmware implements `0x02`/`0x03`/`0x16`/`0x17` exactly like the
   bootstrap, so a running box can be reflashed without loading the bootstrap. The enable flag
   (bit `0x21.3`) is set by `0x17` or by a self-enabling `0x02` to address 0, and only cleared by a
-  reset. The EEPROM image layout is under "Firmware storage and boot".
+  reset. The EEPROM image layout is under "Firmware storage and update".
 
 ## Unsolicited reports (device → host)
 
@@ -248,7 +248,7 @@ unplugged — the 8051 has no timeout that would undo it.
   constant padding byte (the 3-byte subslot leaves no room for one, unlike the SL 2's 4-byte
   slots); treat "detect arrival via a zero byte" as unavailable on the SL3.
 
-## Firmware storage and boot
+## Firmware storage and update
 
 - **The firmware lives in the box's I2C EEPROM** (FX2 address `0x51`); the FX2 boots it at every
   power-up (boot byte `C2`). Nothing is loaded by the host in normal use.
@@ -284,7 +284,7 @@ unplugged — the 8051 has no timeout that would undo it.
   address 0 with `C0`), `0x02` for each 32-byte block from address 0, compare the read-back in each
   reply, then `0x16` to write `C2` and restart.
 
-## Kext and Sl3Api behaviour
+## Rane's kext and Sl3Api
 
 From `Sl3Driver.10.9.kext`, `Sl3Api`, the prefPane and `Sl3SettingsService` (addresses are those
 x86_64 binaries'). Read unless marked. Sl3Api's exports in full are in `docs/SL3-AUDIO-ENGINE.md`,

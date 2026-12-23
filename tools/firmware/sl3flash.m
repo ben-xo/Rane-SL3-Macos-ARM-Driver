@@ -32,7 +32,7 @@
  *   (--check only) the box needs writing.
  *
  * The SL 3 is a Cypress EZ-USB FX2 (8051) whose firmware — the 8051's code and the program for the
- * box's DSP — lives in an I2C EEPROM (docs/SL3-COMMANDS.md, "Firmware storage and boot"). Byte 0 of
+ * box's DSP — lives in an I2C EEPROM (docs/SL3-COMMANDS.md, "Firmware storage and update"). Byte 0 of
  * the EEPROM is the FX2 boot byte: 0xC2 boots the firmware; 0xC0 gives the FX2 only the USB
  * identity, so the box comes up as the EZ-USB's default device under the SL 3's IDs, with no
  * strings and no audio. An FX2 with a blank EEPROM enumerates as Cypress's 04b4:8613.
