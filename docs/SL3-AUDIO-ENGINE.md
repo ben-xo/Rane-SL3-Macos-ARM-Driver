@@ -177,8 +177,8 @@ here, which counts twice in the round trip; the input safety offset (counted onc
   the frame counts Rane's kext takes as audio; the early reader leaves such a packet to the completion.
   Entry 30 below.
 - **Capture survives a long completion stall.** Each of the capture transfers is re-queued from its own
-  completion: 256 on a USB 3 (XHCI) controller, so a stall up to about 250 ms loses nothing, and 64 on an EHCI one,
-  which refuses requests further ahead (`CAP_NXF`, `CAP_NXF_EHCI`). A request refused for a frame more than 64
+  completion: 256 (`CAP_NXF`), so a stall up to about 250 ms loses nothing. On an EHCI controller, with no early read,
+  input held up by a stall still reaches the HAL late, as silence, but isn't lost. A request refused for a frame more than 64
   ahead waits until it is 64 ahead (`CAP_FAR`). After a stall longer than the queue, the next frame has passed: the request is re-anchored
   `DP_START_LEAD` frames ahead of the bus, and the frames skipped are filled when the next completion
   arrives (logged as "Capture: N ms not captured").
@@ -269,15 +269,15 @@ here, which counts twice in the round trip; the input safety offset (counted onc
 ### 3. Playback: deep schedule with late writes (`dp_*`)
 
 **The approach.**
-- 256 transfers of 1 ms are kept queued ahead on a USB 3 (XHCI) controller, 128 on an EHCI one (`DP_SLOTS`,
-  `DP_SLOTS_EHCI`), in buffers from `-[IOUSBHostObject ioDataWithCapacity:]`, zero-filled when submitted. A slot whose
+- 256 transfers of 1 ms are kept queued ahead (`DP_SLOTS`), on USB 3 and EHCI controllers alike, in buffers from
+  `-[IOUSBHostObject ioDataWithCapacity:]`, zero-filled when submitted. A slot whose
   request the controller refuses for a frame more than 128 ahead (`DP_FAR`) gives the frame back and stays out for the
   rest of the stream, so the schedule is as deep as the controller allows.
 - WriteMix writes each sample straight into the queued transfer that will carry it, while that transfer is
   still at least 1 USB frame (1 ms, `DP_WRITE_GUARD_FRAMES`) from starting.
 - Completions only queue new transfers at the far end of the schedule. So a stall in completion delivery does
-  not interrupt the audio unless it outlasts the queue: about 250 ms at small IO buffers on USB 3 (the 256 ms queued,
-  less how far ahead the HAL writes, about two IO buffers plus the safety offset), about 120 ms on EHCI.
+  not interrupt the audio unless it outlasts the queue: about 250 ms at small IO buffers (the 256 ms queued, less how far
+  ahead the HAL writes, about two IO buffers plus the safety offset).
 
 **Why late writes work.**
 - The controller reads a transfer's buffer when the transfer starts, not when it is submitted. Apple DTS
@@ -1130,6 +1130,16 @@ setting or early read (44), and the heartbeat below.
     - Test: on the Air, hwtest's restarts with no such line. Not yet run with an SL 3. The debug hooks 0xFA to 0xFC set the next
       stream's depths and lead for experiments like this.
     - Ported from the SL 2's `65a5379` (its entry 101).
+53. **On a USB 2 controller, a stall over about 120 ms could still break the output.**
+    - Symptom: on the 2010 MacBook Air (EHCI), playback held 128 ms there (entry 51), so a longer stall emptied it. Shown with an
+      SL 2; the SL 3's driver held the same.
+    - Cause: 128 and capture's 64 were kept for EHCI as all that was known to work, and for refusals later explained as the stop's
+      own (entry 52).
+    - Fix: 256 for both on every controller (`DP_SLOTS`, `CAP_NXF`); the far-ahead guards (`DP_FAR`, `CAP_FAR`) stay for a
+      controller that takes less. Shown first on the Air with an SL 2 and debug hooks: 6 streams at 256 and 256, no refusal and no
+      glitch; 3 with a 150 ms stall, no playback restart and nothing unscheduled, the input late as silence (no early read on EHCI).
+    - Test: `make faulttest`: 256 for both on EHCI too. On the Air with an SL 3: the short check, not yet run.
+    - Ported from the SL 2's `7279632` (its entry 102).
 
 ## Testing
 
@@ -1185,7 +1195,7 @@ repository's history holds the OpenSL3 driver this one replaced, and the OpenSL3
 
 **Debug commands** (`tools/latency/bin/sl3dbg`, handled by the driver, never sent to the box):
 - `stall <ms>`: hold the USB queue once, as a completion-delivery stall would. A stall shorter than the
-  capture queue (about 250 ms on a USB 3 controller, about 50 ms on a USB 2 one) loses nothing; a longer one leaves
+  capture queue (about 250 ms) loses nothing (on USB 2, with no early read, it reaches the HAL late, as silence); a longer one leaves
   a gap and a "not captured" line.
 - `errpkts <n>`: treat the next n capture packets as errored.
 - `capdepth <n>`, `caplead <n>`, `playdepth <n>`: the next streams' capture requests in flight, how far ahead the first is,
