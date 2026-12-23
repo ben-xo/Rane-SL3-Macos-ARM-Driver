@@ -2401,13 +2401,11 @@ static void usb_stop_streaming(bool box_attached) {
    usb_forget_box: what is reset when the box is closed, after its registry entry ID and before it is marked
    disconnected (no bootstrap loader can still be running). usb_match_pid: the one product ID the SL 3 has. svc_kind:
    the box with no firmware running (no strings in its descriptors), or running it; the matching already leaves out
-   every other device. box_stand_in: the SL 3 has no stand-in. device_list_changing: just before the HAL is told the
-   device list changed, so what it notes holds when the HAL acts on it (nothing to note on the SL 3). */
+   every other device. box_stand_in: the SL 3 has no stand-in. */
 static void usb_forget_box(void) { atomic_store(&g_bootstrap_open, false); }
 static int usb_match_pid(void) { return PID; }
 static SvcKind svc_kind(io_service_t s) { return svc_has_firmware(s) ? SVC_AUDIO : SVC_LOADER; }
 static bool box_stand_in(void) { return false; }
-static void device_list_changing(void) { }
 
 /* ----------------------------------------------------------------------------
  * Bootloader detection. The SL 3 keeps its firmware (the EZ-USB's code and the DSP's program) in
