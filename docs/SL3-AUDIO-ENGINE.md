@@ -962,6 +962,9 @@ setting or early read (44), and the heartbeat below.
       fails; the box stays open. The driver is built with `-fobjc-arc-exceptions`, so the interrupted function's interfaces are
       released too. The opened box's registry ID (`g_dev_regid`) is cleared as well, or a second box's unplug could be put down
       to this one (entry 33).
+    - Not covered: USB calls made in blocks on the USB queue, the completions' re-queues and the clock's frame calls. libdispatch
+      ends the process on an exception that leaves a block, so one there would stop the driver's host process; every method called
+      there is one `check-macos-calls` finds on macOS 12 (1.5.0 review, driver-core-6).
     - Test: `make faulttest`: each of those calls throws in turn, at a stream's start and stop, an unplug with and without a
       stream, a connect, a rate change and a command; the locks are free afterwards and the next stream starts.
     - Ported from the SL 2's `6fc3271` (its entry 90).
