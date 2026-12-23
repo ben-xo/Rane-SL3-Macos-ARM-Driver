@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the Rane SL3 macOS ARM Driver project are documented in this file.
+All notable changes to the Rane SL 3 macOS driver are documented in this file.
 
 ## [Unreleased]
 
@@ -201,13 +201,13 @@ A fix release, recommended for everyone. The driver hands macOS a small list for
 
 ## [1.4.1] — 2026-12-02
 
+### Changed
+- `make hwtest` checks for stale audio at stream start at both rates (`startcheck`) and fails on a capture packet that isn't live audio; its load test now loads memory as well as the cores (`memload`, which reports the bandwidth it applied).
+
 ### Fixed
 - The installer removes Rane's own SL 3 driver if it is installed (its kext, System Settings pane, settings daemon and preferences), which kept its daemon running against this driver's Sl3Api; and it refuses a macOS older than 12, where the driver can't load.
 - `sl3flash` and `sl3dump` report a backup that didn't fully reach the disk as failed, and `sl3flash` no longer writes the box after such a backup; a box already running Rane's firmware loader gets the loader's messages from `sl3flash`.
 - No stale audio at stream start: the box sends the end of the previous stream's audio again when capture restarts; the driver discards a stream's first millisecond of capture, and ignores packets that aren't whole frames of a size the box uses, as Rane's driver does.
-
-### Changed
-- `make hwtest` checks for stale audio at stream start at both rates (`startcheck`) and fails on a capture packet that isn't live audio; its load test now loads memory as well as the cores (`memload`, which reports the bandwidth it applied).
 
 ## [1.4.0] — 2026-11-17
 
