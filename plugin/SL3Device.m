@@ -2392,13 +2392,12 @@ static void usb_stop_streaming(bool box_attached) {
 #include "engine/usb-close.inc.m"
 
 /* The box's own part of closing it, and of finding it: what the shared code above calls.
-   usb_forget_box: what is reset when the box is closed, before it is marked disconnected (the device's registry entry,
-   which on_usb_removed compares, first; no bootstrap loader can still be running). usb_match_pid: the one product ID
-   the SL 3 has. svc_kind: the box with no firmware running (no strings in its descriptors), or running it; the
-   matching already leaves out every other device. box_stand_in: the SL 3 has no stand-in. device_list_changing: just
-   before the HAL is told the device list changed, so what it notes holds when the HAL acts on it (nothing to note on
-   the SL 3). */
-static void usb_forget_box(void) { atomic_store(&g_dev_regid, 0); atomic_store(&g_bootstrap_open, false); }
+   usb_forget_box: what is reset when the box is closed, after its registry entry ID and before it is marked
+   disconnected (no bootstrap loader can still be running). usb_match_pid: the one product ID the SL 3 has. svc_kind:
+   the box with no firmware running (no strings in its descriptors), or running it; the matching already leaves out
+   every other device. box_stand_in: the SL 3 has no stand-in. device_list_changing: just before the HAL is told the
+   device list changed, so what it notes holds when the HAL acts on it (nothing to note on the SL 3). */
+static void usb_forget_box(void) { atomic_store(&g_bootstrap_open, false); }
 static int usb_match_pid(void) { return PID; }
 static SvcKind svc_kind(io_service_t s) { return svc_has_firmware(s) ? SVC_AUDIO : SVC_LOADER; }
 static bool box_stand_in(void) { return false; }
@@ -2465,21 +2464,8 @@ static void app_decks(void) {
    on_usb_removed, settle_check, on_power, relist_device ..), shared with the other drivers. */
 #include "engine/lifecycle.inc.m"
 
-/* The SL 3's own part of it. open_device_removed: which device the driver has open is known by its registry entry ID
-   (g_dev_regid), which a terminated service still has. box_adopt, note_other_device: the SL 3 has one model.
-   box_loader_open: the open box runs Rane's firmware loader. */
-static bool open_device_removed(io_iterator_t iter, bool *removed) {
-    io_service_t s;
-    bool ours = false;
-    uint64_t open_id = atomic_load(&g_dev_regid);
-    while ((s = IOIteratorNext(iter))) {
-        uint64_t rid = 0;
-        if (open_id && IORegistryEntryGetRegistryEntryID(s, &rid) == KERN_SUCCESS && rid == open_id) ours = true;
-        IOObjectRelease(s);
-        *removed = true;
-    }
-    return ours;
-}
+/* The SL 3's own part of it. box_adopt, note_other_device: the SL 3 has one model. box_loader_open: the open box runs
+   Rane's firmware loader. */
 static void box_adopt(io_service_t s, bool first) { }
 static void note_other_device(io_service_t s) { }
 static bool box_loader_open(void) { return atomic_load(&g_bootstrap_open); }
