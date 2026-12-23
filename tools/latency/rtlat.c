@@ -19,7 +19,7 @@
 #define CLICK_AMP 0.5f
 
 static int g_out_ch, g_in_ch, g_nclicks;
-static double g_sr = 44100, g_interval;
+static double g_sr, g_interval;   /* the device's rate, read at the start */
 static double g_next_click = -1;            /* output sample time of the next click to write */
 static double g_click_out[MAXCLICK];        /* output sample time each click was written at */
 static int g_written;
@@ -72,12 +72,14 @@ int main(int argc, char **argv) {
     AudioObjectID d = find(argv[1]);
     if (!d) { fprintf(stderr, "device not found\n"); return 1; }
     stop_if_device_changes(d, "rtlat");   // a replug or a rate change stops it (run.h)
-    g_out_ch = atoi(argv[2]); g_in_ch = atoi(argv[3]);
+    g_out_ch = channel_arg(d, kAudioObjectPropertyScopeOutput, argv[2]);
+    g_in_ch = channel_arg(d, kAudioObjectPropertyScopeInput, argv[3]);
+    if (!g_out_ch || !g_in_ch) { fprintf(stderr, "\"%s\" is not one of the device's outputs, or \"%s\" one of its inputs (a number from 1, or its name)\n", argv[2], argv[3]); return 2; }
     g_nclicks = argc > 4 ? atoi(argv[4]) : 6; if (g_nclicks > MAXCLICK) g_nclicks = MAXCLICK;
 
     // Read the sample rate (a click every 0.5 s) and apply the IO buffer size, if given.
-    AudioObjectPropertyAddress ra = { kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
-    UInt32 s = sizeof g_sr; AudioObjectGetPropertyData(d, &ra, 0, NULL, &s, &g_sr);
+    if ((g_sr = device_rate(d)) <= 0) { fprintf(stderr, "no sample rate\n"); return 1; }
+    UInt32 s;
     g_interval = g_sr * 0.5;
     if (argc > 5) {
         UInt32 bf = (UInt32)atoi(argv[5]);
@@ -103,7 +105,7 @@ int main(int argc, char **argv) {
     AudioDeviceDestroyIOProcID(d, id);
 
     /* noise floor from the stretch before the first click could have arrived, skipping the first
-       300 ms: the box needs ~100 ms to leave analog thru, and with a loopback cable whatever was
+       300 ms: the box needs ~100 ms to leave analogue thru, and with a loopback cable whatever was
        circulating through thru shows up there */
     float noise = 0;
     size_t quiet_end = (g_written > 0 && g_click_out[0] > g_in0) ? (size_t)(g_click_out[0] - g_in0) : 0;
