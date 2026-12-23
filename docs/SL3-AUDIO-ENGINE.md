@@ -429,9 +429,9 @@ Closing the box and telling the HAL the device list changed (`usb_release_hid` t
 own part of it (`usb_match_pid`, `svc_kind`, `box_stand_in`). The box arriving and leaving, the settle check after
 connecting and after a wake, and setting the device up again for a new input safety offset (`connect_box`,
 `on_usb_added`, `on_usb_removed`, `settle_check`, `on_power`, `relist_device`) are `plugin/engine/lifecycle.inc.m`, also
-the same in the four drivers. The SL 3's own part of it follows its include: the decks and the rate at connect
-(`box_before_open`, `box_connected`), the decks at an unplug (`box_leaving`, `box_left`) and what the settle check checks
-(`settle_box`). A removal knows the device the driver has open by its registry entry ID (`g_dev_regid`, set when the
+the same in the four drivers. Its part for the decks and the rate at connect (`box_before_open`, `box_connected`), the
+decks at an unplug (`box_leaving`, `box_left`) and what the settle check checks (`settle_box`) is
+`plugin/engine/deck.inc.m`. A removal knows the device the driver has open by its registry entry ID (`g_dev_regid`, set when the
 device is opened and cleared when it closes), which a terminated service still has, so it needs no lock. A box that is
 attached but not running its firmware is one state: the device is listed in boot mode, the box gets no routing, no rate
 and no settle check, and isn't streamed from. It is recognised from USB before it is opened (`svc_kind`: a box with no
@@ -467,6 +467,16 @@ the Rane SL 3 (1cc5:0001), bcdDevice 0x0000"), or that it finds none.
   firmware version (`0x01`) shows the box isn't running Rane's firmware loader, before the rest of the
   status: the loader enumerates exactly like the firmware, so only its version tells them apart. Then the
   link speed is checked (`0x0a`): at full speed the log says so.
+- The decks' policy below is `plugin/engine/deck.inc.m`, the same in the four drivers. A deck's command comes from the
+  box's facts (`deck_write`: on the SL 3, `0x33` to its output-source byte, 8 + 6 per deck, 0 for thru and 1 for USB
+  audio). The SL 3's `0x39` report gives every deck at once (`DECK_REPORT_ALL`), so a change the driver has only half
+  made is held back from clients (`report_for_clients`). A box with two USB ports (`TWO_PORTS`) sets no deck while a
+  computer is on the other port; the SL 3 has one.
+- **A settle check** runs 2 s after connecting and 4 s after the Mac wakes: the rate is sent again if `0x30` reports
+  another (`rate_reconcile`); the box's reports are turned on again (`0x36`), streaming or not, in case the try at
+  connect was lost; and with nothing streaming the control bytes are read (`0x32`) and any deck whose routing differs
+  from what the driver knows (`g_routing_known`: what it set, or what a client set through it, caught by `deck_catch`;
+  not the box's reports, which also come from its DSP starting up) is put back. Each correction is logged.
 - **The decks' thru is set at two moments only** (`g_decks_set`). The first stream to start takes the decks off
   thru: to USB audio or, for Serato, to how it left them (entry 45). 1 s after the last one stops
   (`STOP_WAIT_MS`) they go back on thru. Nothing in between changes them: a second client, one of two stopping,

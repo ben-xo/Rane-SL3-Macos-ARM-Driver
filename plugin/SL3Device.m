@@ -501,15 +501,15 @@ static uint64_t *unsol_cursor(pid_t pid) {
  * USB & HID Engine
  * ============================================================================ */
 
+static void deck_reported(int d, bool thru);   /* engine/deck.inc.m, below */
+
 /* What a report or reply says about the box's state, into the status packet. */
 static void note_controls(const uint8_t c[SL3_CONTROLS_LEN]) {
     ST_LOCK();
-    for (int d = 0; d < SL3_NDECKS; d++) {
-        g_st.phono[d] = c[SL3_CTL_LINE_PHONO + d] ? 1 : 0;
-        g_st.thru[d] = c[SL3_CTL_SOURCE_AT(d)] ? 0 : 1;
-    }
+    for (int d = 0; d < SL3_NDECKS; d++) g_st.phono[d] = c[SL3_CTL_LINE_PHONO + d] ? 1 : 0;
     g_st.ext_power = c[SL3_CTL_EXT_POWER] ? 2 : 1;   /* byte 21: 1 = the power supply is plugged in */
     ST_UNLOCK();
+    for (int d = 0; d < SL3_NDECKS; d++) deck_reported(d, !c[SL3_CTL_SOURCE_AT(d)]);
 }
 
 /* Keep one read queued on the HID IN pipe (runs on g_q). Each report is either the reply hid_cmd
@@ -544,10 +544,10 @@ static void hid_report(const uint8_t b[HID_REPORT_LEN]) {
         } else if (b[0] == SL3_REPORT_PHONO) {
             for (int d = 0; d < SL3_NDECKS; d++) g_st.phono[d] = b[5 + d] ? 1 : 0;
         } else {
-            for (int d = 0; d < SL3_NDECKS; d++) g_st.thru[d] = b[5 + d] ? 0 : 1;
             g_st.ext_power = b[8] ? 2 : 1;
         }
         ST_UNLOCK();
+        if (b[0] == SL3_REPORT_THRU) for (int d = 0; d < SL3_NDECKS; d++) deck_reported(d, !b[5 + d]);
         if (report_for_clients(b)) unsol_push(b);
     }
     /* A report of the box's own (report_is_boxs: the SL 3's have zeros where a reply has its tag) of a type not known
@@ -714,109 +714,6 @@ static void box_read_state(void) {
 /* Switch every deck to USB audio or analogue thru: control bytes 8, 14 and 20 (Aux, Left, Right),
    one 0x33 each, so the bytes between them are left alone. The box confirms each change with a 0x39
    report, which reaches clients. */
-/* Each deck's output source as the driver last set it or a client set it through the driver
-   (1 = USB), under g_mutex: what the settle check puts back. Not taken from the box's reports, so a
-   change the box makes by itself (its DSP booting) is still told from one a client chose. */
-static uint8_t g_routing_known[SL3_NDECKS];
-/* While set_sources runs, the decks it is setting (bit d: deck d on USB audio), else -1. It writes them one at a time, and the
-   box reports the change in one or two 0x39 reports, the first while it is half done: Aux changed, Left and Right not yet.
-   A client that reads the decks and then hears that would take it for a change, and Serato turns a deck round on one
-   (app_decks). So such a report isn't passed on (report_for_clients). The box puts each deck's state into a report as it
-   sends it, so one that comes after the last command's reply is the finished one. */
-static _Atomic int g_sources_target = -1;
-static void set_sources(const uint8_t source[SL3_NDECKS]) {
-    atomic_store(&g_sources_target, (source[0] ? 1 : 0) | (source[1] ? 2 : 0) | (source[2] ? 4 : 0));
-    for (int d = 0; d < SL3_NDECKS; d++) {
-        g_routing_known[d] = source[d] ? 1 : 0;
-        uint8_t pl[3] = { (uint8_t)SL3_CTL_SOURCE_AT(d), 1, source[d] ? 1 : 0 };
-        hid_cmd(SL3_CMD_SET_CONTROLS, pl, 3, NULL, NULL);
-        ST_LOCK(); g_st.thru[d] = source[d] ? 0 : 1; ST_UNLOCK();
-    }
-    atomic_store(&g_sources_target, -1);
-}
-/* A report for the clients: any but a 0x39 that shows set_sources half done. */
-static bool report_for_clients(const uint8_t *b) {
-    int t = atomic_load(&g_sources_target);
-    return b[0] != SL3_REPORT_THRU || t < 0 || ((b[5] ? 1 : 0) | (b[6] ? 2 : 0) | (b[7] ? 4 : 0)) == t;
-}
-static void set_usb_switches(bool usb_mode) {
-    uint8_t source[SL3_NDECKS];
-    memset(source, usb_mode ? 1 : 0, sizeof source);
-    set_sources(source);
-}
-
-/* When the decks' thru is set. The driver sets it at two moments only; everything in between is the DJ's, by hand or
-   through an app (a client's command, or the box's own report):
-   - the first stream to start takes the decks off analogue thru: to USB audio, or, for Serato, to how it left them.
-   - STOP_WAIT_MS after the last one stops they go back on thru, so that turntables reach the mixer with no app running.
-   A stream that starts before then finds the decks as they are: an app's brief stop isn't its end (Serato DJ Pro 2.5.5
-   stops and restarts its stream at launch, around a reconnect and at a rate change), and a burst of thru there would
-   send timecode to the mixer. Nor does a second app's start, or one of two stopping, change them.
-
-   So there are two states, under g_mutex: the decks are on thru, or in use (g_decks_set). Two things take them into use
-   before a stream does:
-   - a replug mid-stream: the box forgets its decks without power. They are put back at connect, and again as the stream
-     restarts, as they were at the unplug (g_resume_*), for a box back within RESUME_MAX_GAP_S (a replug, not a box
-     plugged in again later).
-   - Serato asking for its decks (kSL3PropAppDecks, from Sl3Api). Rane's driver never switched thru: an app set each deck,
-     the box kept it, and the app found it so when it asked again. Serato 2.5.5 reads the decks about 80 ms before its
-     stream starts. Told thru then, and off thru as its audio started, it turned each deck, the Aux too, into the opposite
-     of how it had been left. So it gets its decks back first (app_decks), as they were when its stream last stopped
-     (g_app_thru, kept in the plug-in's storage, so over a restart of the Mac too).
-   If no stream follows within RESUME_WAIT_MS, they go back on thru. */
-#define STOP_WAIT_MS     1000
-#define RESUME_WAIT_MS   5000
-#define RESUME_MAX_GAP_S 30
-static bool     g_decks_set;                   /* in use: off thru, or as the DJ has set them since */
-static uint32_t g_decks_wait;                  /* the latest wait for the decks to go back on thru: an older one does nothing. A
-                                                  stop, an unplug and Serato's asking each end the one under way */
-static uint64_t g_resume_since;                /* host time of the unplug */
-static bool     g_resume_pending;
-static uint8_t  g_resume_source[SL3_NDECKS];   /* each deck's output source at the unplug: 1 = USB */
-static bool     g_app_here;                    /* Serato has asked for its decks since they were last on thru: note how it leaves them */
-static bool     g_resume_app;                  /* ... and had at the unplug */
-static uint8_t  g_app_thru[SL3_NDECKS];        /* each deck as Serato left it: 1 = analogue thru; at first USB audio */
-#define APP_THRU_STORAGE_KEY CFSTR("decks as serato left them")   /* bit 0: the Aux on thru, bit 1: the left deck, bit 2: the right */
-
-/* Each deck on analogue thru or not (1 = thru): set_sources the other way round, as an app sees it. */
-static void set_thru(const uint8_t thru[SL3_NDECKS]) {
-    uint8_t source[SL3_NDECKS];
-    for (int d = 0; d < SL3_NDECKS; d++) source[d] = thru[d] ? 0 : 1;
-    set_sources(source);
-}
-
-/* The decks with nothing streaming: on thru, or as they were at the unplug while a replug's stream is awaited. */
-static void set_idle_routing(void) {
-    g_decks_set = g_resume_pending;
-    g_app_here = g_resume_pending && (g_resume_app || g_app_here);
-    if (g_resume_pending) set_sources(g_resume_source);
-    else set_usb_switches(false);
-}
-/* How Serato left its decks, from and to the plug-in's storage. A value that makes no sense is left out. */
-static void app_thru_load(void) {
-    CFPropertyListRef v = NULL;
-    if (!g_host || g_host->CopyFromStorage(g_host, APP_THRU_STORAGE_KEY, &v) != 0 || !v) return;
-    int bits = -1;
-    if (CFGetTypeID(v) == CFNumberGetTypeID() && CFNumberGetValue((CFNumberRef)v, kCFNumberIntType, &bits) && bits >= 0 && bits <= 7)
-        for (int d = 0; d < SL3_NDECKS; d++) g_app_thru[d] = (bits >> d) & 1;
-    CFRelease(v);
-}
-static bool g_app_thru_unsaved;   /* g_app_thru differs from what storage holds: the last write failed (tried again at the next stop) */
-static void app_thru_note(void) {
-    uint8_t now[SL3_NDECKS];
-    ST_LOCK();
-    for (int d = 0; d < SL3_NDECKS; d++) now[d] = g_st.thru[d] ? 1 : 0;
-    ST_UNLOCK();
-    if (!memcmp(now, g_app_thru, sizeof now) && !g_app_thru_unsaved) return;
-    memcpy(g_app_thru, now, sizeof now);
-    /* Stored too, for the next session: a write that fails is logged once and tried again at the next stop. */
-    int bits = now[0] | now[1] << 1 | now[2] << 2;
-    CFNumberRef n = g_host ? CFNumberCreate(NULL, kCFNumberIntType, &bits) : NULL;
-    OSStatus st = n ? g_host->WriteToStorage(g_host, APP_THRU_STORAGE_KEY, n) : kAudioHardwareUnspecifiedError;
-    if (n) CFRelease(n);
-    if (st != 0 && !g_app_thru_unsaved) LOG_ERR("Serato's decks couldn't be stored for the next session (%d): tried again at the next stop", (int)st);
-    g_app_thru_unsaved = st != 0;
-}
 
 static IOUSBHostPipe *copy_isoch_pipe(IOUSBHostInterface *intf, uint8_t dir, uint8_t fallback1, uint8_t fallback2) {
     const IOUSBConfigurationDescriptor *cfg = intf.configurationDescriptor;
@@ -1894,6 +1791,7 @@ static IOUSBHostInterface *usb_open_interface(int ifnum, bool *there, NSString *
    (*routed says whether it was sent here). */
 static uint64_t g_box_arrived;   /* host time the box last appeared (on_usb_added) */
 static uint64_t g_box_routed;    /* host time its routing was sent at open */
+static bool set_idle_routing(void);   /* the decks with nothing streaming (engine/deck.inc.m, below) */
 static bool usb_open_hid_do(bool idle_routing, bool *routed) {
     if (routed) *routed = false;
     /* Open only once it has got to the end (g_hw_connected): an open that failed part way, after the pipes say, is
@@ -2149,7 +2047,10 @@ static void usb_release_audio(void) {
 /* Start streaming: claim the audio interfaces, open their isochronous pipes, switch the decks to
    USB audio and queue the capture transfers (playback starts from the capture handler). On any
    failure, everything opened so far is released again. */
+/* The decks at a stream's start and stop, and back on thru later (engine/deck.inc.m, below). */
 static void thru_restore_later(void);
+static void decks_at_stream_start(void);
+static void decks_at_stream_stop(void);
 
 static bool usb_open_all_do(void) {
     if (!usb_ensure_hid()) return false;
@@ -2211,16 +2112,8 @@ static bool usb_open_all_do(void) {
         return false;
     }
 
-    /* The decks: the first stream takes them off thru; any other finds them in use and leaves them (see g_decks_set). After a
-       replug they are sent again, as the box may have started up since they were put back. */
-    if (g_resume_pending) {
-        set_idle_routing();
-        g_resume_pending = false;
-        LOG("Stream restarted after the replug: decks routed as before it");
-    } else if (!g_decks_set) {
-        set_usb_switches(true);
-        g_decks_set = true;
-    }
+    /* The decks. */
+    decks_at_stream_start();
 
     /* A new timeline and an empty capture ring. */
     memset(g_in_ring, 0, sizeof(g_in_ring));
@@ -2275,7 +2168,7 @@ static void usb_stop_streaming_do(bool box_attached) {
     /* Nothing more to do if no stream is running. */
     if (!atomic_exchange(&g_io_running, false)) return;
     atomic_fetch_add(&g_stream_gen, 1);   /* completions and retries of this stream now do nothing */
-    if (g_app_here) app_thru_note();   /* how Serato leaves its decks */
+    decks_at_stream_stop();
 #if ENGINE_DEBUG   /* this stream's results */
     if (g_dp_started)
         DBG_LOG("DBG dp result: written %u, late %u, unscheduled %u | enqueue refused %u, resyncs %u | "
@@ -2336,6 +2229,34 @@ static int usb_match_pid(void) { return PID; }
 static SvcKind svc_kind(io_service_t s) { return svc_has_firmware(s) ? SVC_AUDIO : SVC_LOADER; }
 static bool box_stand_in(void) { return false; }
 
+/* The decks' analogue thru (engine/deck.inc.m). The SL 3 has three, Aux, Left and Right, each set by its output-source
+   control byte, 8, 14 or 20 (1 = USB audio, 0 = thru), written with 0x33 (first byte, count, values), which writes any
+   range of the controls. Its 0x39 report gives every deck at once (from [5]), also for a change the box makes itself (its
+   DSP starting up), which the settle check undoes; the reply to 0x32 holds them all. It has one USB port. The box powers
+   up with every deck on USB audio on USB power alone (input PD4 high), and with the Aux deck on USB audio and the Left
+   and Right decks on thru on external power (PD4 low): docs/SL3-COMMANDS.md, "Control bytes". */
+static dispatch_queue_t g_hotplug_q;
+#define NDECKS               SL3_NDECKS
+#define DECK_NAMES           "Aux", "Left", "Right"
+#define DECK_CMD             SL3_CMD_SET_CONTROLS
+#define DECK_LEN             3
+#define DECK_TEMPLATE        { 0, 1, 0 }   /* the first control, one control, its value */
+#define DECK_AT              0
+#define DECK_BASE            SL3_CTL_SOURCE_AT(0)
+#define DECK_STRIDE          (SL3_CTL_SOURCE_AT(1) - SL3_CTL_SOURCE_AT(0))
+#define DECK_VALUE_AT        2
+#define DECK_THRU_VALUE      0
+#define DECK_USB_VALUE       1
+#define DECK_RANGE           1
+#define DECK_REPORTS_KNOWN   0    /* the box also reports its DSP's own changes */
+#define SETTLE_STATE_MS      0    /* box_read_state's 0x32 reply holds every deck */
+#define TWO_PORTS            0
+#define DECK_REPORT_ALL      0x39   /* SL3_REPORT_THRU, as a number: the deck file tests it with #if */
+_Static_assert(DECK_REPORT_ALL == SL3_REPORT_THRU, "DECK_REPORT_ALL is the 0x39 report");
+#define DECK_REPORT_AT       5
+#define APP_THRU_STORAGE_KEY CFSTR("decks as serato left them")   /* bit 0: the Aux on thru, bit 1: the left deck, bit 2: the right */
+#include "engine/deck.inc.m"
+
 /* ----------------------------------------------------------------------------
  * Bootloader detection. The SL 3 keeps its firmware (the EZ-USB's code and the DSP's program) in
  * an on-board I2C EEPROM. If the EEPROM is marked not bootable (a firmware update that didn't
@@ -2349,46 +2270,6 @@ static void note_bootloader_device(void) {
         "box's firmware is restored.");
 }
 
-static dispatch_queue_t g_hotplug_q;
-
-/* Put the decks back on thru ms from now, unless the wait is ended first (g_decks_wait), a stream runs or the box has
-   gone. why: what for, in the log. Under g_mutex. */
-static void relist_if_hal_stale(void);
-static void decks_back_after(uint32_t ms, const char *why) {
-    uint32_t wait = ++g_decks_wait;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)ms * NSEC_PER_MSEC), g_hotplug_q, ^{
-        pthread_mutex_lock(&g_mutex);
-        if (wait == g_decks_wait && !atomic_load(&g_io_running)) {
-            g_resume_pending = false;
-            if (atomic_load(&g_box_present) && usb_ensure_hid()) {
-                set_idle_routing();
-                LOG("%{public}s", why);
-            }
-            /* The device set up again for the HAL, if a stream ran when the box opened and put that off (relist_device does
-               nothing while one runs). Here, not at the stop itself: an app's brief stop would lose the device. */
-            relist_if_hal_stale();
-        }
-        pthread_mutex_unlock(&g_mutex);
-    });
-}
-static void thru_restore_later(void) { decks_back_after(STOP_WAIT_MS, "Analogue thru restored"); }
-
-/* Serato asks for its decks back (kSL3PropAppDecks), before it reads them from the box. Decks in use stay as they are: those of
-   an app that streams already, or of a stream that has only just stopped. */
-static void app_decks(void) {
-    pthread_mutex_lock(&g_mutex);
-    if (atomic_load(&g_box_present) && usb_ensure_hid() && !atomic_load(&g_loader_open)) {
-        if (!g_decks_set) {
-            set_thru(g_app_thru);
-            g_decks_set = true;
-            LOG("Serato's decks put back as it left them: Aux %{public}s, Left %{public}s, Right %{public}s",
-                g_app_thru[0] ? "thru" : "USB", g_app_thru[1] ? "thru" : "USB", g_app_thru[2] ? "thru" : "USB");
-        }
-        g_app_here = true;
-        if (!atomic_load(&g_io_running)) decks_back_after(RESUME_WAIT_MS, "No stream started within 5 s: decks back on thru");
-    }
-    pthread_mutex_unlock(&g_mutex);
-}
 
 /* The box arriving and leaving, the settle check and setting the device up again (connect_box, on_usb_added,
    on_usb_removed, settle_check, on_power, relist_device ..), shared with the other drivers. */
@@ -2404,71 +2285,7 @@ static const char *svc_name(io_service_t s) {   /* the matching takes only its p
     return svc_has_firmware(s) ? "the Rane SL 3" : "the Rane SL 3 with no firmware running";
 }
 
-/* At connect, with nothing streaming: the decks on analogue thru, as at stream stop, so turntables reach the mixer until
-   an app streams. (The box powers up with every deck on USB audio on USB power alone (input PD4 high), and with the Aux
-   deck on USB audio and the Left and Right decks on thru on external power (PD4 low): docs/SL3-COMMANDS.md, "Control
-   bytes".) After a replug mid-stream, routed as they were (g_resume_pending); and the current rate. */
-static void box_before_open(void) {
-    if (g_resume_pending && (double)(mach_absolute_time() - g_resume_since) > RESUME_MAX_GAP_S * 1000.0 * ticks_per_ms())
-        g_resume_pending = false;   /* back long after the unplug: not the same session */
-}
-static void box_connected(bool routed) {
-    if (!routed) { set_idle_routing(); g_box_routed = mach_absolute_time(); }   /* thru, or as before the unplug */
-    /* Expecting a client back: if no stream starts meanwhile, thru after all. */
-    if (g_resume_pending) {
-        LOG("Decks routed as before the unplug; waiting %d s for the stream to restart (routed %.0f ms after the box appeared)",
-            RESUME_WAIT_MS / 1000, (double)(g_box_routed - g_box_arrived) / ticks_per_ms());
-        decks_back_after(RESUME_WAIT_MS, "No stream restarted within 5 s of the replug: decks back on thru");
-    }
-    rate_at_connect();
-}
 
-/* At an unplug: with a client streaming, remember the decks' routing, to restore after a replug (g_resume_pending);
-   a deck wait under way is for a box that has gone. After the close, nothing has set the decks. */
-static void box_leaving(void) {
-    if (g_io_clients > 0 && atomic_load(&g_io_running)) {
-        ST_LOCK();
-        for (int d = 0; d < SL3_NDECKS; d++) g_resume_source[d] = g_st.thru[d] ? 0 : 1;
-        ST_UNLOCK();
-        g_resume_pending = true;
-        g_resume_app = g_app_here;
-        g_resume_since = mach_absolute_time();
-    }
-    g_decks_wait++;   /* the next replug waits again */
-}
-static void box_left(void) { g_decks_set = g_app_here = false; }
-
-/* The settle check on the SL 3. The box can set the decks' routing and its rate by itself: at power-up, and as its DSP
-   starts, which happens after the box is configured and again after a USB suspend and resume (the Mac sleeping), so it
-   can finish after connect_box has set thru and the rate. The check: with nothing streaming, that each deck's output source is still the one the driver last knew
-   (g_routing_known: what it set, thru or the routing kept across a replug, or what a client set through it, so a deck
-   put on USB on purpose stays there); and that the box's rate is the driver's. Each correction is logged. */
-static void settle_box(const char *why, uint32_t gen) {
-    pthread_mutex_lock(&g_mutex);
-    /* On the box open now (settle_check doesn't open one), not on one running Rane's loader. */
-    if (atomic_load(&g_hw_connected) && !atomic_load(&g_loader_open)) {
-        uint8_t r[HID_REPORT_LEN];
-        /* The routing: only with nothing streaming (a stream has the decks as its client sets them).
-           Put back a routing the box has lost, as the driver last knew it. */
-        if (!atomic_load(&g_io_running) && hid_cmd(SL3_CMD_GET_CONTROLS, NULL, 0, r, NULL)) {
-            note_controls(r + 5);
-            uint8_t known[SL3_NDECKS];
-            bool lost = false;
-            for (int d = 0; d < SL3_NDECKS; d++) {
-                known[d] = g_routing_known[d];
-                if ((r[5 + SL3_CTL_SOURCE_AT(d)] != 0) != (known[d] != 0)) lost = true;
-            }
-            if (lost) {
-                LOG("%{public}s: the box had lost the decks' routing: put back (Aux %{public}s, Left %{public}s, Right %{public}s)",
-                    why, known[0] ? "USB" : "thru", known[1] ? "USB" : "thru", known[2] ? "USB" : "thru");
-                set_sources(known);
-            }
-        }
-        /* The rate, streaming or not. */
-        rate_reconcile(why);
-    }
-    pthread_mutex_unlock(&g_mutex);
-}
 
 /* Setting the device up again another way. */
 static bool relist_other_way(void) {
@@ -3261,16 +3078,7 @@ static OSStatus SL3_SetPropertyData(AudioServerPlugInDriverRef d, AudioObjectID 
             } else {
                 pthread_mutex_lock(&g_mutex);
                 answered = usb_ensure_hid() && hid_cmd(req[0], req + 5, HID_MAX_ARGS, reply, req + 1);
-                /* A client's 0x33 that sets an output source: the settle check keeps the client's choice. (The
-                   status follows the box's 0x39 report of it.) */
-                if (answered && req[0] == SL3_CMD_SET_CONTROLS) {
-                    for (int d = 0; d < SL3_NDECKS; d++) {
-                        int idx = SL3_CTL_SOURCE_AT(d), at = idx - req[5];
-                        if (at >= 0 && at < req[6] && idx < SL3_CONTROLS_LEN - 1 && req[7 + at] <= 1) {
-                            g_routing_known[d] = req[7 + at];
-                        }
-                    }
-                }
+                if (answered) deck_catch(req);   /* a client's deck: the settle check keeps it */
                 pthread_mutex_unlock(&g_mutex);
                 if (reply_refused(reply)) answered = true;   /* the client sees the refusal */
             }

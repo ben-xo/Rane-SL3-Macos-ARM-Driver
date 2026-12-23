@@ -67,6 +67,7 @@ static int play_ok, play_refused;   // playback requests the stand-in took (thei
 static uint64_t play_f[512];
 static int cmds_sent;               // commands sent to the box
 static int buffers_fail;            // the next this many buffer allocations fail (nil, no exception)
+static bool decks_lost;             // the box reports every deck on USB audio when asked for its state (0x32)
 
 static void maybe_throw(SEL s) {
     if (strcmp(sel_getName(s), throw_at)) return;
@@ -109,6 +110,8 @@ static void maybe_throw(SEL s) {
     const uint8_t *c = b.bytes;
     cmds_sent++;
     if (c[0] == SL3_CMD_SET_CONTROLS && (c[5] == 8 || c[5] == 14 || c[5] == 20)) thru_sent++;
+    /* The box's DSP has put every deck on USB audio: the state read (0x32) says so, as its reply would. */
+    if (c[0] == SL3_CMD_GET_CONTROLS && decks_lost) for (int d = 0; d < SL3_NDECKS; d++) deck_reported(d, false);
     return NO;
 }
 - (BOOL)clearStallWithError:(NSError **)e { maybe_throw(_cmd); return YES; }
@@ -671,7 +674,7 @@ int main(void) { @autoreleasepool {
     int one = 1;
     CFNumberRef yes = CFNumberCreate(NULL, kCFNumberIntType, &one);
     #define DECKS(a, l, r) (g_st.thru[0] == (a) && g_st.thru[1] == (l) && g_st.thru[2] == (r))
-    #define BY_HAND(a, l, r) do { g_st.thru[0] = (a); g_st.thru[1] = (l); g_st.thru[2] = (r); } while (0)   // as the box reports it
+    #define BY_HAND(a, l, r) do { deck_reported(0, a); deck_reported(1, l); deck_reported(2, r); } while (0)   // as the box reports it
     #define SERATO_ASKS() SL3_SetPropertyData(NULL, kObjDevice, 1, &da, 0, NULL, sizeof yes, &yes)
     #define START(app) (thru_sent = 0, box_again(), SL3_StartIO(NULL, kObjDevice, app) == 0)
     #define STOP(app) (SL3_StopIO(NULL, kObjDevice, app), box_again())
@@ -735,6 +738,17 @@ int main(void) { @autoreleasepool {
     connect_box(0, atomic_load(&g_conn_gen));
     check(DECKS(1, 1, 1) && !g_decks_set, "unplugged with nothing streaming, and back: thru", "");
 
+    // The settle check puts back decks the box has lost: its state read has them otherwise than the driver knows them.
+    usleep((RESUME_WAIT_MS + 400) * 1000);
+    bool was_thru = DECKS(1, 1, 1);
+    uint32_t sets_before = atomic_load(&g_thru_sets);
+    decks_lost = true;   // the box's DSP starting up: every deck on USB audio, which nothing set
+    settle_check("test", atomic_load(&g_conn_gen));
+    decks_lost = false;
+    usleep((SETTLE_STATE_MS + 200) * 1000);
+    check(was_thru && DECKS(1, 1, 1) && g_routing_known[0] && g_routing_known[1] && g_routing_known[2] &&
+          atomic_load(&g_thru_sets) == sets_before + 1, "the settle check puts back decks the box has lost", "");
+
     // A store that fails: logged, and tried again at the next stop, even with the decks as they were.
     stored = 0; g_app_thru[0] = g_app_thru[1] = g_app_thru[2] = 0;
     BY_HAND(1, 1, 1);
@@ -761,20 +775,20 @@ int main(void) { @autoreleasepool {
 
     // The box's reports of the decks while the driver sets them: a half-done one doesn't reach the clients, the finished one does.
     uint8_t rep[HID_REPORT_LEN] = { SL3_REPORT_THRU, 0, 0, 0, 3 };
-    atomic_store(&g_sources_target, 7);   // all three to USB audio, as at a stream's start
+    atomic_store(&g_decks_target, 7);   // all three to USB audio, as at a stream's start
     rep[5] = 1;
     check(!report_for_clients(rep), "a report with only the Aux changed is held back", "");
     rep[6] = 1;
     check(!report_for_clients(rep), "  and one with the Aux and Left", "");
     rep[7] = 1;
     check(report_for_clients(rep), "  the finished one goes on", "");
-    atomic_store(&g_sources_target, -1);
+    atomic_store(&g_decks_target, -1);
     rep[6] = 0;
     check(report_for_clients(rep), "any report goes on when the driver isn't setting the decks", "");
     rep[0] = SL3_REPORT_PHONO;
-    atomic_store(&g_sources_target, 7);
+    atomic_store(&g_decks_target, 7);
     check(report_for_clients(rep), "  and any other kind of report always", "");
-    atomic_store(&g_sources_target, -1);
+    atomic_store(&g_decks_target, -1);
 
     // The input safety offset on a USB 2 (EHCI) controller: the driver's own choice is longer there, somebody's own setting
     // comes first, and nothing is read early. Set as an app sets it.

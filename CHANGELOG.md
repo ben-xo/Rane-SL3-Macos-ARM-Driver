@@ -8,6 +8,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 - `sl3flash` and `sl3dump` answer `--help` (what they do, each option and the exit statuses) and `--version`, without looking for a box; `sl3dump` refuses an option it doesn't know instead of taking it for the file name.
 
 ### Changed
+- The settle check after a connect or a wake turns the SL 3's reports on again even while streaming, as the SL 4's does, so a lost try at connect no longer leaves the driver without the box's reports until it is replugged.
 - The driver's status takes a deck's thru from the SL 3's own report only, no longer from a client's command: firmware 2.31, which doesn't report it, is shown as out of date instead.
 - sl3apitest expects the box's thru report on every firmware; it no longer skips that check below 2.50.
 - sl3panel's status shows the power supply as the driver keeps it, and flags firmware older than 2.50 in red, as sl4panel does; its watch no longer prints a line for firmware 2.31.

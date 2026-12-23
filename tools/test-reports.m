@@ -158,11 +158,11 @@ int main(void) { @autoreleasepool {
         uint8_t req[HID_REPORT_LEN] = { SL3_CMD_SET_CONTROLS, 0, 0, 0, 0, (uint8_t)SL3_CTL_SOURCE_AT(1), 1, 0 };
         CFDataRef cd = CFDataCreate(NULL, req, sizeof req);
         AudioObjectPropertyAddress ha = { kSL3PropHIDCommand, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
-        g_routing_known[1] = 1; g_st.thru[1] = 0;
+        g_routing_known[1] = 0; g_st.thru[1] = 0;
         OSStatus st = SL3_SetPropertyData(NULL, kObjDevice, 0, &ha, 0, NULL, sizeof cd, &cd);
         CFRelease(cd);
         check("a client's 0x33 to a deck's source: kept for the settle check, the status left to the box's report",
-              st == 0 && g_routing_known[1] == 0 && g_st.thru[1] == 0);
+              st == 0 && g_routing_known[1] == 1 && g_st.thru[1] == 0);
     }
 
     // The rate (engine/rate.inc.m), owned by the host on the SL 3: the box's rate corrected in the settle check, by a reply of
@@ -176,6 +176,23 @@ int main(void) { @autoreleasepool {
     box_answers = true;
     check("a rate the box hasn't: refused", request_sample_rate(96000.0) == kAudioDeviceUnsupportedFormatError &&
                                             config_change(kObjDevice, 96000) == kAudioHardwareBadObjectError && g_sr == 48000.0);
+
+    // The decks (engine/deck.inc.m), from the SL 3's facts: a deck's command, the log's list of them, and a client's command
+    // of several controls, which sets the decks among them and nothing else.
+    box_answers = true;
+    deck_write(1, true);
+    bool thru_cmd = last_cmd[0] == SL3_CMD_SET_CONTROLS && last_cmd[5] == 14 && last_cmd[6] == 1 && last_cmd[7] == 0;
+    deck_write(2, false);
+    bool usb_cmd = last_cmd[0] == SL3_CMD_SET_CONTROLS && last_cmd[5] == 20 && last_cmd[6] == 1 && last_cmd[7] == 1;
+    check("a deck's command: 0x33 to its output source, 8 + 6 per deck, 0 thru or 1 USB", thru_cmd && usb_cmd);
+    char list[64]; const uint8_t decks[3] = { 1, 0, 1 };
+    check("the decks in the log: \"Aux thru, Left USB, Right thru\"", !strcmp(deck_list(decks, list, sizeof list), "Aux thru, Left USB, Right thru"));
+    uint8_t range[HID_REPORT_LEN] = { SL3_CMD_SET_CONTROLS, 1, 0, 0, 0, 9, 6, 5, 5, 0x60, 0x60, 0, 0 };   // controls 9 to 14:
+    // the Left deck's block from its sensitivity, and its output source (14) on thru
+    g_routing_known[0] = g_routing_known[1] = g_routing_known[2] = 0;
+    deck_catch(range);
+    check("a client's range of controls: the deck among them caught, the others not",
+          !g_routing_known[0] && g_routing_known[1] && !g_routing_known[2]);
 
     printf("test-reports: %s\n", failed ? "FAIL" : "PASS");
     return failed != 0;
