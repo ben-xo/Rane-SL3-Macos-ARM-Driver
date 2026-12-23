@@ -5,6 +5,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 ## [Unreleased]
 
 ### Changed
+- `make flashstandintest` and `make flashimagetest` keep what they print, a refusal included, in `build/flashstandintest-<date>-<time>.txt` and `build/flashimagetest-<date>-<time>.txt`, so their result can be read after the window is closed.
 - The credits in the download, the installer's pages and the commands name both authors: "by pepelee and Ben XO" at INSTALLATION COMPLETE and on the Control Panel command, with Instagram @benxo under @pepeleedj, in English and Spanish.
 - The SL 3 Control Panel's level meters follow the volume slider's curve, from -64 dB (the bottom of the volume's range) to 0 dB: a full-scale signal with the slider at a quarter reaches a quarter of the meter. They were linear in dB from -60 dB, so a slider near the bottom still showed the meters half full.
 

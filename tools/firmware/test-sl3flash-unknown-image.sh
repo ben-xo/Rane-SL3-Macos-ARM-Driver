@@ -17,9 +17,15 @@
 #   - `sl3flash --update --firmware <copy>` must say "NOT a known Rane build", refuse with "not writing a
 #     final image that isn't one of Rane's known builds without --force", and exit 1, with nothing sent to
 #     the stand-in box. Its input is /dev/null, so even a broken refusal couldn't get past the typed "yes".
-# Prints PASS or FAIL for each check, then the summary; exit status 0 = every check passed.
+# Prints PASS or FAIL for each check, then the summary; exit status 0 = every check passed. Everything it prints, a
+# refusal included, is also kept in build/flashimagetest-<date>-<time>.txt, so the result can be read after the
+# window is closed.
 set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+mkdir -p "$ROOT/build"
+LOG="$ROOT/build/flashimagetest-$(date +%Y%m%d-%H%M%S).txt"
+echo "test-sl3flash-unknown-image: its output is kept in ${LOG#"$ROOT"/}"
+exec > >(tee "$LOG") 2>&1
 SRC=${1:-/Library/Audio/Plug-Ins/HAL/SL3Device.firmware}
 
 # Never with a Rane USB device attached (review lens 40), and not when that can't be told.

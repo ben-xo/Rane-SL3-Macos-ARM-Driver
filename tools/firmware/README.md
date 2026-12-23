@@ -100,9 +100,11 @@ through the same driver channel.
 - `test-sl3flash-unknown-image.sh` — `sl3flash --update` refuses an image that isn't Rane's known build
   without `--force`, tested with a copy of the installed image changed on the fly (nothing of Rane's is
   committed), on a build whose box is a stand-in. It runs `--update`, so it sources `rane-attached.sh` first
-  and runs only with no Rane device attached (`make flashimagetest`).
+  and runs only with no Rane device attached (`make flashimagetest`). It keeps what it prints in
+  `build/flashimagetest-<date>-<time>.txt`.
 - `test-sl3flash-standin.sh`, `test-sl3flash-standin.m` — every way out of `sl3flash`, on a build whose box
-  is a stand-in (`make flashstandintest`); it refuses while a Rane device is attached.
+  is a stand-in (`make flashstandintest`); it refuses while a Rane device is attached, and keeps what it prints in
+  `build/flashstandintest-<date>-<time>.txt`.
 
 Outside this folder: `tools/sl3dump.m` reads the EEPROM of a running box over USB (backup and
 verify), and `tools/SL3Passthrough.{h,m}`, shared by both tools, sends commands to the box through
