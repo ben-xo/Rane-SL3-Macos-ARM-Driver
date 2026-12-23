@@ -2438,10 +2438,9 @@ static void box_leaving(void) {
 }
 static void box_left(void) { g_decks_set = g_app_here = false; }
 
-/* The settle check on the SL 3. When the box's DSP has booted, its firmware puts every deck on USB audio (firmware 2.31;
-   2.50 does so at power-up) and sets the rate back to 44.1 kHz. The DSP boots after the box is configured, and again
-   after a USB suspend and resume (the Mac sleeping), so it can finish after connect_box has set thru and the rate. The
-   check: with nothing streaming, that each deck's output source is still the one the driver last knew
+/* The settle check on the SL 3. The box can set the decks' routing and its rate by itself: at power-up, and as its DSP
+   starts, which happens after the box is configured and again after a USB suspend and resume (the Mac sleeping), so it
+   can finish after connect_box has set thru and the rate. The check: with nothing streaming, that each deck's output source is still the one the driver last knew
    (g_routing_known: what it set, thru or the routing kept across a replug, or what a client set through it, so a deck
    put on USB on purpose stays there); and that the box's rate is the driver's. Each correction is logged. */
 static void settle_box(const char *why, uint32_t gen) {

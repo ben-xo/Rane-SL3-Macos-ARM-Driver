@@ -109,7 +109,7 @@ names, or network details. Read the files before you attach them: they are plain
 - BOX-01 pairs the tester's answer about the power supply with the box's "Ext. Power": yes with the supply
   plugged in and no without (1 and 0 from `sl3panel` 1.4.4 and earlier) says PD4 is the supply's sense, as the firmware suggests.
 - SERATO-01: the capture gaps are the driver's "ms not captured" lines while Serato played, with the time it
-  played. A box on firmware 2.31 shows in `auto.status`: its own log lines are in the diagnostic.
+  played.
 - The stream and the tone need the driver and `sl3panel` of 1.4.4 or later (`sl3panel stream`): with an older
   one installed, the kit skips them and says so.
 - **macOS blocks the first command a tester opens**, because the download isn't notarized. Unzipping a

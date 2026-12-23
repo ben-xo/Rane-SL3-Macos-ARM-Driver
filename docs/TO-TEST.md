@@ -13,8 +13,6 @@ tested").
 
 - More Macs, macOS versions, USB ports and hubs (SYS-01), and more Intel Macs (SYS-02).
 - The right-hand channels 2, 4 and 6, each by itself through a loopback (BOX-05).
-- A box on firmware 2.31: the settle check puts back the routing and the rate after a slow DSP boot at connect
-  (ENG-02).
 - A USB 2 Mac (the 2010 MacBook Air): glitch tests at the 6 ms input safety offset, idle and busy, at both rates;
   a 120 s glitch test at 6 ms under memory load (`memload`, both threads), and Serato DJ Pro 2.5.5 under that load
   (`docs/SL3-AUDIO-ENGINE.md`, the USB 2 part of the input safety offset).

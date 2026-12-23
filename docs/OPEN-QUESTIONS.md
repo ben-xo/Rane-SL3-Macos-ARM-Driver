@@ -21,9 +21,9 @@ the specification of the community test kit (`docs/COMMUNITY-TESTING.md`): the k
 - **How a run answers it** starts with one of:
   - `auto:` a run measures it with no help;
   - `guided:` the tester does one simple thing, or answers one question, and the run records the evidence;
-  - `special (…):` it needs a setup most testers don't have: a USB 1.1 hub, a loopback cable, an Intel Mac,
-    a firmware update, or a box on firmware 2.31. A firmware update is never asked of a tester, and is done
-    only by the maintainers, as an approved step;
+  - `special (…):` it needs a setup most testers don't have: a USB 1.1 hub, a loopback cable, an Intel Mac, or
+    a firmware update. A firmware update is never asked of a tester, and is done only by the maintainers, as an
+    approved step;
   - `unsafe:` it needs a box with no firmware (an interrupted update) or Rane's loader running on one. It is
     never asked of a tester, and stays open;
   - `none:` no tester's run can answer it: static analysis, or a maintainer's own build or tools.
@@ -94,7 +94,6 @@ the specification of the community test kit (`docs/COMMUNITY-TESTING.md`): the k
 | ID | Question | Current belief | Used in | How a run answers it | Kit step |
 |---|---|---|---|---|---|
 | ENG-01 | What caused the two glitchy runs? | [unknown]; not reproduced | `docs/SL3-AUDIO-ENGINE.md`, "Still open", "Two glitchy runs" | special (loopback cable): hwtest's glitch tests on many setups, each with its configuration; the kit has no loopback step | — (not in the kit) |
-| ENG-02 | After a slow DSP boot at connect (firmware 2.31), does the settle check put back the routing and the rate? | Yes [read; measured after a Mac sleep, not at connect] | `docs/SL3-AUDIO-ENGINE.md`, "Still open", "the settle check after a slow DSP boot at connect"; `plugin/SL3Device.m`, `settle_check()`, "the box had lost the decks' routing: put back" | special (firmware 2.31): the driver's "had lost the decks' routing: put back" line after a connect | — (not in the kit) |
 | ENG-03 | Would shorter transfers or a smaller write guard save up to ~1 ms of output latency? | Possibly [inferred] | `docs/SL3-AUDIO-ENGINE.md`, "Still open", "The output side (2 ms safety offset" | none: a maintainer's build | — |
 | ENG-04 | Is a playback transaction list fatal only when 192 bytes or more lie before a page boundary? | [inferred: every build checked]; moot, as no list crosses a page now | `docs/SL3-AUDIO-ENGINE.md`, entry 31, "a list is fatal when 192 bytes or more" | none | — |
 

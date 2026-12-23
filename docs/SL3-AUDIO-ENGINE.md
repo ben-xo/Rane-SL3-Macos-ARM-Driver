@@ -398,7 +398,7 @@ keys would move only channels 1–2, the Aux deck.
 The rate policy is `plugin/engine/rate.inc.m`, the same in the four drivers: the host owns the rate (the SL 2 and
 SL 3: `RATE_BY_BOX 0`) or the box does (the SL 4's rate input: `RATE_BY_BOX 1`). On the SL 3 the box is set to the
 device's rate at connect and at every stream start, and the settle check (`rate_reconcile`) sets it back if it is
-found at another (firmware 2.31's DSP start puts it at 44.1 kHz).
+found at another (the box resets its rate to 44.1 kHz at power-up).
 
 - Rates change through `RequestDeviceConfigurationChange` / `PerformDeviceConfigurationChange`.
 - `0x31` from a client over `sl3h` to the other supported rate is routed the same way: the box only gets it

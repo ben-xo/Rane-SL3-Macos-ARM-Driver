@@ -42,7 +42,7 @@ WAIT_S=${SL3KIT_WAIT_S:-300}
 # The questions the shared steps answer (docs/OPEN-QUESTIONS.md).
 Q_MAC=SYS-01; Q_HOST=SYS-03; Q_USB="USB-02 USB-03"; Q_STREAM=SYS-01; Q_TONE=SYS-01
 Q_PAD=""                                     # none: the SL 3's samples are packed 24-bit, with no pad byte
-NOT_ASKED="USB-01, FW-02 and LDR-01 to LDR-03 (a box with no firmware), FW-03 (firmware updates), BOX-03, BOX-05 and ENG-01 (a loopback cable), ENG-02 (a box on firmware 2.31), USB-02 at full speed (a USB 1.1 hub)"
+NOT_ASKED="USB-01, FW-02 and LDR-01 to LDR-03 (a box with no firmware), FW-03 (firmware updates), BOX-03, BOX-05 and ENG-01 (a loopback cable), USB-02 at full speed (a USB 1.1 hub)"
 CONNECT_EN="Connect the SL 3 to this Mac with its USB cable."
 CONNECT_ES="Conecta la SL 3 a este Mac con su cable USB."
 TONE_PAIR=left                               # the panel's stream output for the tone
