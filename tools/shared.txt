@@ -87,3 +87,4 @@ keys tools/kit/BOXdiag.sh sl2,sl3,sl4 OURS RANES
 keys tools/device.sh all DEV DRIVER FLASHER LOG_TAG PANEL_NAME PKG_FILE PKG_ID REPO SERIAL_ALL SLUG SUBSYS UNIT USB_BOOT_BCD USB_FIRMWARE USB_ID USB_ID_ALL ZIP_FILE ZIP_TOP
 keys tools/device.sh sixty ZIP_FILE_SIM
 keys tools/check-package.sh all API_FRAMEWORKS dev_checks() dev_option() ES_COMMANDS FIRMWARE_WORDS KIT_SH STUB_KEXTS TOOLS VERSION_BINS VERSION_BUNDLES ZIP_FILES ZIP_SCRIPTS ZIP_TREES
+AGENTS.md                                          marked   1cf901c189d338d506c1b17b130d6d7d all
