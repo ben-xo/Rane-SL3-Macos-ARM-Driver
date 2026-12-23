@@ -105,6 +105,11 @@ enum ControlPanelTest {
         guard case .connected(let box) = m.state else { return "no box" }
         return box.externalPower.map { $0 ? "Yes" : "No" } ?? "—"
     }
+    /// What the firmware row says: out of date (red, with the update) or the latest.
+    @MainActor static func outdated(_ m: PanelModel) -> String {
+        guard case .connected(let box) = m.state else { return "no box" }
+        return box.firmwareOutdated ? "out of date" : "latest"
+    }
     @MainActor static func main() {
         _ = NSApplication.shared; NSApp.setActivationPolicy(.prohibited)   // the app's meters look for its windows
         setvbuf(stdout, nil, _IOLBF, 0)
@@ -116,32 +121,38 @@ enum ControlPanelTest {
         func check(_ what: String, _ got: String, _ want: String) {
             print("\(got == want ? "PASS" : "FAIL")  \(what): \(got)\(got == want ? "" : ", wanted \(want)")"); if got != want { failed += 1 }
         }
-        // Firmware 2.50 reports the supply and the driver's status follows it: the app reads that twice a second. With
-        // 2.31 the app has to ask the box, every 2 s.
-        for (firmware, name, soon) in [(UInt32(50), "2.50", 0.8), (31, "2.31", 2.8)] {
+        // The power supply row is the driver's status, which the app reads twice a second. Firmware 2.50 reports the
+        // supply, so the status follows it; 2.31 doesn't, so the row keeps what the driver read as the box connected, and
+        // the firmware row says to update. The app asks the box only for its phono sensitivities, once a connection.
+        for (firmware, name) in [(UInt32(50), "2.50"), (31, "2.31")] {
             Standin.firmware = firmware
             for on in [true, false] {
                 Standin.plug(power: on)
                 let m = PanelModel(); wait(0.3)
                 check("\(name): opened with the supply \(on ? "in" : "out")", row(m), on ? "Yes" : "No")
             }
+            // (The box connected with the supply out, as the loop above left it.)
+            let known = firmware == 31 ? "No" : "Yes"   // 2.31: what the driver read as the box connected
             Standin.supply(true)
-            // The box is asked again only while the window can be seen; the test shows none, so it says so itself.
-            let m = PanelModel(); m.visible = { true }; wait(0.3); check("\(name): plugged in since the box connected, then opened", row(m), "Yes")
-            Standin.supply(false); wait(soon); check("\(name): plugged out while open", row(m), "No")
-            Standin.supply(true); wait(soon); check("\(name): plugged in again", row(m), "Yes")
-            Standin.asked = 0; wait(5); check("\(name): asks the box again only where it must", Standin.asked > 0 ? "asks" : "doesn't ask", firmware == 31 ? "asks" : "doesn't ask")
-            check("\(name): and at most every 2 s", Standin.asked <= 3 ? "yes" : "\(Standin.asked) times in 5 s", "yes")
-            m.visible = { false }; Standin.asked = 0; wait(3); check("\(name): the window hidden, times it asks", "\(Standin.asked)", "0")
-            m.visible = { true }
+            let m = PanelModel(); m.visible = { true }; wait(0.3); check("\(name): plugged in since the box connected, then opened", row(m), known)
+            check("\(name): the firmware shown as out of date", outdated(m), firmware == 31 ? "out of date" : "latest")
+            Standin.supply(false); wait(0.8); check("\(name): plugged out while open", row(m), "No")
+            Standin.supply(true); wait(0.8); check("\(name): plugged in again", row(m), known)
+            Standin.asked = 0; wait(5); check("\(name): the box asked again", "\(Standin.asked)", "0")
             Standin.unplug(); wait(0.8); check("\(name): the box unplugged", row(m), "no box")
             Standin.plug(power: false); wait(0.8); check("\(name): back, with the supply out", row(m), "No")
             Standin.answers = false; Standin.unplug(); wait(0.8); Standin.plug(power: true); wait(0.8); check("\(name): back, the box not answering", row(m), "—")
             Standin.answers = true; wait(2.8); check("\(name): then answering", row(m), "Yes")
         }
-        // Firmware 2.50: the row is the driver's status, even before the app's own read of the box has an answer.
+        // The app's own read unanswered: the sensitivities asked again every 2 s while the window can be seen, and never
+        // while it can't; the power row is the driver's status all along.
         Standin.firmware = 50; Standin.answers = true; Standin.plug(power: true); Standin.panelUnanswered = true
-        do { let m = PanelModel(); wait(0.3); check("2.50: the app's own read unanswered, the driver's status says", row(m), "Yes") }
+        do {
+            let m = PanelModel(); m.visible = { true }; wait(0.3)
+            check("the app's own read unanswered, the driver's status says", row(m), "Yes")
+            Standin.asked = 0; wait(5); check("  the box asked again, at most every 2 s", (1...3).contains(Standin.asked) ? "yes" : "\(Standin.asked) times in 5 s", "yes")
+            m.visible = { false }; Standin.asked = 0; wait(3); check("  the window hidden, times it asks", "\(Standin.asked)", "0")
+        }
         Standin.panelUnanswered = false
         // A deck the box doesn't switch says so, by its name, for 5 s; one it switches says nothing.
         Standin.answers = true; Standin.plug(power: false)

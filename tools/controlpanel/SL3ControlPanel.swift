@@ -47,11 +47,6 @@ enum SL3Driver {
     /// A deck's output source, 1 = USB audio, 0 = analogue thru: bytes 8, 14, 20.
     static func ctlSource(_ deck: Int) -> UInt8 { UInt8(3 + 6 * deck + 5) }
     static let sensitivitySteps = 16
-    /// Whether a power supply is plugged into the box (1) or it runs on USB power alone (0), read only.
-    static let ctlExternalPower = 21
-    /// The oldest firmware known to report its power supply going in or out (0x39), which the driver keeps in its
-    /// status; 2.31 sends no such report, so there it has to be asked.
-    static let powerReportedFrom = (major: 2, minor: 50)
 
     static func fourCC(_ s: String) -> AudioObjectPropertySelector {
         s.utf8.reduce(0) { $0 << 8 | AudioObjectPropertySelector($1) }
@@ -352,11 +347,9 @@ final class PanelModel: ObservableObject {
     let meters = MeterModel()
     private var timer: Timer?
     private(set) var device: AudioObjectID?
-    /// The phono sensitivities, which only the box's control bytes hold (not the status), and whether a power
-    /// supply was in when those were last read (nil: the box didn't answer). Read once per connection and after
-    /// each change, not at every refresh; more often only where the box has to be asked (readControlsAgain).
+    /// The phono sensitivities, which only the box's control bytes hold (not the status). Read once per connection
+    /// and after each change, not at every refresh; again only while the box hasn't answered (readControlsAgain).
     private var sensitivity: [Int]?
-    private var externalPower: Bool?
     private var controlsRead = false
     private var controlsReadAt = Date.distantPast
     var visible: () -> Bool = windowVisible
@@ -397,24 +390,20 @@ final class PanelModel: ObservableObject {
     /// Forget what the control bytes said, so they are read again at the next connection.
     private func forgetControls() {
         sensitivity = nil
-        externalPower = nil
         controlsRead = false
     }
 
-    /// Read the phono sensitivities and the power supply from the box's control bytes (0x32).
+    /// Read the phono sensitivities from the box's control bytes (0x32).
     private func readControls(_ dev: AudioObjectID) {
         controlsRead = true
         controlsReadAt = Date()
-        guard let c = SL3Driver.controls(dev) else { externalPower = nil; return }
+        guard let c = SL3Driver.controls(dev) else { return }
         sensitivity = (0..<SL3Driver.decks).map { Int(c[Int(SL3Driver.ctlSensitivity($0))]) }
-        externalPower = c[SL3Driver.ctlExternalPower] != 0
     }
 
-    /// Where the box doesn't report its power supply (firmware 2.31: the driver's status can't follow it), or hasn't
-    /// answered yet, ask it again every 2 s while the window can be seen: soon enough for someone watching the row as
-    /// they plug the supply in, and one short command to the box, which it answers in a few milliseconds.
-    private func readControlsAgain(_ dev: AudioObjectID, powerReported: Bool) {
-        guard !powerReported || sensitivity == nil, visible(),
+    /// Where the box hasn't answered yet, ask it again every 2 s while the window can be seen.
+    private func readControlsAgain(_ dev: AudioObjectID) {
+        guard sensitivity == nil, visible(),
               Date().timeIntervalSince(controlsReadAt) >= 2 else { return }
         readControls(dev)
     }
@@ -439,10 +428,10 @@ final class PanelModel: ObservableObject {
         if s.debug_build != 0, let version = driverVersion { driverVersion = version + " (debug build)" }
         if s.boot_mode != 0 { forgetControls(); state = .bootloader; return }
         if s.connected == 0 { forgetControls(); state = .noBox; return }
-        // Newly connected: ask the box for its phono sensitivities and power supply. Where the firmware reports the
-        // supply, the driver's status follows it (ext_power: 2 in, 1 out, 0 not known), and the row reads that.
-        let powerReported = (Int(s.version_maj), Int(s.version_min)) >= SL3Driver.powerReportedFrom
-        if controlsRead { readControlsAgain(dev, powerReported: powerReported) } else { readControls(dev) }
+        // Newly connected: ask the box for its phono sensitivities. The power supply is the driver's status (ext_power:
+        // 2 in, 1 out, 0 not known), which follows the box's reports; firmware 2.31 sends none, and its row shows the
+        // firmware as out of date, with the update.
+        if controlsRead { readControlsAgain(dev) } else { readControls(dev) }
         // Connected: collect what the panel shows.
         let rate = Double(s.sample_rate > 0 ? s.sample_rate : 44100)
         let volume = SL3Driver.volume(dev)
@@ -463,7 +452,7 @@ final class PanelModel: ObservableObject {
             thru: thru.map { $0 != 0 },
             sensitivity: sensitivity,
             overload: overload.map { $0 != 0 },
-            externalPower: powerReported ? (s.ext_power == 0 ? nil : s.ext_power == 2) : externalPower,
+            externalPower: s.ext_power == 0 ? nil : s.ext_power == 2,
             fullSpeed: s.usb_link == 1,
             outputLatencyMs: Double(SL3Driver.latencyFrames(dev, kAudioObjectPropertyScopeOutput)) * 1000 / rate,
             inputLatencyMs: Double(SL3Driver.latencyFrames(dev, kAudioObjectPropertyScopeInput)) * 1000 / rate,
