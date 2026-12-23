@@ -30,7 +30,7 @@
 # Everything goes to build/validate-<date>-<time>/ too: this run's output, each step's (numbered, for sorting),
 # the driver's log, and timings.txt: each phase, the steps at the box, the Serato step and the whole run (with
 # hwtest's own, hwtest-timings.txt), which the summary's last block sets against the times above
-# (tools/timings.sh --compare), with lines for the maintainers where they are not yet timed or off by
+# (tools/timings.sh --compare), with lines for the maintainers where there is none or it is off by
 # a quarter. The summary, which people paste, gives the home folder as ~.
 # Exit status: 0 = nothing failed, 1 = something failed, 2 = not run (no box or no driver when it starts).
 set -u
@@ -60,7 +60,7 @@ esac
 # When the person is needed, in minutes from the run's start, without the wait for someone to reach the box (27 s),
 # measured in build/validate-20261217-171156 (SL 3, firmware 2.50, 44.1 and 48 kHz, 2026-12-17, by itself, on the
 # 1.5.0 package), with tools/timings.sh: the steps at the box began 13.3 min in and took 1.4 min, and the run took
-# 15.5 min without its Serato step (0.5 min). The prologue rounds them (about_min); "": not yet timed.
+# 15.5 min without its Serato step (0.5 min). The prologue rounds them (about_min); "": no measured time.
 AT_BOX_AFTER_MIN=13.3
 AT_BOX_FOR_MIN=1.4
 RUN_MIN=15.5
@@ -581,8 +581,7 @@ elif [ -n "$RUN_MIN" ]; then
     echo "phase $(phase_letter $K) (hwtest on the release package), and take $(about_min "$AT_BOX_FOR_MIN"). The whole run takes $(about_min "$RUN_MIN")."
 else
     echo "When you're needed: after Return below, it asks for administrator approval once, checks the setup, and then"
-    echo "works by itself until the steps at the box, in phase $(phase_letter $K) (hwtest on the release package). How long it takes is"
-    echo "not yet timed on this model."
+    echo "works by itself until the steps at the box, in phase $(phase_letter $K) (hwtest on the release package)."
 fi
 ! asked serato || echo "Then, last, the $SERATO step: it opens by itself; quit it when asked."
 together || say_awake
@@ -739,7 +738,7 @@ nt=$( { for r in "${RESULTS[@]}"; do IFS=$US read -r s name detail <<< "$r"; [ "
 [ -n "$nt" ] && { echo "Not tested:"; echo "$nt" | grep -v '^$' | no_home | wrap; }
 [ -z "$(not_asked_for)" ] || echo "Not asked for: $(not_asked_for)"
 cat "$RUN/configuration.txt" 2>/dev/null || echo "Configuration: $DEV (no hwtest ran)"
-# The run's times against the device block's, with lines for the maintainers where they're not yet timed or off.
+# The run's times against the device block's, with lines for the maintainers where there is none or it is off.
 if together; then
     echo "Run $([ -z "$RANE_TOGETHER_WITH" ] || echo "at the same time as the $RANE_TOGETHER_WITH ")by tools/validate-together.sh, so its times aren't compared."
 elif [ -n "$(not_asked_for)" ]; then

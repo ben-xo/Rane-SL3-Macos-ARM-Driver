@@ -2,7 +2,8 @@
 
 <!-- per-device { -->
 If you have an SL 3, the test kit in the download checks the driver on yours and asks you a few short
-questions. You send back one zip file. Every answer settles a question in `docs/OPEN-QUESTIONS.md`.
+questions. You send back one zip file. Every answer settles a question in `docs/OPEN-QUESTIONS.md`;
+`docs/TO-TEST.md` lists what is still to be tested on a box.
 <!-- } -->
 
 **Never test before a gig.** Keep the mixer's master, booth and headphone levels low. The kit plays quiet

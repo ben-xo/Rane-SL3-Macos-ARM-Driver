@@ -5,8 +5,8 @@ Mac (a 2010 MacBook Air, macOS 12.7.6, 2026-12-17); and one on 2.50 (Macmini9,1,
 macOS 26.5.2, 48 kHz, high speed link, 2 USB hubs, no power supply connected) [reported: #35]. A third, on 2.50,
 was used on Linux, without this driver [reported: #2]. Much of what the driver relies on was read from Rane's
 driver and firmware, or inferred from them. This document lists every fact that is still open, one row per
-question, with how a run answers it. It is the specification of the community test kit
-(`docs/COMMUNITY-TESTING.md`): the kit is built from this table.
+question, with how a run answers it; `docs/TO-TEST.md` is the list of what is still to be tested on a box. It is
+the specification of the community test kit (`docs/COMMUNITY-TESTING.md`): the kit is built from this table.
 
 - **IDs** are `AREA-NN`. An ID is stable: a new question takes the next free number in its area, and an
   answered question keeps its ID, moves to "Answered" below, and its answer goes where "Used in" says.

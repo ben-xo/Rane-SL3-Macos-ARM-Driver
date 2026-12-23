@@ -497,7 +497,7 @@ keys would move only channels 1–2, the Aux deck.
   refreshes them; taking the device out of the device list and putting it back does. Whether a configuration change
   that does change the offset has the HAL read it is not known: Apple's `AudioServerPlugIn.h` names "changing the safety
   offset" among the changes that must go through `RequestDeviceConfigurationChange`, and libASPL's `SetSafetyOffsetAsync`
-  relies on it, but nobody has measured it here. A debug build tries it (`sl3dbg cfgsafety 1`, "Still open").
+  relies on it [read]. A debug build tries it (`sl3dbg cfgsafety 1`, "Still open"); the box test is in `docs/TO-TEST.md`.
 - A HAL plug-in can keep settings across restarts in the storage the HAL keeps for it (`WriteToStorage`,
   `CopyFromStorage`).
 - An isochronous transfer scheduled 4 frames ahead was refused (`0xe00002ee`) on an M-series Mac. Start 8 ahead.
@@ -1316,7 +1316,7 @@ What has been confirmed on the hardware is under "Results".
   completions no later than usual (8.5 ms at most). A lead not followed: two capture completions delivered
   out of order would show as exactly this (the later one fills the earlier frame with silence).
 - The output side (2 ms safety offset + 1.5 ms output latency) is set by the 1 ms write guard and 1 ms
-  transfers; shorter transfers or a smaller guard might save up to ~1 ms.
+  transfers; shorter transfers or a smaller guard might save up to ~1 ms [untested].
 - **A new input safety offset without the device leaving the list.** Today the driver takes the device out of the
   device list for half a second (`relist_device`), which an app holding it idle sees as the device going away. A debug
   build can use a configuration change instead (`sl3dbg cfgsafety 1`: `RequestDeviceConfigurationChange` with its own
