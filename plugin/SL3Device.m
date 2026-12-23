@@ -8,7 +8,7 @@
  * Capabilities:
  *   - 6-channel 24-bit (packed, 3 bytes) / 44.1 & 48 kHz Isochronous USB Audio: channels 1-2 Aux,
  *     3-4 Left deck, 5-6 Right deck
- *   - Low-latency playback: transfers queued 128 ms ahead, audio written into them shortly
+ *   - Low-latency playback: transfers queued 256 ms ahead, audio written into them shortly
  *     before they play; packet sizes predicted from the box's clock and steered to match capture
  *     (docs/SL3-AUDIO-ENGINE.md)
  *   - Automatic USB audio / analogue thru switching: USB audio at stream start, analogue thru 1 s after the
@@ -149,7 +149,7 @@ static os_log_t g_log;
 #define LOG_ERR(fmt, ...) os_log_error(g_log, "[SL3] " fmt, ##__VA_ARGS__)
 
 /* Debug build (make plugin DEBUG=1): streaming diagnostics (counters, timing histograms, periodic
-   "DBG" log lines) and the 'sl3h' debug commands 0xF3-0xF5 (test hooks,
+   "DBG" log lines) and the 'sl3h' debug commands (SL3_CMD_DBG_*, from 0xF0 up: test hooks,
    handled by the driver and never sent to the box; see dbg_command). A release build compiles
    none of it, and refuses every 'sl3h' command from 0xF0 up. */
 #ifndef SL3_DEBUG
@@ -4045,11 +4045,7 @@ static OSStatus SL3_GetPropertyData(AudioServerPlugInDriverRef d, AudioObjectID 
 }
 
 #if SL3_DEBUG
-/* 'sl3h' debug commands. Each takes its argument from byte [5] onwards:
-     0xF3 <ms hi> <lo> hold the USB queue this long, once, as a completion stall would
-     0xF4 <n>          treat the next n capture packets as errored
-     0xF5 <0|1>        1: the early reader places nothing, as on a Mac where it can't work
-     0xF9 <ms hi> <lo> the next capture request skips this many USB frames: input lost, playback untouched */
+/* 'sl3h' debug commands: SL3_CMD_DBG_* (the enum at the top gives each one's arguments, from byte [5] onwards). */
 static OSStatus dbg_command(const uint8_t *c, CFIndex len) {
     /* Every command needs at least its first argument byte, [5]. */
     if (len < 6) return kAudioHardwareBadPropertySizeError;
