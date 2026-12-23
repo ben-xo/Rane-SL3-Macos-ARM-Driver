@@ -5,6 +5,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 ## [Unreleased]
 
 ### Changed
+- The package's build (Installer/build-pkg.sh), its install scripts, Distribution.xml and title strings are one template shared by the four Rane drivers, with the names from tools/device.sh; the package installs the same files as before.
 -  Install.command, Uninstall.command and Control-Panel.command are one template shared by the four Rane drivers: each reads the driver's names from tools/device.sh, beside it in the download, and keeps only what is the SL 3's own in its device block.
 - The installer's texts, the test kit and the hardware tests no longer remark on what is not timed or tested yet: `docs/TO-TEST.md` is the list of what is still to test on a box.
 - The SL 3 Control Panel says when the SL 3 is connected but the driver isn't loaded, and when the driver is loaded but has no device for a connected SL 3 ("The SL 3 isn't ready": unplug it and plug it in again), as the Sixty-series panel does.
