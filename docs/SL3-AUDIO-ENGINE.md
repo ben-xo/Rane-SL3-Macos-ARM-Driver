@@ -1161,6 +1161,15 @@ setting or early read (44), and the heartbeat below.
       the next stream; the first fails on the code before. On the Air with an SL 3: `sl3panel status` straight after a connect, not
       yet run.
     - Ported from the SL 2's `d252114` (its entry 104).
+56. **A HID read that completed after its pipe's abort threw could read through a released buffer.**
+    - Symptom: none seen; found by reading (1.5.0 review, driver-core-2). The driver's host process would crash.
+    - Cause: `hid_read`'s completion read `g_hbuf_in` first and checked that its pipe was still the open one after. When
+      `abortWithError:` throws, `usb_fault` releases the HID side with the read still queued, and a report from the box then
+      completes it: a NULL buffer, or the next connection's.
+    - Fix: the completion returns first if it was aborted or its pipe is no longer the open one, before it reads anything.
+    - Test: `make faulttest`: the stand-in completes the HID read queued before an unplug whose abort or destroy throws, with a
+      report; on the code before, a segmentation fault.
+    - Ported from the SL 2's `81a0445` (its entry 105).
 
 ## Testing
 
