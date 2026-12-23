@@ -269,13 +269,15 @@ here, which counts twice in the round trip; the input safety offset (counted onc
 ### 3. Playback: deep schedule with late writes (`dp_*`)
 
 **The approach.**
-- 128 transfers of 1 ms are kept queued ahead, in buffers from `-[IOUSBHostObject ioDataWithCapacity:]`,
-  zero-filled when submitted.
+- 256 transfers of 1 ms are kept queued ahead on a USB 3 (XHCI) controller, 128 on an EHCI one (`DP_SLOTS`,
+  `DP_SLOTS_EHCI`), in buffers from `-[IOUSBHostObject ioDataWithCapacity:]`, zero-filled when submitted. A slot whose
+  request the controller refuses for a frame more than 128 ahead (`DP_FAR`) gives the frame back and stays out for the
+  rest of the stream, so the schedule is as deep as the controller allows.
 - WriteMix writes each sample straight into the queued transfer that will carry it, while that transfer is
   still at least 1 USB frame (1 ms, `DP_WRITE_GUARD_FRAMES`) from starting.
 - Completions only queue new transfers at the far end of the schedule. So a stall in completion delivery does
-  not interrupt the audio unless it outlasts the queue: about 120 ms at small IO buffers (the 128 ms queued,
-  less how far ahead the HAL writes, about two IO buffers plus the safety offset).
+  not interrupt the audio unless it outlasts the queue: about 250 ms at small IO buffers on USB 3 (the 256 ms queued,
+  less how far ahead the HAL writes, about two IO buffers plus the safety offset), about 120 ms on EHCI.
 
 **Why late writes work.**
 - The controller reads a transfer's buffer when the transfer starts, not when it is submitted. Apple DTS
@@ -299,7 +301,7 @@ here, which counts twice in the round trip; the input safety offset (counted onc
   1 ms span of positions within a frame plus the 1 ms guard, leaving 1.5 ms of margin for a late IO thread.
 
 **Packet sizes.**
-- Sizes are fixed when a transfer is queued, about 128 ms before it plays, so they cannot be copied from
+- Sizes are fixed when a transfer is queued, up to 256 ms before it plays, so they cannot be copied from
   capture packets.
 - They are predicted from the clock tracker's rate and steered so that the cumulative frames sent through
   each USB frame equal the cumulative frames captured through it (`dp_track_capture`, over about 1 s). The
@@ -1099,6 +1101,22 @@ setting or early read (44), and the heartbeat below.
       EHCI; it fails on the code before. On a box: `sl3dbg stall 100` and `150` during a stream, a gap before, none after. Not yet
       run on an SL 3.
     - Ported from the SL 2's `c30036f` (its entry 99).
+51. **On a USB 3 controller, a stall over about 110 ms could still break the output, and left Serato's REL playing late for good.**
+    - Symptom: seen on an SL 2 (its #59's Serato DVS test, run B), with capture already 256 deep (its entry 99): stalls of 130, 150
+      and 165 ms gave output dropouts of 30, 49 and 65 ms, and Serato's track in REL then played 20, 40 and 57 ms late for the rest
+      of the run [measured on an SL 2, 2026-12-18]. Not yet seen with an SL 3; its driver queued playback the same way.
+    - Cause: the playback schedule held 128 ms, so a longer stall emptied it and it restarted (`dp_anchor`), passing over the
+      positions of the frames that got nothing. The driver keeps time through that: with a plain player instead of Serato, stalls of
+      150, 165 and 130 ms passed over 41, 53 and 15 ms and the output came back on time (offsets within 0.1 ms) [measured on an
+      SL 2]. The lasting delay is Serato's own response to the output's gap, so the cure is not to have the gap.
+    - Fix: 256 transfers on a USB 3 (XHCI) controller (`DP_SLOTS`), the depth capture has there, and 128 on EHCI (`DP_SLOTS_EHCI`),
+      what is known to work there. A slot whose request is refused for a frame more than 128 ahead (`DP_FAR`) gives the frame back,
+      with its packet sizing as it was, and stays out for the stream, logged once: the schedule keeps within what the controller
+      takes, with no frame left without a transfer.
+    - Test: `make faulttest`: 256 slots; with a stand-in refusing playback more than 150 frames ahead, 143 taken and 113 left out
+      once, the frames and their positions in a row; 128 on EHCI; it fails on the code before. On a box: `sl3dbg stall 150` during
+      a stream leaves no playback restart. Not yet run on an SL 3.
+    - Ported from the SL 2's `8c3c0af` (its entry 100).
 
 ## Testing
 
