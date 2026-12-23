@@ -1127,7 +1127,7 @@ setting or early read (44), and the heartbeat below.
       and 256 deep and playback 256 deep, refusing nothing, and refused frames fell evenly over the frame counter's cycles
       (SL-ALIGNMENT/i11-ehci-refusal.md).
     - Fix: a request refused once the stream has stopped is the stop's own: capture and playback return without a word.
-    - Test: on the Air, hwtest's restarts with no such line. Not yet run with an SL 3. The debug hooks 0xFA to 0xFC set the next
+    - Test: on the Air, hwtest's restarts with no such line. Not yet run with an SL 3. The debug hooks 0xF0, 0xF1 and 0xFC set the next
       stream's depths and lead for experiments like this.
     - Ported from the SL 2's `65a5379` (its entry 101).
 53. **On a USB 2 controller, a stall over about 120 ms could still break the output.**

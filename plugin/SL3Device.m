@@ -108,8 +108,8 @@ enum {
     SL3_CMD_DBG_OLDCLOCK   = 0xF6,   /* [5] 1: the USB clock from frame numbers, as on macOS 12 to 15; 0: as this macOS has it */
     SL3_CMD_DBG_RESERVE    = 0xF8,   /* [5] n, signed: keep n samples more (or fewer) in the box's playback reserve than DP_RESERVE */
     SL3_CMD_DBG_LOSE       = 0xF9,   /* [5..6] ms, big-endian: the next capture request skips this many USB frames, once */
-    SL3_CMD_DBG_CAPDEPTH   = 0xFA,   /* [5..6] n, big-endian: the next streams' capture requests in flight (0: the driver's own) */
-    SL3_CMD_DBG_CAPLEAD    = 0xFB,   /* [5] n: the next streams' first capture request this many frames ahead (0: the driver's 32) */
+    SL3_CMD_DBG_CAPDEPTH   = 0xF0,   /* [5..6] n, big-endian: the next streams' capture requests in flight (0: the driver's own) */
+    SL3_CMD_DBG_CAPLEAD    = 0xF1,   /* [5] n: the next streams' first capture request this many frames ahead (0: the driver's 32) */
     SL3_CMD_DBG_PLAYDEPTH  = 0xFC,   /* [5..6] n, big-endian: the next streams' playback transfers queued (0: the driver's own) */
     /* Reports the driver makes itself (not from the box), queued for clients like the box's: */
     SL3_EVT_SAMPLE_RATE    = 0x4F,   /* [5..7] rate, big-endian */
@@ -196,7 +196,7 @@ static _Atomic int      dbg_reserve;       /* 0xF8: samples more (or fewer) than
 static _Atomic bool     dbg_no_early;      /* 0xF5: the early reader places nothing, as where it can't work */
 static _Atomic bool     dbg_old_clock;     /* 0xF6: the USB clock from frame numbers, whatever this macOS has */
 static _Atomic uint32_t dbg_lose_ms;       /* 0xF9: the next capture request skips this many USB frames, once */
-static _Atomic uint32_t dbg_cap_depth, dbg_cap_lead, dbg_play_depth;   /* 0xFA to 0xFC: the next streams' (0: the driver's own) */
+static _Atomic uint32_t dbg_cap_depth, dbg_cap_lead, dbg_play_depth;   /* 0xF0, 0xF1, 0xFC: the next streams' (0: the driver's own) */
 static int      dbg_cap_inflight;          /* capture requests queued and not yet completed (g_q) */
 static uint64_t dbg_cap_done_fc;           /* the USB frame of the last capture completion handled (g_q) */
 static double   dbg_cap_done_late;         /* how long after that frame it was handled, in frames (g_q) */
@@ -2476,7 +2476,7 @@ static void dp_release(void) {
 static bool cap_alloc(void) {
     NSError *e = nil;
     g_cap_nxf = CAP_NXF;
-#if SL3_DEBUG   /* 0xFA: another depth, for an experiment */
+#if SL3_DEBUG   /* 0xF0: another depth, for an experiment */
     uint32_t cd = atomic_load(&dbg_cap_depth);
     if (cd) { g_cap_nxf = cd < CAP_NXF ? (int)cd : CAP_NXF; DBG_LOG("DBG capture depth %d (hook)", g_cap_nxf); }
 #endif
@@ -2669,7 +2669,7 @@ static bool usb_open_all_do(void) {
     uint32_t gen = atomic_fetch_add(&g_stream_gen, 1) + 1;
     atomic_store(&g_io_running, true);
     uint64_t lead = 32;
-#if SL3_DEBUG   /* 0xFB: another lead, for an experiment */
+#if SL3_DEBUG   /* 0xF1: another lead, for an experiment */
     if (atomic_load(&dbg_cap_lead)) { lead = atomic_load(&dbg_cap_lead); DBG_LOG("DBG capture lead %llu frames (hook)", lead); }
     dbg_cap_inflight = 0; dbg_cap_done_fc = 0;
 #endif
