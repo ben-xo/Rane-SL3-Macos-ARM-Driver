@@ -122,7 +122,7 @@ Kept for their IDs and where the answer is recorded:
   (the 1.4.3 validation run, 2026-12-04, PR #34).
 - SYS-04: the installer follows the Mac's language: Spanish on a Spanish macOS 26.5.2 [reported: #35], English on
   an English macOS 27.0.1 [measured: the tester's answer in the kit run of 2026-12-09]. How it picks is in
-  `docs/LOCALISATION.md`, "How Installer picks". The kit's `guided.installer` still asks it.
+  `docs/LOCALISATION.md`, "How Installer picks".
 
 ## Counts
 

@@ -17,7 +17,6 @@ tones.
 | Is the SL 3's power supply plugged in, and what does the box report for it ("Ext. Power")? | The box powers up with its decks on thru or on USB by it. Two boxes with no power supply connected reported none, and one of them reported it when it was plugged in | everyone |
 | Which firmware does your SL 3 run? | Boxes run 2.31 or 2.50 that we know of | everyone (automatic) |
 | Does Serato DJ Pro 2.5.5 play through the SL 3 without the driver missing any capture? | Now and then a millisecond goes missing, and we don't yet know why | Serato DJ Pro 2.5.5 users |
-| Was the installer in your Mac's language? | It was on two Macs so far, one in Spanish and one in English | everyone |
 | Does it work on an Intel Mac? | Only Apple silicon has been tested | Intel Mac owners |
 
 What we don't ask of testers, and why:
@@ -58,7 +57,6 @@ If you close the window or press Control-C, the kit stops and still writes the z
 | The tone | The kit plays a quiet tone on the SL 3's **LEFT (3-4)** output. Turn that mixer channel all the way down, then up a little. Type **y** if you hear it, **n** if not | You hear a steady tone |
 | Power supply | Type **y** or **n**: is the SL 3's power supply plugged in? | Either |
 | Serato (only if Serato DJ Pro 2.5.5 is installed) | Quit Serato if it's open; the kit then opens version 2.5.5. When its decks appear, type what each shows, left then right: **REL**, **ABS**, **INT** or **THRU**. Then play any track for about a minute, and type **y** if it played cleanly, **n** if not. Last, what Deck 3 (AUX) showed when Serato opened | The decks: each as you left it. The track: plays cleanly |
-| The installer | Type **y** or **n**: was the installer's window in your Mac's language? | Yes |
 
 The SL 3 has no THRU lamps. If you want to see a deck's thru, listen at the mixer, look at Serato's deck, or
 open the SL 3 Control Panel: the kit doesn't ask.

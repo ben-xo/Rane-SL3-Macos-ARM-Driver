@@ -40,7 +40,7 @@ PANEL=$PANEL_INSTALLED
 NEEDS=1.4.4                                  # the driver and panel with `stream`
 WAIT_S=${SL3KIT_WAIT_S:-300}
 # The questions the shared steps answer (docs/OPEN-QUESTIONS.md).
-Q_MAC=SYS-01; Q_HOST=SYS-03; Q_USB="USB-02 USB-03"; Q_STREAM=SYS-01; Q_TONE=SYS-01; Q_INSTALLER=SYS-04
+Q_MAC=SYS-01; Q_HOST=SYS-03; Q_USB="USB-02 USB-03"; Q_STREAM=SYS-01; Q_TONE=SYS-01
 Q_PAD=""                                     # none: the SL 3's samples are packed 24-bit, with no pad byte
 NOT_ASKED="USB-01, FW-02 and LDR-01 to LDR-03 (a box with no firmware), FW-03 (firmware updates), BOX-03, BOX-05 and ENG-01 (a loopback cable), ENG-02 (a box on firmware 2.31), USB-02 at full speed (a USB 1.1 hub)"
 CONNECT_EN="Connect the SL 3 to this Mac with its USB cable."
@@ -333,9 +333,6 @@ if ! on_usb; then
     if ! wait_until "$WAIT_S" on_usb; then
         record SKIP phys.connect - "no $DEV seen on USB within ${WAIT_S} s"
         for s in "${NO_BOX_STEPS[@]}"; do record SKIP "${s%% *}" "${s#* }" "no $DEV connected"; done
-        ask guided.installer "When you installed the driver, was the installer's window in your Mac's language? Type y or n, or just press Return if you don't remember." \
-            "Cuando instalaste el driver, ¿la ventana del instalador estaba en el idioma de tu Mac? Escribe s o n, o pulsa Retorno si no te acuerdas."
-        case "$ANSWER" in yes | no) record DONE guided.installer "$Q_INSTALLER" "tester: $ANSWER" ;; *) record SKIP guided.installer "$Q_INSTALLER" "no answer" ;; esac
         finish
     fi
     sleep 3   # the driver opens the box
@@ -462,10 +459,6 @@ serato_step() {
     serato_check
 }
 if left_out serato; then record SKIP guided.serato SERATO-01 "left out of this run"; else serato_step; fi
-
-ask guided.installer "When you installed the driver, was the installer's window in your Mac's language? Type y or n, or just press Return if you don't remember." \
-    "Cuando instalaste el driver, ¿la ventana del instalador estaba en el idioma de tu Mac? Escribe s o n, o pulsa Retorno si no te acuerdas."
-case "$ANSWER" in yes | no) record DONE guided.installer "$Q_INSTALLER" "tester: $ANSWER" ;; *) record SKIP guided.installer "$Q_INSTALLER" "no answer" ;; esac
 
 # ---------------------------------------------------------------------------- optional: special setups
 
