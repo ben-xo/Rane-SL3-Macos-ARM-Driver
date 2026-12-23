@@ -24,6 +24,8 @@ WHICH ONE DO I RUN?
 - Diagnostic-Capture.command. For when something's wrong: no questions,
   one text file on your Desktop to attach to a Bug report. It works before
   installing too.
+- Run one of those two, not both: the test kit's zip has the diagnostic
+  in it.
 - Control-Panel.command opens the SL 3 Control Panel app.
 - Update-Firmware.command updates the SL3's firmware to 2.50, or
   recovers an SL3 left with no firmware (section 2).

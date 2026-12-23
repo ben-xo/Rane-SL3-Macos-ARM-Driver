@@ -75,8 +75,8 @@ open the SL 3 Control Panel: the kit doesn't ask.
 3. Drag the zip from your Desktop into the form's box for it, and submit.
 
 Double-click **`Diagnostic-Capture.command`** (English only) for when something's wrong: no questions, one text
-file on your Desktop to attach to a Bug report. It writes `rane-sl3-diagnostic-<date>.txt` and opens it. Open a <!-- per-device: the diagnostic's file -->
-**Bug report** issue, say what happened, and attach that file. <!-- per-device: the diagnostic's file -->
+file on your Desktop to attach to a Bug report. It writes `rane-sl3-diagnostic-<date>.txt` and opens a Finder <!-- per-device: the diagnostic's file -->
+window with it selected. Open a **Bug report** issue, say what happened, and attach that file. <!-- per-device: the diagnostic's file -->
 
 ## 6. What the zip holds, and what it never holds
 
