@@ -24,6 +24,8 @@ the maintainers keep the two drivers' shared code the same where the hardware al
 | `tools/latency/` | Loopback latency and glitch tests (`make latency`), with a README |
 | `tools/kit/` | The community test kit and diagnostic, in the download for SL 3 owners (`docs/COMMUNITY-TESTING.md`, built from `docs/OPEN-QUESTIONS.md`) |
 | `tools/hwtest.sh` | The hardware tests in one run (`make hwtest`) |
+| `tools/validate.sh` | A whole validation pass in one run (`make validate`): builds, installs, hwtest at each rate, one summary |
+| `tools/device.sh` | The device's facts, one name each (its CoreAudio name, log subsystem, tools, package), for the scripts that source it |
 | `tools/sl3apitest.c` | Sl3Api checked as Serato DJ Pro 2.5.5 calls it (`make apitest`) |
 | `tools/install-sl3.sh` | Installs a local build over an installed package and restarts what goes stale |
 | `tools/shared.txt` | The files other Rane drivers use too. Change one like any other file and leave this list alone (`CONTRIBUTING.md`, section 10) |
@@ -175,9 +177,10 @@ the design:
 How to install a build, read the driver's log and run a validation pass: `CONTRIBUTING.md`, sections 3, 4
 and 6. Which tests each kind of change needs:
 
-- Every test that needs the box or a person at it follows `docs/TEST-DESIGN.md` (the same file in the SL 2,
-  SL 3, SL 4 and Sixty-series drivers): automatic parts first, the first step at the box as the gate, prompts
-  that lead with the instruction, a step nobody does reported as SKIP, and a summary to paste.
+- Every hardware test (`hwtest`, the latency tools, a validation run) follows the design goals in
+  `docs/TEST-DESIGN.md`, the same in all four drivers: one command in one window, automatic parts first,
+  physical steps last with no separate gate, prompts that lead with the instruction, SKIP for a step nobody
+  does, and one summary to paste.
 - Build both `make plugin` and `make plugin DEBUG=1`; build every tool you touched.
 - Flasher changes: `make flashargstest` checks `sl3flash`'s argument rules on a build that stops after
   parsing them, so it reads no image and touches no device, and is safe with a box attached. `make
