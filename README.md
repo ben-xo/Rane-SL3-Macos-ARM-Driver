@@ -6,7 +6,7 @@
 
 <p>
   <strong>Native User-Space CoreAudio Driver + Serato DJ Pro 2.5.5 Bridge (<code>Sl3Api.framework</code>) for Rane SL3 on Modern Macs</strong><br>
-  <em>Original idea & project by <strong>pepelee (PPLEE)</strong> — <a href="https://www.instagram.com/pepeleedj/">@pepeleedj</a> &nbsp;|&nbsp; Ultra-low-latency audio engine & CoreAudio architecture with <strong>Ben XO</strong> (<a href="https://github.com/ben-xo">@ben-xo</a>)</em>
+  <em>Original idea & project by <strong>pepelee (PPLEE)</strong> — <a href="https://www.instagram.com/pepeleedj/">@pepeleedj</a> &nbsp;|&nbsp; Ultra-low-latency audio engine & CoreAudio architecture with <strong>Ben XO</strong> (<a href="https://github.com/ben-xo">@ben-xo</a>, Instagram <a href="https://www.instagram.com/benxo/">@benxo</a>)</em>
 </p>
 
 <p>
@@ -48,15 +48,20 @@ When Apple transitioned to **Apple Silicon (M1 / M2 / M3 / M4)** and modern macO
 4. Approve it when macOS asks (with your Mac's password or Touch ID).
 5. **Done!** The audio engine (coreaudiod) restarts by itself. No restart needed, except on an Intel Mac that had Rane's original driver loaded. Plug in your Rane SL3 via USB!
 
-> ℹ️ **To help test it:** if you have an SL 3, run the test kit in the download (`Test-Kit.command`): see `docs/COMMUNITY-TESTING.md`.
-> If something's wrong, run `Diagnostic-Capture.command`: no questions, one text file on your Desktop to attach to a Bug report.
-
-Working on the code: [`CONTRIBUTING.md`](CONTRIBUTING.md).
-
 #### Using with Serato DJ Pro 2.5.5
 1. Download and install **Serato DJ Pro 2.5.5** from Serato's official archive. Serato DJ Pro 2.5.5 is the last official version to support the SL 3.
 2. Connect your **Rane SL3** via USB and open Serato DJ Pro 2.5.5 (runs seamlessly via Rosetta 2 on M1/M2/M3/M4).
 3. Serato will immediately recognize the SL3 and enable both decks with full DVS timecode control!
+
+#### Audio Channels (6 In / 6 Out, 24-bit, 44.1 / 48 kHz)
+* **Channels 1–2:** Aux (Aux In / Out)
+* **Channels 3–4:** Left Deck (turntable / CDJ, left)
+* **Channels 5–6:** Right Deck (turntable / CDJ, right)
+
+> ℹ️ **To help test it:** if you have an SL 3, run the test kit in the download (`Test-Kit.command`): see `docs/COMMUNITY-TESTING.md`.
+> If something's wrong, run `Diagnostic-Capture.command`: no questions, one text file on your Desktop to attach to a Bug report.
+
+Working on the code: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ---
 ---
@@ -94,13 +99,14 @@ Tienes dos formas de instalarlo, y ambas instalan exactamente lo mismo. **No hac
 * Instala **Serato DJ Pro 2.5.5**. Serato DJ Pro 2.5.5 es la última versión oficial compatible con la SL 3.
 * Conecta tu Rane SL3 por USB y abre Serato DJ Pro 2.5.5: detectará la tarjeta al instante y activará los dos platos con control por vinilo/CDJ (DVS).
 
-> ℹ️ **Para ayudar a probarlo:** si tienes una SL 3, ejecuta el kit de pruebas de la descarga (`Español/Pruebas.command`): mira
-> `docs/COMMUNITY-TESTING.md`.
-
 #### Canales de Audio (6 Entradas / 6 Salidas a 24-bit, 44.1 / 48 kHz)
 * **Canales 1–2:** Aux (Entrada / Salida Auxiliar)
 * **Canales 3–4:** Left Deck (Plato / CDJ Izquierdo)
 * **Canales 5–6:** Right Deck (Plato / CDJ Derecho)
+
+> ℹ️ **Para ayudar a probarlo:** si tienes una SL 3, ejecuta el kit de pruebas de la descarga (`Español/Pruebas.command`): mira
+> `docs/COMMUNITY-TESTING.md`.
+> Si algo falla, ejecuta `Diagnostic-Capture.command`: sin preguntas, un archivo de texto en el Escritorio para adjuntar a un "Bug report".
 
 Para trabajar en el código: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
@@ -108,6 +114,6 @@ Para trabajar en el código: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ### 🙌 Créditos y Licencia / Credits & License
 * **Idea original, puente Serato (`Sl3Api.framework`), utilidad `sl3panel` e instalador macOS Universal:** **pepelee (PPLEE)** — Instagram: [@pepeleedj](https://www.instagram.com/pepeleedj/)
-* **Motor de audio de baja latencia (del driver de la SL 2), controles de volumen/mute, `SL 3 Control Panel.app`, herramientas de firmware, pruebas de hardware y documentación del protocolo:** **Ben XO** — GitHub: [@ben-xo](https://github.com/ben-xo)
+* **Motor de audio de baja latencia (del driver de la SL 2), controles de volumen/mute, `SL 3 Control Panel.app`, herramientas de firmware, pruebas de hardware y documentación del protocolo:** **Ben XO** — GitHub: [@ben-xo](https://github.com/ben-xo) · Instagram: [@benxo](https://www.instagram.com/benxo/)
 * **Base User-Space CoreAudio HAL Plugin (`OpenSL3`):** Basado en el proyecto open-source [OpenSL3](https://github.com/mrbrainz/OpenSL3) bajo licencia [GPL-3.0-or-later](LICENSE).
 * *Disclaimer:* Proyecto independiente no afiliado con Rane ni Serato. "Rane", "SL3" y "Serato" son marcas registradas de sus respectivos propietarios.
