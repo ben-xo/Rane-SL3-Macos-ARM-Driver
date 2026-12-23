@@ -137,7 +137,7 @@ static bool handle_ok(void *h) {
 /* The SL 3's CoreAudio device, cached; the cache is dropped whenever the system's device list
    changes (the device only exists while a box is attached). The library talks to the driver itself
    rather than through tools/SL3Passthrough: it caches the device (Serato polls it many times a
-   second), and send_hid_cmd must tell no reply from a wrong one to return Rane's error codes, which
+   second), and hid_request must tell no reply from a wrong one to return Rane's error codes, which
    SL3Passthrough's true/false doesn't. */
 static _Atomic AudioObjectID g_dev = kAudioObjectUnknown;
 static OSStatus devices_changed(AudioObjectID o, UInt32 n, const AudioObjectPropertyAddress *a, void *c) {
@@ -248,7 +248,7 @@ static AudioObjectID ready_hal_device(void) {
 /* Send one HID command through the driver and get the box's reply, as Rane's SendHidRequest:
    SL3_OK (reply_out holds the reply), SL3_ERR_REPLY (the reply's command byte isn't cmd) or
    SL3_ERR_IO (no box, no driver, or no reply). */
-static int send_hid_cmd(uint8_t cmd, const uint8_t *args, size_t nargs, uint8_t *reply_out) {
+static int hid_request(uint8_t cmd, const uint8_t *args, size_t nargs, uint8_t *reply_out) {
     /* No driver device (after waiting for one that is on its way) means no box; otherwise take the
        lock so each command gets its own reply. */
     AudioObjectID dev = ready_hal_device();
@@ -267,21 +267,19 @@ static int send_hid_cmd(uint8_t cmd, const uint8_t *args, size_t nargs, uint8_t 
     OSStatus st = AudioObjectSetPropertyData(dev, &a, 0, NULL, sizeof(CFDataRef), &in);
     CFRelease(in);
 
-    /* Read the reply back. */
+    /* Read the reply back (the driver keeps it even when the write failed, so always take it). */
     int result = SL3_ERR_IO;
-    if (st == noErr) {
-        CFDataRef out = NULL;
-        UInt32 sz = sizeof(CFDataRef);
-        if (AudioObjectGetPropertyData(dev, &a, 0, NULL, &sz, &out) == noErr && out) {
-            /* Copy at most one report, and accept it only if it carries our tag. */
-            uint8_t reply[HID_REPORT_LEN] = {0};
-            CFIndex n = CFDataGetLength(out);
-            memcpy(reply, CFDataGetBytePtr(out), (size_t)(n < HID_REPORT_LEN ? n : HID_REPORT_LEN));
-            CFRelease(out);
-            if (memcmp(reply + 1, req + 1, 4) == 0) {
-                if (reply_out) memcpy(reply_out, reply, HID_REPORT_LEN);
-                result = reply[0] == cmd ? SL3_OK : SL3_ERR_REPLY;
-            }
+    CFDataRef out = NULL;
+    UInt32 sz = sizeof(CFDataRef);
+    if (AudioObjectGetPropertyData(dev, &a, 0, NULL, &sz, &out) == noErr && out) {
+        /* Copy at most one report, and accept it only if the write succeeded and it carries our tag. */
+        uint8_t reply[HID_REPORT_LEN] = {0};
+        CFIndex n = CFDataGetLength(out);
+        memcpy(reply, CFDataGetBytePtr(out), (size_t)(n < HID_REPORT_LEN ? n : HID_REPORT_LEN));
+        CFRelease(out);
+        if (st == noErr && memcmp(reply + 1, req + 1, 4) == 0) {
+            if (reply_out) memcpy(reply_out, reply, HID_REPORT_LEN);
+            result = reply[0] == cmd ? SL3_OK : SL3_ERR_REPLY;
         }
     }
     pthread_mutex_unlock(&g_cmd_lock);
@@ -450,7 +448,7 @@ EXPORT int sl3_get_product_id(void *h, int *pid) {
 EXPORT int sl3_get_firmware_version(void *h, sl3_version *v) {
     if (!handle_ok(h) || !v) return RET(SL3_ERR_BAD_ARG);
     uint8_t r[HID_REPORT_LEN];
-    int e = send_hid_cmd(SL3_CMD_VERSION, NULL, 0, r);
+    int e = hid_request(SL3_CMD_VERSION, NULL, 0, r);
     if (e) return RET(e);
     v->w[0] = r[5];
     v->w[1] = r[6];
@@ -479,7 +477,7 @@ EXPORT int sl3_is_C0_device(void *h, int *c0) {
 EXPORT int sl3_get_status(void *h, uint8_t *status) {
     if (!handle_ok(h) || !status) return RET(SL3_ERR_BAD_ARG);
     uint8_t r[HID_REPORT_LEN];
-    int e = send_hid_cmd(SL3_CMD_STATUS, NULL, 0, r);
+    int e = hid_request(SL3_CMD_STATUS, NULL, 0, r);
     if (e) return RET(e);
     *status = r[5];
     return RET(SL3_OK);
@@ -514,7 +512,7 @@ EXPORT int sl3_get_audio_controls(void *h, int offset, uint8_t *buf, int len) {
         if (offset <= at && at < offset + len) { ask_for_decks(); break; }
     }
     uint8_t r[HID_REPORT_LEN];
-    int e = send_hid_cmd(SL3_CMD_GET_CONTROLS, NULL, 0, r);
+    int e = hid_request(SL3_CMD_GET_CONTROLS, NULL, 0, r);
     if (e) return RET(e);
     memcpy(buf, r + 5 + offset, (size_t)len);
     TRACE(": [%d..%d] %{public}.*P", offset, offset + len - 1, len, buf);
@@ -531,7 +529,7 @@ EXPORT int sl3_set_audio_controls(void *h, int offset, const uint8_t *buf, int l
     args[0] = (uint8_t)offset;
     args[1] = (uint8_t)len;
     memcpy(args + 2, buf, (size_t)len);
-    return RET(send_hid_cmd(SL3_CMD_SET_CONTROLS, args, sizeof args, NULL));
+    return RET(hid_request(SL3_CMD_SET_CONTROLS, args, sizeof args, NULL));
 }
 
 /* Parameter 0 is the sample rate: read from the box (0x30, [5..6] big-endian). */
@@ -539,7 +537,7 @@ EXPORT int sl3_get_parameter(void *h, int id, int *value) {
     if (!handle_ok(h) || !value) return RET(SL3_ERR_BAD_ARG);
     if (id != 0) return RET(SL3_ERR_PARAM);
     uint8_t r[HID_REPORT_LEN];
-    int e = send_hid_cmd(SL3_CMD_GET_RATE, NULL, 0, r);
+    int e = hid_request(SL3_CMD_GET_RATE, NULL, 0, r);
     if (e) return RET(e);
     *value = (r[5] << 8) | r[6];
     return RET(SL3_OK);
@@ -607,7 +605,7 @@ EXPORT int sl3_driver_timer(void *h, const uint8_t *in, int inlen, uint8_t *out,
     TRACE(": challenge %{public}.*P (%d bytes, answer buffer %d)", in && inlen > 0 && inlen <= HID_MAX_ARGS ? inlen : 0, in, inlen, outlen);
     if (!handle_ok(h) || !in || !out || inlen != 8 || outlen != 8) return RET(SL3_ERR_BAD_ARG);
     uint8_t r[HID_REPORT_LEN];
-    int e = send_hid_cmd(SL3_CMD_CHALLENGE, in, 8, r);
+    int e = hid_request(SL3_CMD_CHALLENGE, in, 8, r);
     if (e) return RET(e);
     memcpy(out, r + 5, 8);
     TRACE(": answer %{public}.*P", 8, out);
@@ -618,7 +616,7 @@ EXPORT int sl3_driver_timer(void *h, const uint8_t *in, int inlen, uint8_t *out,
 EXPORT int sl3_get_overload_status(void *h, sl3_overload_status_data *o) {
     if (!handle_ok(h) || !o) return RET(SL3_ERR_BAD_ARG);
     uint8_t r[HID_REPORT_LEN];
-    int e = send_hid_cmd(SL3_CMD_GET_OVERLOAD, NULL, 0, r);
+    int e = hid_request(SL3_CMD_GET_OVERLOAD, NULL, 0, r);
     if (e) return RET(e);
     memcpy(o->b, r + 5, sizeof o->b);
     return RET(SL3_OK);
