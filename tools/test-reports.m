@@ -93,6 +93,13 @@ int main(void) { @autoreleasepool {
     box_sends(SL3_REPORT_OVERLOAD, 1, 0); box_sends(SL3_REPORT_PHONO, 2, 0); box_sends(SL3_REPORT_THRU, 3, 1);
     check("the three known reports: passed to clients, none logged", g_unsol_w - queued == 3 && lines == 0);
 
+    // The power supply (control byte 21): the open's 0x32 read it as out (the stand-in's bytes are 0); a 0x39 with it in.
+    bool out_at_open = g_st.ext_power == 1;
+    uint8_t power_in[HID_REPORT_LEN] = {SL3_REPORT_THRU, 0, 0, 0, 5, 1, 1, 1, 1};
+    const uint8_t *pi = power_in;
+    dispatch_sync(g_q, ^{ from_box(pi); });
+    check("the power supply: out at the open, in from a 0x39, nothing logged", out_at_open && g_st.ext_power == 2 && lines == 0);
+
     // A type it doesn't know.
     queued = g_unsol_w;
     box_sends(0x3A, 4, 0x55);

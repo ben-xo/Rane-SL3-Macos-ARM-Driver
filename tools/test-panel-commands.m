@@ -31,7 +31,7 @@ static OSStatus t_get(AudioObjectID o, const AudioObjectPropertyAddress *a, UInt
         case 'sl3s': {
             SL3StatusPacket s = { .connected = 1, .streaming = b_streaming, .sample_rate = (uint32_t)b_rate, .version_maj = 2, .version_min = 50,
                                   .usb_link = 2, .in_safety_us = (uint32_t)b_safety, .early_read = 1, .hub_depth = 1,
-                                  .ext_power = !b_c[21] };       /* the driver's copy, made wrong: the box is what counts */
+                                  .ext_power = b_c[21] ? 1 : 2 };       /* the driver's copy, made wrong: the box is what counts */
             *(CFDataRef *)d = CFDataCreate(NULL, (const UInt8 *)&s, sizeof s); return 0;
         }
     }

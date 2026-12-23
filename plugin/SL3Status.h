@@ -33,7 +33,8 @@ typedef struct {
                                        set up (the box connected, or the input safety offset changed) */
     /* SL 3 only, after the fields shared with the SL 2's status */
     uint8_t  overload[6];           /* the box's six overload flags (0x34 / 0x35) */
-    uint8_t  ext_power;             /* control byte 21 */
+    uint8_t  ext_power;             /* the box's power supply (control byte 21, docs/OPEN-QUESTIONS.md BOX-01): 2 =
+                                       plugged in, 1 = not, 0 = not known yet on this connection */
     uint8_t  usb_link;              /* 0x0a: 2 = high speed (audio), 1 = full speed (no audio) */
     uint32_t in_lost;               /* times the Mac missed the box's input in mid-stream (a gap the driver filled
                                        with silence: "ms not captured"), since the box connected */

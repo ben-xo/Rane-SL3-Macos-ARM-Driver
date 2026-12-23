@@ -49,7 +49,7 @@ enum Standin {
         case SL3Driver.propStatus:
             var p = SL3StatusPacket()
             p.connected = 1; p.sample_rate = 48000; p.version_maj = 2; p.version_min = firmware; p.usb_link = 2; p.thru = (1 - source[0], 1 - source[1], 1 - source[2], 0)
-            p.in_safety_us = 1500; p.early_read = 1; p.hub_depth = 1; p.ext_power = stored ? 1 : 0
+            p.in_safety_us = 1500; p.early_read = 1; p.hub_depth = 1; p.ext_power = stored ? 2 : 1
             p.in_dropouts = dropouts; p.in_lost = lost; p.in_lost_at = lost > 0 ? 1797500000 : 0
             withUnsafeMutableBytes(of: &p.serial) { $0.copyBytes(from: Array("SL3.01.00".utf8)) }
             return give(data(withUnsafeBytes(of: &p) { [UInt8]($0) }), size, out)

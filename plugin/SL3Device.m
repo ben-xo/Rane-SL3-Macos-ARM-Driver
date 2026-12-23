@@ -533,7 +533,7 @@ static void note_controls(const uint8_t c[SL3_CONTROLS_LEN]) {
         g_st.phono[d] = c[SL3_CTL_LINE_PHONO + d] ? 1 : 0;
         g_st.thru[d] = c[SL3_CTL_SOURCE_AT(d)] ? 0 : 1;
     }
-    g_st.ext_power = c[SL3_CTL_EXT_POWER];
+    g_st.ext_power = c[SL3_CTL_EXT_POWER] ? 2 : 1;   /* byte 21: 1 = the power supply is plugged in */
     ST_UNLOCK();
 }
 static void note_report(const uint8_t *b) {
@@ -544,7 +544,7 @@ static void note_report(const uint8_t *b) {
         for (int d = 0; d < SL3_NDECKS; d++) g_st.phono[d] = b[5 + d] ? 1 : 0;
     } else if (b[0] == SL3_REPORT_THRU) {
         for (int d = 0; d < SL3_NDECKS; d++) g_st.thru[d] = b[5 + d] ? 0 : 1;
-        g_st.ext_power = b[8];
+        g_st.ext_power = b[8] ? 2 : 1;
     }
     ST_UNLOCK();
 }
@@ -1997,6 +1997,7 @@ static bool usb_open_hid_do(bool idle_routing, bool *routed) {
     g_hbuf_out = out;
     pthread_mutex_unlock(&g_hout_mtx);
     memset(g_unknown_reports, 0, sizeof g_unknown_reports);   /* no read is queued on the new pipe yet */
+    ST_LOCK(); g_st.ext_power = 0; ST_UNLOCK();   /* not known on this connection until the box says */
     hid_read();
     /* The version first: Rane's firmware loader enumerates exactly like the running firmware
        (docs/SL3-COMMANDS.md, "Firmware storage and update"), so only its 0x01 reply tells them apart, and

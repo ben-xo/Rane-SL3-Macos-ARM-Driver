@@ -463,7 +463,7 @@ final class PanelModel: ObservableObject {
             thru: thru.map { $0 != 0 },
             sensitivity: sensitivity,
             overload: overload.map { $0 != 0 },
-            externalPower: powerReported && externalPower != nil ? s.ext_power != 0 : externalPower,
+            externalPower: powerReported && externalPower != nil ? s.ext_power == 2 : externalPower,
             fullSpeed: s.usb_link == 1,
             outputLatencyMs: Double(SL3Driver.latencyFrames(dev, kAudioObjectPropertyScopeOutput)) * 1000 / rate,
             inputLatencyMs: Double(SL3Driver.latencyFrames(dev, kAudioObjectPropertyScopeInput)) * 1000 / rate,
