@@ -408,16 +408,21 @@ keys would move only channels 1–2, the Aux deck.
 
 Closing the box and telling the HAL the device list changed (`usb_release_hid` to `notify_device_list_changed`) is
 `plugin/engine/usb-close.inc.m`, the same in the four drivers. `plugin/SL3Device.m` includes it, then defines the SL 3's
-own part of it (`usb_forget_box`, `usb_match_pid`, `svc_kind`, `box_stand_in`). The box arriving and leaving, the settle check after connecting and after a wake, and setting the device up again
-for a new input safety offset (`connect_box`, `on_usb_added`, `on_usb_removed`, `settle_check`, `on_power`,
-`relist_device`) are `plugin/engine/lifecycle.inc.m`, also the same in the four drivers. The SL 3's own part of it
-follows its include: its firmware loader (`box_loader_open`), the decks and the rate at connect (`box_before_open`,
-`box_connected`), the decks at an unplug (`box_leaving`, `box_left`) and what the settle check checks (`settle_box`). A
-removal knows the device the driver has open by its registry entry ID (`g_dev_regid`, set when the device is opened and
-cleared when it closes), which a terminated service still has, so it needs no lock. The hot-plug notifications, the scan of what is
-attached and the search for the box to open all use one matching dictionary (`usb_matching`: the SL 3's vendor and
-product IDs); as it starts, the driver logs each SL 3 that search finds, saying whether its firmware runs, as the SL 3's
-bcdDevice doesn't ("USB at start: sees the Rane SL 3 (1cc5:0001), bcdDevice 0x0000"), or that it finds none.
+own part of it (`usb_match_pid`, `svc_kind`, `box_stand_in`). The box arriving and leaving, the settle check after
+connecting and after a wake, and setting the device up again for a new input safety offset (`connect_box`,
+`on_usb_added`, `on_usb_removed`, `settle_check`, `on_power`, `relist_device`) are `plugin/engine/lifecycle.inc.m`, also
+the same in the four drivers. The SL 3's own part of it follows its include: the decks and the rate at connect
+(`box_before_open`, `box_connected`), the decks at an unplug (`box_leaving`, `box_left`) and what the settle check checks
+(`settle_box`). A removal knows the device the driver has open by its registry entry ID (`g_dev_regid`, set when the
+device is opened and cleared when it closes), which a terminated service still has, so it needs no lock. A box that is
+attached but not running its firmware is one state: the device is listed in boot mode, the box gets no routing, no rate
+and no settle check, and isn't streamed from. It is recognised from USB before it is opened (`svc_kind`: a box with no
+firmware, whose descriptors have no strings, which is never opened), or from its version once it is open
+(`version_is_loader`: Rane's firmware loader, the RAM-loaded EEPROM writer, which enumerates exactly like the firmware
+and answers 2.25; `g_loader_open`). The hot-plug notifications, the scan of what is attached and the search for the box
+to open all use one matching dictionary (`usb_matching`: the SL 3's vendor and product IDs); as it starts, the driver
+logs each SL 3 that search finds, saying whether its firmware runs, as the SL 3's bcdDevice doesn't ("USB at start: sees
+the Rane SL 3 (1cc5:0001), bcdDevice 0x0000"), or that it finds none.
 
 - **The device is listed only while a box is attached, once its first open has settled.** The plug-in's device
   list, owned objects and UID lookup include the device only then: once `connect_box` has opened the box, or tried

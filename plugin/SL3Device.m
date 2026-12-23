@@ -263,10 +263,11 @@ static bool stream_live(uint32_t gen) {
 static _Atomic bool g_hw_connected = false;
 static _Atomic bool g_boot_mode = false;     /* a box needing its firmware is attached (one with none, or the open
                                                 box running Rane's loader): for the status and the device list;
-                                                what the open box can do follows g_bootstrap_open */
+                                                what the open box can do follows g_loader_open */
 static _Atomic bool g_box_present = false;   /* a box with running firmware is attached */
 static _Atomic uint64_t g_dev_regid;         /* registry entry ID of the device g_dev opened, 0 if none */
-static _Atomic bool g_bootstrap_open = false;   /* the box the driver has open is running Rane's bootstrap */
+static _Atomic bool g_loader_open = false;   /* the box the driver has open isn't running its firmware (on the SL 3: Rane's
+                                                firmware loader, version_is_loader) */
 static uint32_t g_ref_count = 0;
 
 /* Capture ring buffer (Float32 interleaved, NCH channels), indexed by timeline position */
@@ -706,6 +707,10 @@ static bool hid_cmd(uint8_t cmd, const uint8_t *pl, size_t plen, uint8_t *reply_
     return accepted;
 }
 
+/* The open box isn't running its firmware, from its version: on the SL 3, Rane's firmware loader (2.25). The other way of
+   telling is svc_kind, from USB, before the box is opened. */
+static bool version_is_loader(uint8_t maj, uint8_t min) { return (maj << 8 | min) == SL3_BOOTSTRAP_VERSION; }
+
 /* Firmware version via HID command 0x01, as Rane's Sl3Api reads it: reply[5] = major, reply[6] =
    minor (02 32 = 2.50), a 32-bit build stamp at reply[7..10]. Rane's RAM-loaded EEPROM writer
    enumerates exactly like the running firmware and answers 02 19 (2.25): that box has no audio, and
@@ -724,8 +729,8 @@ static void hw_read_version(void) {
     g_st.version_maj = maj; g_st.version_min = min;
     g_st.usb_state = 0;
     ST_UNLOCK();
-    bool loader = (maj << 8 | min) == SL3_BOOTSTRAP_VERSION;
-    atomic_store(&g_bootstrap_open, loader);
+    bool loader = version_is_loader(maj, min);
+    atomic_store(&g_loader_open, loader);
     if (loader) {
         atomic_store(&g_boot_mode, true);
         LOG("Rane SL 3 is running Rane's firmware loader (2.25), not its firmware: no audio until the "
@@ -759,8 +764,8 @@ static void refresh_hw_status(void) {
        reports raised while it is off), then read the state they report changes to: the control bytes
        (LINE/PHONO switches, each deck's output source) and the overload flags. Not on Rane's loader:
        it holds the DSP in reset, so there is nothing to report, and the firmware tools are using it
-       (g_bootstrap_open, from hw_read_version). */
-    if (!atomic_load(&g_bootstrap_open)) {
+       (g_loader_open, from hw_read_version). */
+    if (!atomic_load(&g_loader_open)) {
         uint8_t enable[1] = { 1 };
         hid_cmd(SL3_CMD_REPORTS, enable, 1, NULL, NULL);
         if (hid_cmd(SL3_CMD_GET_CONTROLS, NULL, 0, r, NULL)) note_controls(r + 5);
@@ -2041,16 +2046,16 @@ static bool usb_open_hid_do(bool idle_routing, bool *routed) {
        the routing's 0x33 writes mustn't go to the loader, which the firmware tools are using (as on the
        SL 2, its bug catalogue entry 46). */
     hw_read_version();
-    /* The routing, for a box running its firmware (not the loader: g_bootstrap_open, which a box with no
+    /* The routing, for a box running its firmware (not the loader: g_loader_open, which a box with no
        firmware attached alongside doesn't set), before the rest of its status is read. */
-    if (idle_routing && !atomic_load(&g_bootstrap_open)) {
+    if (idle_routing && !atomic_load(&g_loader_open)) {
         set_idle_routing();
         g_box_routed = mach_absolute_time();
         if (routed) *routed = true;
     }
     refresh_hw_status();
     /* Connected. (Only a box with firmware is opened, find_box_service; hw_read_version has set
-       g_bootstrap_open and boot mode if that firmware is Rane's loader.) */
+       g_loader_open and boot mode if that firmware is Rane's loader.) */
     atomic_store(&g_hw_connected, true);
     return true;
 }
@@ -2203,7 +2208,7 @@ static bool usb_open_all_do(void) {
     if (!usb_ensure_hid()) return false;
     /* The open box running Rane's firmware loader holds its DSP in reset: there is no audio to stream.
        (A box with no firmware attached alongside doesn't stop this one.) */
-    if (atomic_load(&g_bootstrap_open)) {
+    if (atomic_load(&g_loader_open)) {
         LOG("Not streaming: the SL 3 is running Rane's firmware loader, not its firmware");
         return false;
     }
@@ -2380,12 +2385,10 @@ static void usb_stop_streaming(bool box_attached) {
 #include "engine/usb-close.inc.m"
 
 /* The box's own part of closing it, and of finding it: what the shared code above calls.
-   usb_forget_box: what is reset when the box is closed, after its registry entry ID and before it is marked
-   disconnected (no bootstrap loader can still be running). usb_match_pid: the one product ID the SL 3 has. svc_kind:
-   the box with no firmware running (no strings in its descriptors), or running it (a product name, as only the
-   firmware's descriptors have); there is no third case to leave alone, as the SL 3's bcdDevice is 0x0000 either way.
-   The matching already leaves out every other device. box_stand_in: the SL 3 has no stand-in. */
-static void usb_forget_box(void) { atomic_store(&g_bootstrap_open, false); }
+   usb_match_pid: the one product ID the SL 3 has. svc_kind: the box with no firmware running (no strings in its
+   descriptors), or running it (a product name, as only the firmware's descriptors have); there is no third case to
+   leave alone, as the SL 3's bcdDevice is 0x0000 either way. The matching already leaves out every other device.
+   box_stand_in: the SL 3 has no stand-in. */
 static int usb_match_pid(void) { return PID; }
 static SvcKind svc_kind(io_service_t s) { return svc_has_firmware(s) ? SVC_AUDIO : SVC_LOADER; }
 static bool box_stand_in(void) { return false; }
@@ -2431,7 +2434,7 @@ static void thru_restore_later(void) { decks_back_after(STOP_WAIT_MS, "Analogue 
    an app that streams already, or of a stream that has only just stopped. */
 static void app_decks(void) {
     pthread_mutex_lock(&g_mutex);
-    if (atomic_load(&g_box_present) && usb_ensure_hid() && !atomic_load(&g_bootstrap_open)) {
+    if (atomic_load(&g_box_present) && usb_ensure_hid() && !atomic_load(&g_loader_open)) {
         if (!g_decks_set) {
             set_thru(g_app_thru);
             g_decks_set = true;
@@ -2452,12 +2455,11 @@ static void app_decks(void) {
 #include "engine/lifecycle.inc.m"
 
 /* The SL 3's own part of it. box_arrivals_held: the SL 3 has no stand-in. box_adopt, note_other_device: the SL 3 has
-   one model. box_loader_open: the open box runs Rane's firmware loader. svc_name: what the start's log calls a device
-   it sees; whether its firmware runs, which the SL 3's bcdDevice (0x0000 either way) doesn't say. */
+   one model. svc_name: what the start's log calls a device it sees; whether its firmware runs, which the SL 3's
+   bcdDevice (0x0000 either way) doesn't say. */
 static bool box_arrivals_held(io_iterator_t iter) { return false; }
 static void box_adopt(io_service_t s, bool first) { }
 static void note_other_device(io_service_t s) { }
-static bool box_loader_open(void) { return atomic_load(&g_bootstrap_open); }
 static const char *svc_name(io_service_t s) {   /* the matching takes only its product ID */
     return svc_has_firmware(s) ? "the Rane SL 3" : "the Rane SL 3 with no firmware running";
 }
@@ -2505,7 +2507,7 @@ static void box_left(void) { g_decks_set = g_app_here = false; }
 static void settle_box(const char *why, uint32_t gen) {
     pthread_mutex_lock(&g_mutex);
     /* On the box open now (settle_check doesn't open one), not on one running Rane's loader. */
-    if (atomic_load(&g_hw_connected) && !atomic_load(&g_bootstrap_open)) {
+    if (atomic_load(&g_hw_connected) && !atomic_load(&g_loader_open)) {
         uint8_t r[HID_REPORT_LEN];
         /* The routing: only with nothing streaming (a stream has the decks as its client sets them).
            Put back a routing the box has lost, as the driver last knew it. */
