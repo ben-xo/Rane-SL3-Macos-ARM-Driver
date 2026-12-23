@@ -408,7 +408,12 @@ keys would move only channels 1–2, the Aux deck.
 
 Closing the box and telling the HAL the device list changed (`usb_release_hid` to `notify_device_list_changed`) is
 `plugin/engine/usb-close.inc.m`, the same in the four drivers. `plugin/SL3Device.m` includes it, then defines the SL 3's
-own part of it (`usb_forget_box`, `usb_match_pid`, `svc_kind`, `box_stand_in`, `device_list_changing`).
+own part of it (`usb_forget_box`, `usb_match_pid`, `svc_kind`, `box_stand_in`, `device_list_changing`). The box arriving and leaving, the settle check after connecting and after a wake, and setting the device up again
+for a new input safety offset (`connect_box`, `on_usb_added`, `on_usb_removed`, `settle_check`, `on_power`,
+`relist_device`) are `plugin/engine/lifecycle.inc.m`, also the same in the four drivers. The SL 3's own part of it
+follows its include: which device is open (`open_device_removed`), its firmware loader (`box_loader_open`), the decks and
+the rate at connect (`box_before_open`, `box_connected`), the decks at an unplug (`box_leaving`, `box_left`) and what the
+settle check checks (`settle_box`).
 
 - **The device is listed only while a box is attached.** A box with no firmware running keeps the device
   listed, so clients can read `boot_mode` from the status.
