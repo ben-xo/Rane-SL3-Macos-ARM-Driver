@@ -536,18 +536,6 @@ static void note_controls(const uint8_t c[SL3_CONTROLS_LEN]) {
     g_st.ext_power = c[SL3_CTL_EXT_POWER] ? 2 : 1;   /* byte 21: 1 = the power supply is plugged in */
     ST_UNLOCK();
 }
-static void note_report(const uint8_t *b) {
-    ST_LOCK();
-    if (b[0] == SL3_REPORT_OVERLOAD) {
-        memcpy(g_st.overload, b + 5, sizeof g_st.overload);
-    } else if (b[0] == SL3_REPORT_PHONO) {
-        for (int d = 0; d < SL3_NDECKS; d++) g_st.phono[d] = b[5 + d] ? 1 : 0;
-    } else if (b[0] == SL3_REPORT_THRU) {
-        for (int d = 0; d < SL3_NDECKS; d++) g_st.thru[d] = b[5 + d] ? 0 : 1;
-        g_st.ext_power = b[8] ? 2 : 1;
-    }
-    ST_UNLOCK();
-}
 
 /* Keep one read queued on the HID IN pipe (runs on g_q). Each report is either the reply hid_cmd
    is waiting for, or an unsolicited report from the box,
@@ -563,6 +551,35 @@ static bool first_seen(uint32_t seen[8], uint8_t v) {
     uint32_t bit = 1u << (v & 31), was = seen[v >> 5];
     seen[v >> 5] = was | bit;
     return !(was & bit);
+}
+
+/* An unsolicited report from the box (hid_read, when no hid_cmd was waiting for it). */
+static void hid_report(const uint8_t b[HID_REPORT_LEN]) {
+    /* The three it sends: note the switches, thru, power supply and overload state, and queue the report for clients,
+       unless it shows the decks half set by the driver (report_for_clients). */
+    if (b[0] == SL3_REPORT_OVERLOAD || b[0] == SL3_REPORT_PHONO || b[0] == SL3_REPORT_THRU) {
+        ST_LOCK();
+        if (b[0] == SL3_REPORT_OVERLOAD) {
+            memcpy(g_st.overload, b + 5, sizeof g_st.overload);
+        } else if (b[0] == SL3_REPORT_PHONO) {
+            for (int d = 0; d < SL3_NDECKS; d++) g_st.phono[d] = b[5 + d] ? 1 : 0;
+        } else {
+            for (int d = 0; d < SL3_NDECKS; d++) g_st.thru[d] = b[5 + d] ? 0 : 1;
+            g_st.ext_power = b[8] ? 2 : 1;
+        }
+        ST_UNLOCK();
+        if (report_for_clients(b)) unsol_push(b);
+    }
+    /* A report of the box's own of a type not known here: not for clients. The box's reports have zeros in [1..3], where a
+       reply has the low bytes of its tag: hid_cmd's tags count up from 1, so a reply has zeros there once in 16.7 million
+       commands. */
+    else if (b[1] == 0 && b[2] == 0 && b[3] == 0) {
+        if (first_seen(g_unknown_reports, b[0]))
+            LOG("The box sent a report of a type the driver doesn't know: 0x%02x (%02x %02x %02x %02x %02x %02x "
+                "%02x %02x, not passed on; logged once a connection)",
+                b[0], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12]);
+    }
+    /* Anything else is a reply that came after hid_cmd gave up: not for clients. */
 }
 /* Queue the next read after ms, if the pipe is still the one it was for (not closed or replaced). */
 static void hid_read_later(IOUSBHostPipe *pipe, int ms) {
@@ -597,22 +614,8 @@ static void hid_read(void) {
             }
             pthread_mutex_unlock(&g_reply_mtx);
 
-            /* An unsolicited report: note the switches, thru and overload state, and queue it
-               for clients, unless it shows the decks half set by the driver (report_for_clients). */
-            if (!reply && (b[0] == SL3_REPORT_OVERLOAD || b[0] == SL3_REPORT_PHONO || b[0] == SL3_REPORT_THRU)) {
-                note_report(b);
-                if (report_for_clients(b)) unsol_push(b);
-            }
-            /* A report of the box's own of a type not known here: not for clients. The box's reports have zeros in
-               [1..3], where a reply has the low bytes of its tag: hid_cmd's tags count up from 1, so a reply has
-               zeros there once in 16.7 million commands. */
-            else if (!reply && b[1] == 0 && b[2] == 0 && b[3] == 0) {
-                if (first_seen(g_unknown_reports, b[0]))
-                    LOG("The box sent a report of a type the driver doesn't know: 0x%02x (%02x %02x %02x %02x %02x %02x "
-                        "%02x %02x, not passed on; logged once a connection)",
-                        b[0], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12]);
-            }
-            /* Anything else is a reply that came after hid_cmd gave up: not for clients. */
+            /* An unsolicited report. */
+            if (!reply) hid_report(b);
         }
         /* Queue the next read. After an error, clear the endpoint's halt and wait a little first, so a pipe that keeps
            failing doesn't spin on g_q, which also runs the audio completions. */
