@@ -27,6 +27,12 @@ static kern_return_t service_regid(io_registry_entry_t e, uint64_t *id) {
     return KERN_SUCCESS;
 }
 #define IORegistryEntryGetRegistryEntryID service_regid
+static bool services_named;   // the iterator's services have a USB Product Name: a box running its firmware (svc_has_firmware)
+static CFTypeRef service_prop(io_registry_entry_t e, CFStringRef key, CFAllocatorRef a, IOOptionBits o) {
+    if (services_named && e == (io_service_t)1 && CFEqual(key, CFSTR("USB Product Name"))) return CFRetain(CFSTR("SL 3"));
+    return IORegistryEntryCreateCFProperty(e, key, a, o);
+}
+#define IORegistryEntryCreateCFProperty service_prop
 #define IOObjectRelease(o) ((void)(o))
 // Every atomic_store the driver makes is seen first (at_store), so the test can look at the moment between two of them.
 #include <stdatomic.h>
@@ -343,6 +349,19 @@ int main(void) { @autoreleasepool {
           "StartIO with no box attached is refused and opens nothing", "");
     atomic_store(&g_box_present, true);
     check(stream_runs(), "  and with the box back, a stream starts", "");
+
+    // A box that restarts: its new device arriving while the old one is open gets nothing, nor does the old one; the old one's
+    // removal opens the new one (that half needs a box: the stand-in can't report a device still attached).
+    box_again();
+    atomic_store(&g_dev_regid, 7);
+    uint32_t gen_before = atomic_load(&g_conn_gen);
+    cmds_sent = 0;
+    services = 1; services_regid = 9; services_named = true;
+    on_usb_added(NULL, 0);
+    check(cmds_sent == 0 && atomic_load(&g_conn_gen) == gen_before && atomic_load(&g_box_present),
+          "a box's new device arriving while the old one is open: nothing sent, no new connection yet", "");
+    services_regid = 0; services_named = false;
+    unplug();
 
     // An unplug knows the device the driver has open by its registry entry ID (open_device_removed), and the close forgets it.
     bool gone[3] = { false, false, false };
