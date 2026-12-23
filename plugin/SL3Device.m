@@ -553,6 +553,11 @@ static bool first_seen(uint32_t seen[8], uint8_t v) {
     return !(was & bit);
 }
 
+/* How the driver reads what comes back on the HID IN pipe (reply_refused, reply_is_awaited, report_is_boxs), shared
+   with the other drivers; under the name it uses for the EEPROM write. */
+#define CMD_EEPROM_WRITE SL3_CMD_EEPROM_WRITE
+#include "engine/hid-rules.inc.m"
+
 /* An unsolicited report from the box (hid_read, when no hid_cmd was waiting for it). */
 static void hid_report(const uint8_t b[HID_REPORT_LEN]) {
     /* The three it sends: note the switches, thru, power supply and overload state, and queue the report for clients,
@@ -570,10 +575,9 @@ static void hid_report(const uint8_t b[HID_REPORT_LEN]) {
         ST_UNLOCK();
         if (report_for_clients(b)) unsol_push(b);
     }
-    /* A report of the box's own of a type not known here: not for clients. The box's reports have zeros in [1..3], where a
-       reply has the low bytes of its tag: hid_cmd's tags count up from 1, so a reply has zeros there once in 16.7 million
-       commands. */
-    else if (b[1] == 0 && b[2] == 0 && b[3] == 0) {
+    /* A report of the box's own (report_is_boxs: the SL 3's have zeros where a reply has its tag) of a type not known
+       here: not for clients. */
+    else if (report_is_boxs(b)) {
         if (first_seen(g_unknown_reports, b[0]))
             LOG("The box sent a report of a type the driver doesn't know: 0x%02x (%02x %02x %02x %02x %02x %02x "
                 "%02x %02x, not passed on; logged once a connection)",
@@ -601,11 +605,10 @@ static void hid_read(void) {
             uint32_t rseq = 0;
             memcpy(&rseq, b + 1, 4);
 
-            /* The awaited reply: its command (or a rejection) with its tag. (The box's own reports
+            /* The awaited reply: its command (or a refusal) with its tag (reply_is_awaited). (The box's own reports
                have opcodes no command uses, so a tag can't make one look like a reply.) */
             pthread_mutex_lock(&g_reply_mtx);
-            bool reply = atomic_load(&g_waiting) && rseq == g_wait_seq &&
-                         (b[0] == g_wait_cmd || b[0] == SL3_REJECTED);
+            bool reply = atomic_load(&g_waiting) && reply_is_awaited(b, rseq, g_wait_cmd, g_wait_seq);
             if (reply) {
                 /* Hand it to hid_cmd and wake it. */
                 memcpy(g_reply_buf, b, HID_REPORT_LEN);
@@ -695,7 +698,7 @@ static bool hid_cmd(uint8_t cmd, const uint8_t *pl, size_t plen, uint8_t *reply_
         }
         if (got) {
             if (reply_out) memcpy(reply_out, g_reply_buf, HID_REPORT_LEN);
-            accepted = g_reply_buf[0] != SL3_REJECTED;
+            accepted = !reply_refused(g_reply_buf);
         } else {
             accepted = false;
             if (reply_out) memset(reply_out, 0, HID_REPORT_LEN);
@@ -3344,7 +3347,7 @@ static OSStatus SL3_SetPropertyData(AudioServerPlugInDriverRef d, AudioObjectID 
                     }
                 }
                 pthread_mutex_unlock(&g_mutex);
-                if (reply[0] == SL3_REJECTED) answered = true;   /* the client sees the rejection */
+                if (reply_refused(reply)) answered = true;   /* the client sees the refusal */
             }
 
             /* Keep the reply for this client's next read of 'sl3h', in its own slot or else the

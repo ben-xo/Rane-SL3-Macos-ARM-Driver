@@ -406,6 +406,12 @@ keys would move only channels 1–2, the Aux deck.
 
 ### 6. Connect, disconnect and status
 
+How the driver reads the HID IN pipe is `plugin/engine/hid-rules.inc.m`, the same in the four drivers: a refusal is
+0xFD to 0xFF (`reply_refused`; the SL 3 sends only 0xFF); the awaited reply is its command or a refusal with its tag, or
+a rejection while an EEPROM write (0x02) is awaited (`reply_is_awaited`); and a report that isn't is the box's own when
+its tag bytes [1..3] are zero (the SL 3's) or 1C C5 00 (the other boxes') (`report_is_boxs`), else a reply that came
+too late.
+
 What the driver reads from a box it has just opened is `plugin/engine/hw-status.inc.m`, the same in the four drivers:
 the version first (`hw_read_version`: 0x01, and `version_is_loader` for Rane's firmware loader), then
 `refresh_hw_status`: the USB link (0x0a), the serial string, the USB ports (0x45, which the SL 3 doesn't have: its

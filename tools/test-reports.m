@@ -23,6 +23,7 @@ static void keep(const char *fmt, ...) {
 
 typedef void (^Done)(IOReturn, NSUInteger);
 static bool box_answers;
+static uint8_t box_refuses;   // the box answers with this refusal (0: with the command)
 static int ports_asked;    // 0x45s sent, each refused as the SL 3's firmware refuses a command it doesn't have
 static uint8_t last_cmd[HID_REPORT_LEN];
 static Done pending;       // the read the driver keeps queued
@@ -54,6 +55,7 @@ static void box_sends(uint8_t type, uint8_t number, uint8_t first) {
     if (box_answers) {
         uint8_t r[HID_REPORT_LEN] = {0};
         memcpy(r, last_cmd, 5);
+        if (box_refuses) r[0] = box_refuses;
         if (last_cmd[0] == SL3_CMD_PORT_STATUS) { r[0] = SL3_REJECTED; ports_asked++; }
         NSData *d = [NSData dataWithBytes:r length:sizeof r];
         dispatch_async(g_q, ^{ from_box(d.bytes); });
@@ -128,6 +130,12 @@ int main(void) { @autoreleasepool {
     box_sends(0x3A, 4, 0x55); box_sends(0x3A, 4, 0x55);
     check("the same type is logged again, once", lines == 3 && strstr(line, "0x3a ("));
     check("and a command is still answered", hid_cmd(SL3_CMD_VERSION, NULL, 0, reply, NULL));
+    box_refuses = 0xFE;
+    check("a refusal of 0xFD to 0xFF, with the command's tag, refuses it", !hid_cmd(SL3_CMD_VERSION, NULL, 0, reply, NULL) && reply[0] == 0xFE);
+    box_refuses = 0;
+    static uint8_t vid_tag[HID_REPORT_LEN] = { 0x47, 0x1C, 0xC5, 0x00 };   // a type no box sends, tagged as the other boxes' reports
+    dispatch_sync(g_q, ^{ from_box(vid_tag); });
+    check("a report tagged with Rane's vendor ID is the box's own: logged once as one", lines == 4 && strstr(line, "0x47 ("));
 
     // Each of the driver's own properties is in the list the HAL reads: one left out can't be read or set by any client.
     AudioObjectPropertyAddress pa = { kAudioObjectPropertyCustomPropertyInfoList, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
