@@ -48,6 +48,10 @@ CONNECT_ES="Conecta la SL 3 a este Mac con su cable USB."
 TONE_PAIR=left                               # the panel's stream output for the tone
 TONE_EN="Find your mixer channel for the SL 3's LEFT (3-4) output. Turn it all the way down, then up a little: the kit is playing a quiet tone there. Type y if you hear it, n if not."
 TONE_ES="Busca el canal de tu mezclador para la salida LEFT (3-4) de la SL 3. Bájalo del todo y después súbelo un poco: ahí suena un tono suave. Escribe s si lo oyes, n si no."
+# The Serato step's decks, in the order its answer gives them, as the box and the docs name them (Deck 3, the Aux, is
+# asked in serato_more).
+SERATO_DECKS_EN="Deck 1 (LEFT) then Deck 2 (RIGHT)"
+SERATO_DECKS_ES="el Deck 1 (LEFT) y luego el Deck 2 (RIGHT)"
 # The steps skipped when no box is connected, with the questions they answer.
 NO_BOX_STEPS=("auto.usb USB-02 USB-03" "auto.status FW-01 BOX-01" "auto.stream SYS-01" "guided.tone SYS-01"
               "guided.power BOX-01" "guided.serato SERATO-01" "special.intel SYS-02")
@@ -401,8 +405,8 @@ device_guided
 serato_check() {
     local t0 s0 seen launch played gaps MORE=""
     t0=$(now)
-    ask guided.serato "When Serato's decks appear, type what each shows, the left deck then the right: REL, ABS, INT or THRU (for example: rel thru)." \
-        "Cuando aparezcan los decks de Serato, escribe lo que muestra cada uno, el izquierdo y luego el derecho: REL, ABS, INT o THRU (por ejemplo: rel thru)."
+    ask guided.serato "When Serato's decks appear, type what each shows, $SERATO_DECKS_EN: REL, ABS, INT or THRU (for example: rel thru)." \
+        "Cuando aparezcan los decks de Serato, escribe lo que muestra cada uno, $SERATO_DECKS_ES: REL, ABS, INT o THRU (por ejemplo: rel thru)."
     sleep 1
     seen=$(log_since "$t0" 'Streaming started|Streaming stopped|thru restored|Decks routed' | head -4 | tr '\n' ';')
     case "$ANSWER" in rel | abs | int | thru) launch=$ANSWER_ALL ;; *) launch="" ;; esac
