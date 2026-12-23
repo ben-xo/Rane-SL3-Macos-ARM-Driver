@@ -1157,6 +1157,9 @@ repository's history holds the OpenSL3 driver this one replaced, and the OpenSL3
   capture queue (about 250 ms on a USB 3 controller, about 50 ms on a USB 2 one) loses nothing; a longer one leaves
   a gap and a "not captured" line.
 - `errpkts <n>`: treat the next n capture packets as errored.
+- `lose <ms>`: the next capture request skips that many USB frames, so that much input is lost as after a long stall (the
+  "not captured" line, silence, Input Lost), with playback and the USB queue untouched. The gap comes where the capture
+  queue ends, its depth later.
 - `noearly 1|0`: switch the early capture read off (on), as on a Mac where it can't work: the next
   stream judges it not working.
 
