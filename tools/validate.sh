@@ -49,8 +49,14 @@ TOOLS="panel apitest latency dump flash"     # make targets built first, before 
 # The loopback's setup, for the prologue and validate-together's opening: where the stereo cable goes, from a deck's
 # output to its input, named as printed ("": no cable, the loop is inside the device), and the control it needs, with
 # its position.
+# SL_LOOP_CH (1 to 6), as hwtest takes it: 1 or 2 is the Aux's loop, 5 or 6 the right deck's, for a run that leaves the left
+# deck to something else.
 LOOP_CABLE="LEFT (3-4) Out to LEFT (3-4) In"
 LOOP_AT="LEFT (3-4) on LINE"
+case "${SL_LOOP_CH:-3}" in
+    1 | 2) LOOP_CABLE="AUX (1-2) Out to AUX (1-2) In"; LOOP_AT="AUX (1-2) on LINE" ;;
+    5 | 6) LOOP_CABLE="RIGHT (5-6) Out to RIGHT (5-6) In"; LOOP_AT="RIGHT (5-6) on LINE" ;;
+esac
 # When the person is needed, in minutes from the run's start, without the wait for someone to reach the box (27 s),
 # measured in build/validate-20261217-171156 (SL 3, firmware 2.50, 44.1 and 48 kHz, 2026-12-17, by itself, on the
 # 1.5.0 package), with tools/timings.sh: the steps at the box began 13.3 min in and took 1.4 min, and the run took
@@ -58,7 +64,7 @@ LOOP_AT="LEFT (3-4) on LINE"
 AT_BOX_AFTER_MIN=13.3
 AT_BOX_FOR_MIN=1.4
 RUN_MIN=15.5
-RTLAT_ARGS=(3 3 20 48)                       # rtlat's out channel, in channel, clicks and IO buffer
+RTLAT_ARGS=("${SL_LOOP_CH:-3}" "${SL_LOOP_CH:-3}" 20 48)   # rtlat's out channel, in channel (the loop's), clicks and IO buffer
 # The round trip measured before at that buffer, at each rate: "<Hz>:<ms> ...". 48 kHz: build/validate-20261208-190118
 # (8.6 in the two runs of 2026-12-09); 44.1 kHz: build/validate-20261212-105410 (8.9 in build/validate-20261216-092355).
 RTLAT_REF="48000:8.5 44100:8.8"
