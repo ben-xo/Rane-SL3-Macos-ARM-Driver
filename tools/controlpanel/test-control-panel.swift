@@ -20,6 +20,8 @@ enum Standin {
     static var power = false
     static var firmware: UInt32 = 50    // 2.50, or 31 for 2.31
     static var stored = false           // the driver's copy of the box's power input, in its status
+    static var storedKnown = true       // the driver has read it on this connection (0 in its status until then)
+    static var panelUnanswered = false  // the box answers the driver but not the app's own 0x32
     static var deviceID = AudioObjectID(77)
     static var asked = 0
     static var source: [UInt8] = [0, 0, 0]   // each deck's output: 1 = USB audio, 0 = thru
@@ -30,7 +32,7 @@ enum Standin {
     static func supply(_ on: Bool) { power = on; if firmware >= 50 { stored = on } }
     static func unplug() { attached = false }
     /// The box back on USB: the driver reads its state as it connects.
-    static func plug(power on: Bool) { attached = true; power = on; stored = on; deviceID += 1 }
+    static func plug(power on: Bool) { attached = true; power = on; stored = on; storedKnown = answers; deviceID += 1 }
 
     static func give<T>(_ value: T, _ size: UnsafeMutablePointer<UInt32>, _ out: UnsafeMutableRawPointer) -> OSStatus {
         out.storeBytes(of: value, as: T.self); size.pointee = UInt32(MemoryLayout<T>.size); return noErr
@@ -48,8 +50,9 @@ enum Standin {
         case kAudioDevicePropertyStreams: return give(AudioObjectID(6), size, out)
         case SL3Driver.propStatus:
             var p = SL3StatusPacket()
+            if answers { storedKnown = true }   // the driver's settle check reads it once the box answers
             p.connected = 1; p.sample_rate = 48000; p.version_maj = 2; p.version_min = firmware; p.usb_link = 2; p.thru = (1 - source[0], 1 - source[1], 1 - source[2], 0)
-            p.in_safety_us = 1500; p.early_read = 1; p.hub_depth = 1; p.ext_power = stored ? 2 : 1
+            p.in_safety_us = 1500; p.early_read = 1; p.hub_depth = 1; p.ext_power = storedKnown ? (stored ? 2 : 1) : 0
             p.in_dropouts = dropouts; p.in_lost = lost; p.in_lost_at = lost > 0 ? 1797500000 : 0
             withUnsafeMutableBytes(of: &p.serial) { $0.copyBytes(from: Array("SL3.01.00".utf8)) }
             return give(data(withUnsafeBytes(of: &p) { [UInt8]($0) }), size, out)
@@ -72,7 +75,7 @@ enum Standin {
         guard command[0] == 0x32 else { fatalError("sent the box command \(command[0])") }
         asked += 1
         var r = [UInt8](repeating: 0, count: 64)   // all zero, as the driver gives where the box doesn't answer
-        if answers {
+        if answers && !panelUnanswered {
             r.replaceSubrange(0..<5, with: command[0..<5])
             for deck in 0..<3 { r[5 + 3 + 6 * deck] = 5 }
             r[5 + 21] = power ? 1 : 0
@@ -136,6 +139,10 @@ enum ControlPanelTest {
             Standin.answers = false; Standin.unplug(); wait(0.8); Standin.plug(power: true); wait(0.8); check("\(name): back, the box not answering", row(m), "—")
             Standin.answers = true; wait(2.8); check("\(name): then answering", row(m), "Yes")
         }
+        // Firmware 2.50: the row is the driver's status, even before the app's own read of the box has an answer.
+        Standin.firmware = 50; Standin.answers = true; Standin.plug(power: true); Standin.panelUnanswered = true
+        do { let m = PanelModel(); wait(0.3); check("2.50: the app's own read unanswered, the driver's status says", row(m), "Yes") }
+        Standin.panelUnanswered = false
         // A deck the box doesn't switch says so, by its name, for 5 s; one it switches says nothing.
         Standin.answers = true; Standin.plug(power: false)
         let m = PanelModel(); wait(0.3)

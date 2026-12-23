@@ -5,6 +5,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 ## [Unreleased]
 
 ### Changed
+- The Control Panel's power supply row is the driver's status on firmware 2.50, even before the app's own read of the box has an answer; on 2.31, which doesn't report the supply, it still asks the box every 2 s.
 - The driver's status says whether the SL 3's power supply is plugged in the way the SL 2's and SL 4's do: 2 = plugged in, 1 = not, 0 = not known yet on this connection (it had been the box's own 1 or 0).
 - What the driver reads from an SL 3 it has just opened (version, USB link, serial, USB ports, reports, state) is one shared code path with the SL 2, SL 4 and Sixty-series drivers; it now also asks for the USB ports, which the SL 3 refuses at once, so the status's ports stay 0.
 - As it starts, the driver logs each SL 3 it can see on USB, with its product ID and whether its firmware runs, or that it sees none, as the Sixty-series driver does: a diagnostic then tells a driver that can't see the box from one that saw it and failed to open it.

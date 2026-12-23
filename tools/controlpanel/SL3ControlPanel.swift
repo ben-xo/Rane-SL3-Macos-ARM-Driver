@@ -410,11 +410,11 @@ final class PanelModel: ObservableObject {
         externalPower = c[SL3Driver.ctlExternalPower] != 0
     }
 
-    /// Where the box doesn't report its power supply, or hasn't answered yet, ask it again every 2 s while the
-    /// window can be seen: soon enough for someone watching the row as they plug the supply in, and one short
-    /// command to the box, which it answers in a few milliseconds.
+    /// Where the box doesn't report its power supply (firmware 2.31: the driver's status can't follow it), or hasn't
+    /// answered yet, ask it again every 2 s while the window can be seen: soon enough for someone watching the row as
+    /// they plug the supply in, and one short command to the box, which it answers in a few milliseconds.
     private func readControlsAgain(_ dev: AudioObjectID, powerReported: Bool) {
-        guard !powerReported || externalPower == nil, visible(),
+        guard !powerReported || sensitivity == nil, visible(),
               Date().timeIntervalSince(controlsReadAt) >= 2 else { return }
         readControls(dev)
     }
@@ -439,8 +439,8 @@ final class PanelModel: ObservableObject {
         if s.debug_build != 0, let version = driverVersion { driverVersion = version + " (debug build)" }
         if s.boot_mode != 0 { forgetControls(); state = .bootloader; return }
         if s.connected == 0 { forgetControls(); state = .noBox; return }
-        // Newly connected: ask the box for its phono sensitivities and power supply. From then on the status
-        // follows the supply, if the firmware reports it.
+        // Newly connected: ask the box for its phono sensitivities and power supply. Where the firmware reports the
+        // supply, the driver's status follows it (ext_power: 2 in, 1 out, 0 not known), and the row reads that.
         let powerReported = (Int(s.version_maj), Int(s.version_min)) >= SL3Driver.powerReportedFrom
         if controlsRead { readControlsAgain(dev, powerReported: powerReported) } else { readControls(dev) }
         // Connected: collect what the panel shows.
@@ -463,7 +463,7 @@ final class PanelModel: ObservableObject {
             thru: thru.map { $0 != 0 },
             sensitivity: sensitivity,
             overload: overload.map { $0 != 0 },
-            externalPower: powerReported && externalPower != nil ? s.ext_power == 2 : externalPower,
+            externalPower: powerReported ? (s.ext_power == 0 ? nil : s.ext_power == 2) : externalPower,
             fullSpeed: s.usb_link == 1,
             outputLatencyMs: Double(SL3Driver.latencyFrames(dev, kAudioObjectPropertyScopeOutput)) * 1000 / rate,
             inputLatencyMs: Double(SL3Driver.latencyFrames(dev, kAudioObjectPropertyScopeInput)) * 1000 / rate,
