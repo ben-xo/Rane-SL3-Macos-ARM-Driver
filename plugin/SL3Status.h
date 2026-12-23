@@ -41,4 +41,34 @@ typedef struct {
                                        controller, in us; 0 from a driver too old to say */
 } SL3StatusPacket;
 
+#include <stddef.h>
+/* The layout is fixed: clients read the packet by offset, including ones built apart from this repository, so a
+   field never moves or changes size, and a new one goes after the last. The build fails if one moves, on every
+   slice. */
+_Static_assert(offsetof(SL3StatusPacket, connected)         ==   0, "status layout: connected");
+_Static_assert(offsetof(SL3StatusPacket, streaming)         ==   4, "status layout: streaming");
+_Static_assert(offsetof(SL3StatusPacket, sample_rate)       ==   8, "status layout: sample_rate");
+_Static_assert(offsetof(SL3StatusPacket, version_maj)       ==  12, "status layout: version_maj");
+_Static_assert(offsetof(SL3StatusPacket, version_min)       ==  16, "status layout: version_min");
+_Static_assert(offsetof(SL3StatusPacket, serial)            ==  20, "status layout: serial");
+_Static_assert(offsetof(SL3StatusPacket, phono)             ==  52, "status layout: phono");
+_Static_assert(offsetof(SL3StatusPacket, thru)              ==  56, "status layout: thru");
+_Static_assert(offsetof(SL3StatusPacket, port_a)            ==  60, "status layout: port_a");
+_Static_assert(offsetof(SL3StatusPacket, port_b)            ==  61, "status layout: port_b");
+_Static_assert(offsetof(SL3StatusPacket, cap_frames)        ==  64, "status layout: cap_frames");
+_Static_assert(offsetof(SL3StatusPacket, play_frames)       ==  72, "status layout: play_frames");
+_Static_assert(offsetof(SL3StatusPacket, boot_mode)         ==  80, "status layout: boot_mode");
+_Static_assert(offsetof(SL3StatusPacket, debug_build)       ==  84, "status layout: debug_build");
+_Static_assert(offsetof(SL3StatusPacket, in_safety_us)      ==  88, "status layout: in_safety_us");
+_Static_assert(offsetof(SL3StatusPacket, early_read)        ==  92, "status layout: early_read");
+_Static_assert(offsetof(SL3StatusPacket, hub_depth)         ==  96, "status layout: hub_depth");
+_Static_assert(offsetof(SL3StatusPacket, in_dropouts)       == 104, "status layout: in_dropouts");
+_Static_assert(offsetof(SL3StatusPacket, overload)          == 112, "status layout: overload");
+_Static_assert(offsetof(SL3StatusPacket, ext_power)         == 118, "status layout: ext_power");
+_Static_assert(offsetof(SL3StatusPacket, usb_state)         == 119, "status layout: usb_state");
+_Static_assert(offsetof(SL3StatusPacket, in_lost)           == 120, "status layout: in_lost");
+_Static_assert(offsetof(SL3StatusPacket, in_lost_at)        == 128, "status layout: in_lost_at");
+_Static_assert(offsetof(SL3StatusPacket, in_safety_auto_us) == 136, "status layout: in_safety_auto_us");
+_Static_assert(sizeof(SL3StatusPacket)                      == 144, "status layout: size");
+
 #endif
