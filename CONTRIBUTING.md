@@ -3,12 +3,13 @@
 How to test this driver, report a bug in it, or fix something in it. It is for anyone, human or AI agent.
 Everything here is about this repository alone: you never need to open, know or change another one.
 
+<!-- per-device { -->
 | You want to | Do this | What you change |
 |---|---|---|
 | Test the driver | "Just testing", below | nothing |
 | Report a bug | [Open an issue](https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/issues/new/choose) and attach what `Diagnostic-Capture.command`, in the download, writes | nothing |
 | Fix or improve something | sections 1 to 11, then a pull request | this repository only |
-<!-- per-device: the issues link -->
+<!-- } -->
 
 **AI agents:** do what the person asked, and no more. Being asked to test or validate isn't being asked to edit,
 commit or propose changes: run it and report the result.
@@ -25,7 +26,7 @@ The other documents:
 
 **Before you run anything on a Mac with a box attached**, read `AGENTS.md`, "Safety first". In short:
 
-- Never send the box's flash or enumeration commands, and never run `sl3flash` with a box attached, except
+- Never send the box's flash or enumeration commands, and never run `sl3flash` with a box attached, except <!-- per-device: flasher and dump tool names -->
   `sl3flash --check`, which only reads, unless a maintainer has asked for that step. <!-- per-device: flasher and dump tool names -->
 - Installing a build, and `tools/restart-audio.sh`, restart `coreaudiod`: every audio device on the Mac stops
   for a moment.
@@ -37,13 +38,13 @@ The other documents:
 **The quick way** needs no tools: the test kit in the download (`docs/COMMUNITY-TESTING.md`).
 
 **The full pass**, from a clone of this repository, needs Xcode's Command Line Tools (`xcode-select --install`),
-the box connected, and the loopback that section 6 describes. Don't run it before a gig, and keep the levels low:
+the box connected, and the loopback that section 6 describes. Don't run it before a gig, and keep the levels low: <!-- per-device: box or mixer -->
 it plays a loud tone, restarts the Mac's audio and asks you to sleep the Mac. <!-- per-device: box or mixer -->
 
 1. If the driver isn't installed yet, run `Installer/Install.command`.
 2. In your own Terminal window, run `make validate` and follow its prompts.
 3. Send the summary: everything from `== validate summary` to the end. Put it in
-   [an issue](https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/issues/new/choose) (SL 3 test report), or in the pull request
+   [an issue](https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/issues/new/choose) (SL 3 test report), or in the pull request <!-- per-device: the link and the form -->
    you're testing. <!-- per-device: the link and the form -->
 4. The run leaves this checkout's driver installed. To go back to the release, see section 3.
 
@@ -60,16 +61,18 @@ xcode-select --install
 
 Fork the repository and clone your fork. `gh` names your fork `origin` and this repository `upstream`:
 
+<!-- per-device { -->
 ```bash
 gh repo fork pepeleedj/Rane-SL3-Macos-ARM-Driver --clone
 cd Rane-SL3-Macos-ARM-Driver
 ```
-<!-- per-device: the repository -->
+<!-- } -->
 
 For anything that touches the box you also need an SL 3 and a released driver installed once (section 3). <!-- per-device: box -->
 
 ## 2. Build and test without a box
 
+<!-- per-device { -->
 ```bash
 make plugin DEBUG=1   # the debug driver (diagnostics and debug commands); also checks its kernel buffers
 make                  # everything, release build: driver, Sl3Api, sl3panel, sl3dump, sl3flash, the control panel app
@@ -77,7 +80,7 @@ make hosttests        # every test that needs no box, safe with one attached: th
 make flashimagetest   # sl3flash refuses an image that isn't Rane's known build; only with no Rane device attached
 make package          # make hosttests, then the installer package and zip, into build/, then tools/check-package.sh
 ```
-<!-- per-device: the targets, and what make builds -->
+<!-- } -->
 
 `make package` must end with `check-package: PASS`.
 It checks the package, the download zip, the end-user scripts, hwtest's prompts and the CHANGELOG. Read that
@@ -97,16 +100,17 @@ Installer/Install.command
 
 Then, from your branch:
 
+<!-- per-device { -->
 ```bash
 make install DEBUG=1   # this checkout's debug driver; asks for administrator approval
 make install           # this checkout's release driver
 ./sl3panel status      # "Driver Build" says release or DEBUG; "USB Connected" says YES with the box attached
 ```
-<!-- per-device: the status tool -->
+<!-- } -->
 
 Each install restarts `coreaudiod` and the processes that go stale with it (`AirPlayXPCHelper`, Control
-Center, QuickLookUIService). Reopen Audio MIDI Setup if it was open. To try a built Sl3Api with Serato DJ Pro
-2.5.5, `make api` and then `sudo tools/install-sl3.sh --api`; `sudo tools/install-sl3.sh --restore-api` puts
+Center, QuickLookUIService). Reopen Audio MIDI Setup if it was open. To try a built Sl3Api with Serato DJ Pro <!-- per-device: the Api framework and the install script -->
+2.5.5, `make api` and then `sudo tools/install-sl3.sh --api`; `sudo tools/install-sl3.sh --restore-api` puts <!-- per-device: the Api framework and the install script -->
 the previous one back. <!-- per-device: the Api framework and the install script -->
 
 To go back to the released driver, run `Installer/Install.command` from `main` again. To remove the driver
@@ -114,11 +118,12 @@ completely, run `Installer/Uninstall.command`.
 
 ## 4. Read the driver's log
 
+<!-- per-device { -->
 ```bash
 tools/latency/logq.sh 10   # the last 10 minutes: the driver, coreaudiod's lines about the box, Audio MIDI Setup
 log stream --level debug --predicate 'subsystem == "com.rane.sl3"'   # live
 ```
-<!-- per-device: the log subsystem -->
+<!-- } -->
 
 A release build logs only connects, disconnects, stream starts and stops, rate changes (where
 the box has more than one rate), retries, refusals and errors. A debug build logs much more.
@@ -127,10 +132,11 @@ During a hardware run, stream the log to a file with a periodic sync, so a kerne
 seconds with it. `make validate` and `make hwtest` do this themselves (hwtest names its file when it starts and
 again at the end). For anything else, in one terminal:
 
+<!-- per-device { -->
 ```bash
 script -q -F sl3.log /usr/bin/log stream --level debug --predicate 'subsystem == "com.rane.sl3"'
 ```
-<!-- per-device: the log file's name and the subsystem -->
+<!-- } -->
 
 and in another:
 
@@ -153,7 +159,7 @@ sudo tools/restart-audio.sh
 
 Run every hardware test in your own Terminal window, so its prompts show as they come up.
 
-**The loopback cable:** a stereo cable from LEFT (3-4) Out to LEFT (3-4) In, with the LEFT (3-4) LINE/PHONO switch
+**The loopback cable:** a stereo cable from LEFT (3-4) Out to LEFT (3-4) In, with the LEFT (3-4) LINE/PHONO switch <!-- per-device: the loopback -->
 on LINE. Leave it in: a loop through it is harmless. Most tests use one channel of it: for another, set `SL_LOOP_CH` (1 to 6). <!-- per-device: the loopback -->
 
 **After each change**, install it and run the hardware tests:
@@ -163,9 +169,9 @@ make install DEBUG=1
 make hwtest ARGS="--loopback"
 ```
 
-The automatic tests come first. The steps at the box come last: the three LINE/PHONO switches, sleeping the
-Mac, and unplugging and replugging the box twice, idle and mid-stream. The first step waits up to 900 s for you
-to reach the box; a step nobody does is SKIP, not FAIL. `ARGS="--loopback --no-physical"` leaves the steps at
+The automatic tests come first. The steps at the box come last: the three LINE/PHONO switches, sleeping the <!-- per-device: the steps at the box -->
+Mac, and unplugging and replugging the box twice, idle and mid-stream. The first step waits up to 900 s for you <!-- per-device: the steps at the box -->
+to reach the box; a step nobody does is SKIP, not FAIL. `ARGS="--loopback --no-physical"` leaves the steps at <!-- per-device: the steps at the box -->
 the box out. A release build skips the tests that need the debug build. <!-- per-device: the steps at the box -->
 `tools/latency/README.md` has the details and the expected results.
 
@@ -178,7 +184,7 @@ make validate
 Before it: the box attached and a released driver installed once (section 3). It starts by listing the
 setup (the loopback, and any switch it needs), says when the steps at the box come and how long the run
 takes, and waits for Return. It then asks for administrator approval once, checks the setup (any switch the
-box reports, then a tone through each side of the loopback), and:
+box reports, then a tone through each side of the loopback), and: <!-- per-device: the loopback -->
 
 - streams the driver's log to disk, with a periodic sync;
 - builds and installs the debug build, and runs hwtest (which runs its rate-dependent tests at each of the box's
@@ -211,17 +217,18 @@ Owners test with the download's `Test-Kit.command` (`docs/COMMUNITY-TESTING.md`)
 gate. It only asks what `docs/OPEN-QUESTIONS.md` lists: a new question gets a row there first, then a kit step
 if a tester can answer it safely.
 
-`tools/kit/sl3kit.sh` and `tools/kit/sl3diag.sh` keep what is particular to this box in a device block
+`tools/kit/sl3kit.sh` and `tools/kit/sl3diag.sh` keep what is particular to this box in a device block <!-- per-device: the kit's files -->
 between the `# ====` lines. The rest is shared (section 10). <!-- per-device: the kit's files -->
 
 A test step that needs a person follows `docs/TEST-DESIGN.md`: automatic parts first, no separate gate, and
 each prompt two lines, the instruction first:
 
+<!-- per-device { -->
 ```text
 >>> Flip the AUX (1-2) LINE/PHONO switch to PHONO.
     (waits up to 900 s for the change; phys.switch.aux.flip)
 ```
-<!-- per-device: the example prompt and its control's printed label -->
+<!-- } -->
 
 Name every control and socket by the text printed on the box. `make package` (check 11) checks hwtest's
 prompts.
@@ -256,20 +263,21 @@ git switch -c fix/short-name upstream/main
 Anyone can contribute: fork the repository on GitHub, push your branch to your fork, and open a pull request
 in the usual way. The maintainer reviews and merges it.
 
+<!-- per-device { -->
 ```bash
 git push -u origin HEAD
 gh pr create -R pepeleedj/Rane-SL3-Macos-ARM-Driver
 ```
-<!-- per-device: the repository -->
+<!-- } -->
 
 - **Keep it focused.** A README restructure goes in a pull request of its own. Several small changes can
   share one branch and one validation run.
 - **Leave `VERSION` and the committed installers alone.** The maintainer changes them in a release
   (`docs/RELEASING.md`).
 - **The description says what was tested on hardware, on what, and what was not.** The pull request template asks
-  for it. Paste `make validate`'s summary: it gives the test configuration (box, firmware, rate, USB port, hub
+  for it. Paste `make validate`'s summary: it gives the test configuration (box, firmware, rate, USB port, hub <!-- per-device: box or mixer -->
   depth, build, macOS) and what wasn't tested. <!-- per-device: box or mixer -->
-- **No box, or no time for a whole pass?** Open the pull request anyway and say so. A maintainer tests it before
+- **No box, or no time for a whole pass?** Open the pull request anyway and say so. A maintainer tests it before <!-- per-device: box or mixer -->
   it's merged. <!-- per-device: box or mixer -->
 - **Once pushed, don't force-push.** Add follow-up commits. To take a newer `main`, merge it:
   `git fetch upstream && git merge upstream/main`.
