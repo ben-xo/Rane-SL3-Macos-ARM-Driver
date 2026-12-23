@@ -1,23 +1,24 @@
 #!/bin/bash
 # restartcheck.sh — three streams in a row. Each must start the deep schedule cleanly (no "Failed to
-# claim", no refused enqueues) and find all its loopback clicks; what each stop left behind must pass
-# tools/stoplog.sh's rule, the one validate's driver-log check uses (a debug build logs the counts it reads);
-# and the driver's host process must survive them all.
+# claim", no refused enqueues) and find all its loopback clicks; the driver's host process must survive
+# them all; and what each stop left behind must pass tools/stoplog.sh's rule, the one validate's driver-log
+# check uses (a debug build logs the counts it reads).
 # Works with release and debug builds. It measures at the device's rate as it finds it, read once at the
 # start: a rate change during the run isn't followed. Exit status 0 = pass, 1 = fail, 2 = not run (no
 # device, or no driver host): no result either way.
 S=$(dirname "$0")
 B="$S/bin"                                   # built by: make latency
-DEV=${SL_DEVICE:-SL 3}                       # CoreAudio device name (substring)
-SUBSYS=${SL_LOG_SUBSYSTEM:-com.rane.sl3}     # the driver's os_log subsystem
-LOOP_OUT=${SL_LOOP_OUT:-${SL_LOOP_CH:-3}}     # the output the loop starts from: 3 = Left Deck L (hwtest sets it)
+. "$S/../device.sh"                          # the device's facts: DEV, SUBSYS, LOG_TAG, DRIVER_BUNDLE, UNIT
+# The output the loop starts from: hwtest sets it; by itself, the loop's channel in hwtest's device block.
+LOOP_CH=$(sed -n '/^# =====/,/^# =====/s/^LOOP_CH=\([0-9]*\).*/\1/p' "$S/../hwtest.sh")
+LOOP_OUT=${SL_LOOP_OUT:-${SL_LOOP_CH:-$LOOP_CH}}
 LOOP_IN=${SL_LOOP_IN:-$LOOP_OUT}             # the input it comes back on: the same channel, unless set
-BUNDLE=${SL_DRIVER_BUNDLE:-SL3Device.driver} # the driver's bundle: its host is "Core Audio Driver (<bundle>)"
+BUNDLE=${SL_DRIVER_BUNDLE:-$DRIVER_BUNDLE}   # the driver's bundle: its host is "Core Audio Driver (<bundle>)"
 start=$(date '+%Y-%m-%d %H:%M:%S')
 fail=0
 # The device, and its rate, read once. No device is "not run", not a failure.
 rate=$("$B/setrate" "$DEV" 2>/dev/null | grep -oE '[0-9]{5,6}' | head -1)
-[ -n "$rate" ] || { echo "not run: no \"$DEV\" device (is the box connected, and the driver loaded?)"; exit 2; }
+[ -n "$rate" ] || { echo "not run: no \"$DEV\" device (is the $UNIT connected, and the driver loaded?)"; exit 2; }
 echo "$DEV at $rate Hz (read once: a rate change during the run isn't followed)"
 # The driver's host process before the streams (a crash in the driver restarts it: driver-host.sh). None
 # means the driver isn't loaded: "not run" too.
@@ -35,20 +36,20 @@ done
 sleep 1
 all=$(/usr/bin/log show --start "$start" --style compact --predicate "subsystem == \"$SUBSYS\"" 2>&1) \
     || { echo "FAIL: the system log couldn't be read: $(echo "$all" | tail -1)"; exit 1; }
-log=$(echo "$all" | grep -E 'Deep-schedule playback started|Failed to claim|enqueue refused|dp result' | sed -E 's/.*\] \[SL[0-9]\] //')
+log=$(echo "$all" | grep -E 'Deep-schedule playback started|Failed to claim|enqueue refused|dp result' | sed -E "s/.*\\] \\[$LOG_TAG\\] //")
 echo "$log"
 # Pass only if all three streams started, none failed to claim, and no enqueue was refused.
 [ "$(echo "$log" | grep -c 'Deep-schedule playback started')" -ge 3 ] || { echo "FAIL: fewer than 3 streams started"; fail=1; }
 echo "$log" | grep -qE 'Failed to claim|enqueue refused for frame' && { echo "FAIL: a stream did not start cleanly"; fail=1; }
-# What each stop left behind, by tools/stoplog.sh's rule (validate's driver-log check uses the same): no
-# failed abort with the box attached, and every transfer still queued after the second abort completed within
-# 30 ms of the release. A release build logs only failed aborts here.
-stops=$(echo "$all" | "$S/../stoplog.sh") && echo "$stops" || { echo "FAIL: $stops"; fail=1; }
 # The driver's host survived the three streams.
 if [ -n "$host" ]; then
     host2=$("$S/driver-host.sh" "$BUNDLE" 2>/dev/null)
     [ "$host2" = "$host" ] && echo "driver host pid $host kept" \
         || { echo "FAIL: the driver's host process restarted (pid $host -> ${host2:-gone})"; fail=1; }
 fi
+# What each stop left behind, by tools/stoplog.sh's rule (validate's driver-log check uses the same): no
+# failed abort with the box attached, and every transfer still queued after the second abort completed within
+# 30 ms of the release. A release build logs only failed aborts here.
+stops=$(echo "$all" | "$S/../stoplog.sh") && echo "$stops" || { echo "FAIL: $stops"; fail=1; }
 [ $fail = 0 ] && echo "PASS" || echo "FAIL"
 exit $fail
