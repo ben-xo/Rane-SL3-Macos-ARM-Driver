@@ -17,7 +17,7 @@ tones.
 | Does it work on your Mac, your macOS and your USB ports and hubs? | It works on two SL 3s and three Macs, Apple silicon and Intel, macOS 12.7.6 to 27 | everyone |
 | Does audio come out of the SL 3? | The basics, on a box other than ours | everyone |
 | Is the SL 3's power supply plugged in, and what does the box report for it ("Ext. Power")? | The box powers up with its decks on thru or on USB by it. Two boxes with no power supply connected reported none, and one of them reported it when it was plugged in | everyone |
-| Which firmware does your SL 3 run? | Boxes run 2.31 or 2.50 that we know of | everyone (automatic) |
+| Which firmware does your SL 3 run? | The driver is built for 2.50, Rane's last; on an older one the SL 3 Control Panel offers the update | everyone (automatic) |
 | Does Serato DJ Pro 2.5.5 play through the SL 3 without the driver missing any capture? | Now and then a millisecond goes missing, and we don't yet know why | Serato DJ Pro 2.5.5 users |
 | Does it work on an Intel Mac? | The driver on one Intel Mac (a 2010 MacBook Air, macOS 12.7.6): the kit's steps done, Serato DJ Pro 2.5.5's included, none failed | Intel Mac owners |
 
