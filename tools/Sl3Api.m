@@ -197,7 +197,7 @@ static bool box_connected(void) {
 
 /* A box with the SL 3's vendor and product IDs is in the USB registry. */
 static bool in_usb_registry(void) {
-    CFMutableDictionaryRef m = IOServiceMatching(kIOUSBHostDeviceClassName);   /* the entry the driver opens (find_sl3_service) */
+    CFMutableDictionaryRef m = IOServiceMatching(kIOUSBHostDeviceClassName);   /* the entry the driver opens (find_box_service) */
     if (!m) return false;
     int v = VID, p = PID;
     CFNumberRef vn = CFNumberCreate(NULL, kCFNumberIntType, &v);

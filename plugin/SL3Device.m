@@ -1901,25 +1901,7 @@ static uint32_t usb_hub_depth(io_service_t svc, bool *ehci) {
     return hubs;
 }
 
-static CFMutableDictionaryRef usb_matching(void);   /* engine/usb-close.inc.m */
-
-/* The attached SL 3 running its firmware (the caller releases it), or IO_OBJECT_NULL. */
-static io_service_t find_sl3_service(void) {
-    /* Every USB device with the SL 3's vendor and product IDs (usb_matching). */
-    CFMutableDictionaryRef m = usb_matching();
-    if (!m) return IO_OBJECT_NULL;
-    io_iterator_t it = 0;
-    if (IOServiceGetMatchingServices(kIOMainPortDefault, m, &it) != KERN_SUCCESS) return IO_OBJECT_NULL;
-    io_service_t s, found = IO_OBJECT_NULL;
-    while ((s = IOIteratorNext(it))) {
-        /* Only the running firmware has the audio interfaces. A box with no firmware must stay
-           untouched so the firmware tools can reach it. */
-        if (!found && svc_has_firmware(s)) found = s;
-        else IOObjectRelease(s);
-    }
-    IOObjectRelease(it);
-    return found;
-}
+static io_service_t find_box_service(void);   /* engine/usb-close.inc.m */
 
 /* The USB queue (g_q): completions for the HID and audio interfaces. A plain high-priority serial
    queue: its handlers can be delivered 5-30 ms late (the delay is in the USB stack, before any thread
@@ -1987,7 +1969,7 @@ static bool usb_open_hid_do(bool idle_routing, bool *routed) {
 
     /* The device: open it and select configuration 1, unless already done. */
     if (!g_dev) {
-        io_service_t svc = find_sl3_service();
+        io_service_t svc = find_box_service();
         if (!svc) return false;
         g_dev = [[IOUSBHostDevice alloc] initWithIOService:svc options:IOUSBHostObjectInitOptionsNone queue:g_q error:&e interestHandler:nil];
         g_hid_reconfigured = false;
@@ -2067,7 +2049,7 @@ static bool usb_open_hid_do(bool idle_routing, bool *routed) {
         if (routed) *routed = true;
     }
     refresh_hw_status();
-    /* Connected. (Only a box with firmware is opened, find_sl3_service; hw_read_version has set
+    /* Connected. (Only a box with firmware is opened, find_box_service; hw_read_version has set
        g_bootstrap_open and boot mode if that firmware is Rane's loader.) */
     atomic_store(&g_hw_connected, true);
     return true;
@@ -2400,8 +2382,9 @@ static void usb_stop_streaming(bool box_attached) {
 /* The box's own part of closing it, and of finding it: what the shared code above calls.
    usb_forget_box: what is reset when the box is closed, after its registry entry ID and before it is marked
    disconnected (no bootstrap loader can still be running). usb_match_pid: the one product ID the SL 3 has. svc_kind:
-   the box with no firmware running (no strings in its descriptors), or running it; the matching already leaves out
-   every other device. box_stand_in: the SL 3 has no stand-in. */
+   the box with no firmware running (no strings in its descriptors), or running it (a product name, as only the
+   firmware's descriptors have); there is no third case to leave alone, as the SL 3's bcdDevice is 0x0000 either way.
+   The matching already leaves out every other device. box_stand_in: the SL 3 has no stand-in. */
 static void usb_forget_box(void) { atomic_store(&g_bootstrap_open, false); }
 static int usb_match_pid(void) { return PID; }
 static SvcKind svc_kind(io_service_t s) { return svc_has_firmware(s) ? SVC_AUDIO : SVC_LOADER; }

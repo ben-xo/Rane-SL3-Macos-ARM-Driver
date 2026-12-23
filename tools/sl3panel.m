@@ -83,7 +83,7 @@ static double number(const char *arg, double max) {
 /* An SL 3 is in the USB registry. The driver only lists its device while a box is attached, so this
    tells "no box" from "driver not loaded". */
 static bool sl3_on_usb(void) {
-    CFMutableDictionaryRef m = IOServiceMatching(kIOUSBHostDeviceClassName);   /* the entry the driver opens (find_sl3_service) */
+    CFMutableDictionaryRef m = IOServiceMatching(kIOUSBHostDeviceClassName);   /* the entry the driver opens (find_box_service) */
     if (!m) return false;
     int v = 0x1cc5, p = 0x0001;
     CFNumberRef vn = CFNumberCreate(NULL, kCFNumberIntType, &v);
