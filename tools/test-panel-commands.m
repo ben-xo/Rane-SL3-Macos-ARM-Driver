@@ -129,7 +129,7 @@ int main(void) {
     b_ext_power = 2; check("status", 0, "  Ext. Power    : yes\n");
     b_ext_power = 0; check("status", 0, "  Ext. Power    : not known\n");
     check("status", 0, "  Firmware Ver  : 2.50\n");
-    b_fw_min = 31; check("status", 0, "  Firmware Ver  : 2.31 (older than 2.50, the current firmware)\n");
+    b_fw_min = 31; check("status", 0, "  Firmware Ver  : 2.31 (older than 2.50, Rane's last for the SL 3: Update-Firmware.command or the SL 3 Control Panel updates it)\n");
     /* The rate. */
     box(); check("rate", 0, "Sample rate: 48000 Hz"); check("rate 44100", 0, "Sample rate: 44100 Hz"); check("sr 48000", 0, "Sample rate: 48000 Hz");
     b_takes_rate = false; check("rate 44100", 1, "wasn't changed: it is 48000 Hz");

@@ -150,13 +150,14 @@ static bool print_status(AudioObjectID dev) {
     /* The box's own rate (0x30), which can differ from the driver's if the box has reset it. */
     unsigned box_hz = 0;
     if (s.connected && sl3h_get_rate(dev, &box_hz)) printf("  Box Rate      : %u Hz\n", box_hz);
-    /* The firmware, flagged if it is older than the newest Rane released. */
+    /* The firmware, flagged if it is older than 2.50, Rane's last for the SL 3: the update is where it should go. */
     bool known = s.version_maj || s.version_min;
     bool old = known && (s.version_maj < SL3_FIRMWARE_CURRENT_MAJOR ||
                          (s.version_maj == SL3_FIRMWARE_CURRENT_MAJOR && s.version_min < SL3_FIRMWARE_CURRENT_MINOR));
     if (!known)   printf("  Firmware Ver  : not known\n");
-    else if (old) printf("  Firmware Ver  : %s%u.%02u (older than %d.%02d, the current firmware)%s\n", warn_on(), s.version_maj, s.version_min,
-                         SL3_FIRMWARE_CURRENT_MAJOR, SL3_FIRMWARE_CURRENT_MINOR, warn_off());
+    else if (old) printf("  Firmware Ver  : %s%u.%02u (older than %d.%02d, Rane's last for the SL 3: Update-Firmware.command or the SL 3 "
+                         "Control Panel updates it)%s\n", warn_on(), s.version_maj, s.version_min, SL3_FIRMWARE_CURRENT_MAJOR,
+                         SL3_FIRMWARE_CURRENT_MINOR, warn_off());
     else          printf("  Firmware Ver  : %u.%02u\n", s.version_maj, s.version_min);
     printf("  USB Link      : %s\n", s.usb_link == 2 ? "high speed" : s.usb_link == 1 ? "FULL SPEED (no audio: use a USB 2.0 port)" : "?");
     /* The USB serial string, which is the same on every SL 3 (the box has no per-unit serial). */
