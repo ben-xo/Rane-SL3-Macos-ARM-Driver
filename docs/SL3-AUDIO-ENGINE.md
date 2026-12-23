@@ -1261,6 +1261,20 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest`: the stand-in's first buffer allocation fails (nil); the open fails with its pipes there and
       no input buffer, and the next allocates both, queues the read and marks the box connected (on the code before, FAIL).
     - Ported from the SL 2's `a88a09f` (its entry 111).
+62. **Retries and settle checks ran against whichever box was attached by then, and a settle check could open one.**
+    - Symptom: [read; no case seen on a box] after an unplug and a replug within 2 s, the first connection's settle check
+      ran against the second, and its retries, if it was still retrying, ran beside the second's. A settle check on a box
+      that wasn't open (after a fault, say) opened it, without the routing an open at connect sends, and without a relist
+      check.
+    - Cause: `connect_box`'s retries and `settle_check` checked only that a box was present; `settle_box` opened the box
+      with `usb_ensure_hid`.
+    - Fix: each connection has a number (`g_conn_gen`), counted up by each arrival and by the reopen of a restarted box;
+      the retries, the settle check after connecting and the one after a wake carry the number of the connection they are
+      for, and do nothing for another. The settle check runs only on a box that is open. Found by the four drivers'
+      lifecycle comparison (the same code in all four; lifecycle design C6).
+    - Test: `make faulttest`: with a newer connection started, a settle check for the older sends nothing and its retry
+      opens nothing; for the current one it runs; on a box attached and not open it opens nothing.
+    - Ported from the SL 2's `b9f6e41` (its entry 112).
 
 ## Testing
 

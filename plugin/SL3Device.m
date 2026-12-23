@@ -2521,9 +2521,10 @@ static void box_left(void) { g_decks_set = g_app_here = false; }
    check: with nothing streaming, that each deck's output source is still the one the driver last knew
    (g_routing_known: what it set, thru or the routing kept across a replug, or what a client set through it, so a deck
    put on USB on purpose stays there); and that the box's rate is the driver's. Each correction is logged. */
-static void settle_box(const char *why) {
+static void settle_box(const char *why, uint32_t gen) {
     pthread_mutex_lock(&g_mutex);
-    if (usb_ensure_hid() && !atomic_load(&g_bootstrap_open)) {   /* not on the open box running Rane's loader */
+    /* On the box open now (settle_check doesn't open one), not on one running Rane's loader. */
+    if (atomic_load(&g_hw_connected) && !atomic_load(&g_bootstrap_open)) {
         uint8_t r[HID_REPORT_LEN];
         /* The routing: only with nothing streaming (a stream has the decks as its client sets them).
            Put back a routing the box has lost, as the driver last knew it. */
