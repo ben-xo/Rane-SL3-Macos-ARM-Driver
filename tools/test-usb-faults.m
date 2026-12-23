@@ -350,6 +350,19 @@ int main(void) { @autoreleasepool {
     atomic_store(&g_box_present, true);
     check(stream_runs(), "  and with the box back, a stream starts", "");
 
+    // A box with firmware arriving leaves boot mode as it is: another, with no firmware, may still be attached.
+    unplug();
+    plug_in();
+    atomic_store(&g_dev_regid, 0);          // nothing open: an arrival is opened at once
+    atomic_store(&g_box_present, false);
+    atomic_store(&g_boot_mode, true);       // a box with no firmware arrived earlier
+    services = 1; services_named = true;
+    on_usb_added(NULL, 0);                  // a box with firmware (its service has a product name)
+    services_named = false;
+    check(atomic_load(&g_boot_mode) && atomic_load(&g_box_present), "a box with firmware arriving leaves boot mode on", "");
+    atomic_store(&g_boot_mode, false);
+    unplug();
+
     // The offset the HAL read is forgotten when the device leaves its list: after a replug, nothing is compared with it.
     g_host = &host;
     box_again();

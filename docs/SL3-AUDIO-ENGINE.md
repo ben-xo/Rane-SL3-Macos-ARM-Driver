@@ -1333,6 +1333,16 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest`: after an unplug the offset read is forgotten, and the relist check after it does nothing (on
       the code before, the old read was kept).
     - Ported from the SL 2's `2416423` (its entry 116).
+67. **A box arriving with its firmware cleared boot mode while another, with no firmware, was still attached.**
+    - Symptom: [read; no case seen on a box] with a box with no firmware attached, a second box running its firmware
+      arriving set the status's `boot_mode` to 0 until the next removal, so the firmware tools couldn't see the box
+      needing its firmware.
+    - Cause: `on_usb_added` set `g_boot_mode` false for every arrival with firmware.
+    - Fix: the arrival leaves boot mode as it is; each removal works it out again from what is still attached
+      (`scan_attached`), which covers every way out of boot mode (the device with no firmware going, or Rane's loader's).
+      Found by the four drivers' lifecycle comparison (the same code in all four; lifecycle design C9).
+    - Test: `make faulttest`: with boot mode on, a box with firmware arriving leaves it on (on the code before, FAIL).
+    - Ported from the SL 2's `bdf3f11` (its entry 117).
 
 ## Testing
 
