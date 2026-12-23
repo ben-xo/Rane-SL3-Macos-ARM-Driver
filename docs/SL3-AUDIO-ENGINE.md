@@ -1170,6 +1170,14 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest`: the stand-in completes the HID read queued before an unplug whose abort or destroy throws, with a
       report; on the code before, a segmentation fault.
     - Ported from the SL 2's `81a0445` (its entry 105).
+57. **A failed store of Serato's decks was silent and never tried again.**
+    - Symptom: none seen; found by reading (1.5.0 review, thru-serato-11). After a restart, Serato's decks would come up from
+      an older stored value with no trace why.
+    - Cause: `app_thru_note` noted the decks in memory, then ignored `WriteToStorage`'s result; the next stop saw no change and
+      wrote nothing.
+    - Fix: a failed write is logged once and tried again at the next stop, the decks changed or not (`g_app_thru_unsaved`).
+    - Test: `make faulttest`: a stand-in store that fails, then works: the value is stored at the next stop.
+    - Ported from the SL 2's `03a77fd` (its entry 106).
 
 ## Testing
 
