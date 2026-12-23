@@ -176,8 +176,10 @@ here, which counts twice in the round trip; the input safety offset (counted onc
   5–7 at 48 kHz) is treated as errored and filled with silence at the nominal size (`cap_bytes_live`),
   the frame counts Rane's kext takes as audio; the early reader leaves such a packet to the completion.
   Entry 30 below.
-- **Capture survives a long completion stall.** Each of the 64 capture transfers is re-queued from its own
-  completion. After a stall longer than 64 ms, the next frame has passed: the request is re-anchored
+- **Capture survives a long completion stall.** Each of the capture transfers is re-queued from its own
+  completion: 256 on a USB 3 (XHCI) controller, so a stall up to about 250 ms loses nothing, and 64 on an EHCI one,
+  which refuses requests further ahead (`CAP_NXF`, `CAP_NXF_EHCI`). A request refused for a frame more than 64
+  ahead waits until it is 64 ahead (`CAP_FAR`). After a stall longer than the queue, the next frame has passed: the request is re-anchored
   `DP_START_LEAD` frames ahead of the bus, and the frames skipped are filled when the next completion
   arrives (logged as "Capture: N ms not captured").
 - **ReadInput doesn't wait for completions (the early read).**
@@ -1081,6 +1083,22 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest`: the HAL reads 1.5 ms, the box opens on USB 2, and the HAL then reads 6 ms; with a stream running at the
       open, it reads 6 ms a second after the stream stops. Each fails on the code before.
     - Ported from the SL 2's `56fd750` and `b11f04b` (its entry 98).
+50. **On a USB 3 controller, a busy Mac could lose the SL 3's input for moments: "N ms not captured".**
+    - Symptom: seen on an SL 2 (its issue #59, a MacBookPro13,2, Intel, macOS 12.7.6, a USB 3 controller, 1.5 ms offset): over about
+      20 minutes, input lost 26 times, gaps of 5 to 108 ms, in bursts that came with load (`log show`, a video in a browser), audible
+      in REL. Not yet seen with an SL 3; its driver queued capture the same way.
+    - Cause: a gap is USB frames with no capture request queued. The driver kept 64 requests of 1 ms queued, each re-queued from its
+      own completion, so a completion stall of more than about 60 ms left the next frame passed [inferred: the gaps put the stalls at
+      about 60 to 170 ms]. The input safety offset can't cover it: the input was never collected.
+    - Fix: 256 requests on a USB 3 (XHCI) controller (`CAP_NXF`), well inside what the xHCI specification allows (isochronous
+      transfers up to 895 ms ahead, its section 4.11.2.5, as Linux's `xhci_get_isoc_frame_id()` has it; Apple's driver may take
+      less); 64 on an EHCI one (`CAP_NXF_EHCI`), which refuses a request 63 frames ahead (ledger I11). A request refused for a
+      frame more than 64 ahead (`CAP_FAR`) waits until it is 64 ahead and asks for that frame again, logged once a stream, so a
+      controller that takes less keeps what it takes.
+    - Test: `make faulttest`: 256 requests queued, those a stand-in refuses as too far ahead asked for once more and taken; 64 on
+      EHCI; it fails on the code before. On a box: `sl3dbg stall 100` and `150` during a stream, a gap before, none after. Not yet
+      run on an SL 3.
+    - Ported from the SL 2's `c30036f` (its entry 99).
 
 ## Testing
 
@@ -1136,8 +1154,8 @@ repository's history holds the OpenSL3 driver this one replaced, and the OpenSL3
 
 **Debug commands** (`tools/latency/bin/sl3dbg`, handled by the driver, never sent to the box):
 - `stall <ms>`: hold the USB queue once, as a completion-delivery stall would. A stall shorter than the
-  capture queue (about 50 ms) is covered by the early read; a longer one leaves a gap and a "not
-  captured" line.
+  capture queue (about 250 ms on a USB 3 controller, about 50 ms on a USB 2 one) loses nothing; a longer one leaves
+  a gap and a "not captured" line.
 - `errpkts <n>`: treat the next n capture packets as errored.
 - `noearly 1|0`: switch the early capture read off (on), as on a Mac where it can't work: the next
   stream judges it not working.
