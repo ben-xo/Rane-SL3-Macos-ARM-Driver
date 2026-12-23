@@ -1,7 +1,7 @@
 # Testing the SL 3 driver: how you can help <!-- per-device: the driver -->
 
 <!-- per-device { -->
-Tested on two SL 3s so far, on two Macs. Much of what the driver relies on was worked out from Rane's
+Tested on two SL 3s so far, on three Macs. Much of what the driver relies on was worked out from Rane's
 old driver and the SL 3's firmware, not seen on a box. If you have an SL 3, the test kit in the download
 checks the driver on yours and asks you a few short questions (how long it takes is not yet timed on
 this model). You send back one zip file. Every answer settles a question in `docs/OPEN-QUESTIONS.md`.
@@ -15,12 +15,12 @@ tones.
 <!-- per-device { -->
 | We want to know | Why it matters | Who can answer |
 |---|---|---|
-| Does it work on your Mac, your macOS and your USB ports and hubs? | Tested on two SL 3s so far, on two Macs | everyone |
+| Does it work on your Mac, your macOS and your USB ports and hubs? | Tested on two SL 3s so far, on three Macs | everyone |
 | Does audio come out of the SL 3? | The basics, on a box other than ours | everyone |
 | Is the SL 3's power supply plugged in, and what does the box report for it ("Ext. Power")? | The box powers up with its decks on thru or on USB by it. Two boxes with no power supply connected reported none, and one of them reported it when it was plugged in | everyone |
 | Which firmware does your SL 3 run? | Boxes run 2.31 or 2.50 that we know of | everyone (automatic) |
 | Does Serato DJ Pro 2.5.5 play through the SL 3 without the driver missing any capture? | Now and then a millisecond goes missing, and we don't yet know why | Serato DJ Pro 2.5.5 users |
-| Does it work on an Intel Mac? | Only Apple silicon has been tested | Intel Mac owners |
+| Does it work on an Intel Mac? | The driver on one Intel Mac (a 2010 MacBook Air, macOS 12.7.6): the kit's steps done, Serato DJ Pro 2.5.5's included, none failed | Intel Mac owners |
 
 What we don't ask of testers, and why:
 - **A USB 1.1 hub.** Few people have one; the driver should say the SL 3 has no audio on it.

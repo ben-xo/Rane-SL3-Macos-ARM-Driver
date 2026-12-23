@@ -1,6 +1,7 @@
 # Open questions: what an SL 3 still has to answer
 
-Tested on two SL 3s so far, each on its own Mac: one on firmware 2.31, then 2.50; and one on 2.50 (Macmini9,1,
+Tested on two SL 3s so far, on three Macs: one on firmware 2.31, then 2.50, on its own Mac and on an Intel Mac (a
+2010 MacBook Air, macOS 12.7.6, 2026-12-17); and one on 2.50 (Macmini9,1,
 macOS 26.5.2, 48 kHz, high speed link, 2 USB hubs, no power supply connected) [reported: #35]. A third, on 2.50,
 was used on Linux, without this driver [reported: #2]. Much of what the driver relies on was read from Rane's
 driver and firmware, or inferred from them. This document lists every fact that is still open, one row per
@@ -102,7 +103,7 @@ question, with how a run answers it. It is the specification of the community te
 | ID | Question | Current belief | Used in | How a run answers it | Kit step |
 |---|---|---|---|---|---|
 | SYS-01 | Does the driver work on other Macs, macOS versions (12 and later), USB ports and hubs than the setups tested? | Yes [inferred]. A second setup works: a Macmini9,1 (Apple silicon) on macOS 26.5.2, two hubs, firmware 2.50, 48 kHz, the release build of #35: 10 s of silence with 0 dropouts, a 45 s tone on LEFT (3-4) heard clear and steady with 0 dropouts, and `hwtest --no-physical` without a loopback cable 8 PASS, 0 FAIL, 19 SKIP [reported: #35] | `README.md`, "Why does this exist?"; `Installer/package/Distribution.xml`, `allowed-os-versions` | auto: every run records the Mac, macOS, the link and the hub depth with its results | `auto.mac`, `auto.stream`, `guided.tone`; every record has the configuration |
-| SYS-02 | Does the driver work on an Intel Mac? | Yes [inferred: every binary has an Intel slice, built for macOS 12; Sl3Api's measured under Rosetta] | `README.md`, "Why does this exist?"; `Makefile`, `ARCH`; `docs/RELEASING.md`, "lipo -archs" | special (Intel Mac): a whole run | `special.intel` (the whole run) |
+| SYS-02 | Does the driver work on an Intel Mac? | Yes on one Intel Mac [measured: a 2010 MacBook Air, MacBookAir3,2, macOS 12.7.6, driver and kit 1.5.0, 2026-12-17: the kit's steps done, none failed, Serato DJ Pro 2.5.5's included]; on others [inferred: every binary has an Intel slice, built for macOS 12; Sl3Api's measured under Rosetta] | `README.md`, "Why does this exist?"; `Makefile`, `ARCH`; `docs/RELEASING.md`, "lipo -archs" | special (Intel Mac): a whole run | `special.intel` (the whole run) |
 | SYS-03 | Does each macOS load the driver in a host process of its own ("Core Audio Driver (SL3Device.driver)")? | Yes on macOS 27 [measured] and 26.5.2 [reported: #35]; older macOS [unknown] | `tools/latency/driver-host.sh`, "loads drivers into coreaudiod" | auto: whether that process exists, with the macOS version | `auto.host` |
 
 ## Answered
