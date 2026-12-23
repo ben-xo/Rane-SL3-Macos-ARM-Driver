@@ -16,9 +16,18 @@
 #import <IOKit/IOKitLib.h>
 #import <IOUSBHost/IOUSBHost.h>
 #include <stdio.h>
-#define IOServiceMatching(name) NULL
-static int services;   // how many the next iterator has
-static io_service_t next_service(io_iterator_t i) { return services > 0 ? services--, (io_service_t)1 : IO_OBJECT_NULL; }
+// A registry search finds nothing, unless a case says how many devices are attached (attached): then it gives them on an
+// iterator of its own (2), once (the search after it, for the box to open, finds none).
+static int attached;
+#define IOServiceMatching(name) (attached ? CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, \
+                                                                       &kCFTypeDictionaryValueCallBacks) : NULL)
+static kern_return_t matching_services(mach_port_t p, CFDictionaryRef m, io_iterator_t *it) { CFRelease(m); *it = 2; return KERN_SUCCESS; }
+#define IOServiceGetMatchingServices matching_services
+static int services;   // how many the next notification's iterator has
+static io_service_t next_service(io_iterator_t i) {
+    if (i == 2) return attached > 0 ? attached--, (io_service_t)1 : IO_OBJECT_NULL;
+    return services > 0 ? services--, (io_service_t)1 : IO_OBJECT_NULL;
+}
 #define IOIteratorNext next_service
 static uint64_t services_regid;   // the registry entry ID the iterator's services have (0: none to read)
 static kern_return_t service_regid(io_registry_entry_t e, uint64_t *id) {
@@ -166,7 +175,9 @@ static int failed;
 // removed device for the open one if g_dev_regid still names it (on_usb_removed).
 static bool probing;
 static int marked_down, identity_left;
+static int present_cleared;   // stores of false to g_box_present
 static void at_store(const volatile void *obj, bool zero) {
+    if (obj == (const volatile void *)&g_box_present && zero) present_cleared++;
     if (!probing || obj != (const volatile void *)&g_hw_connected || !zero) return;
     marked_down++;
     if (atomic_load(&g_dev_regid)) identity_left++;
@@ -349,6 +360,28 @@ int main(void) { @autoreleasepool {
           "StartIO with no box attached is refused and opens nothing", "");
     atomic_store(&g_box_present, true);
     check(stream_runs(), "  and with the box back, a stream starts", "");
+
+    // A box that restarts while idle: its new device is attached when the old one's removal runs. The removal closes the old
+    // one and opens the new one as a new connection, and the device stays listed throughout: the box is never marked gone,
+    // and the HAL is told nothing.
+    g_host = &host;
+    box_again();
+    hal_sync();
+    atomic_store(&g_dev_regid, 7);
+    uint32_t gen_old = atomic_load(&g_conn_gen);
+    atomic_store(&list_changes, 0);
+    present_cleared = 0;
+    services = 1; services_regid = 7;       // the removed device is the open one
+    attached = 1; services_named = true;    // and a box running its firmware is still attached
+    on_usb_removed(NULL, 0);
+    services_regid = 0; services_named = false; attached = 0;
+    check(present_cleared == 0 && atomic_load(&list_changes) == 0 && device_published() && atomic_load(&g_conn_gen) == gen_old + 1
+          && atomic_load(&g_box_present),
+          "a box that restarts while idle stays listed: never marked gone, the HAL told nothing; its new device opened as a new connection", "");
+    atomic_fetch_add(&g_conn_gen, 1);      // the new connection's retries (the stand-in finds no box to open) stop
+    usleep(150 * 1000);
+    g_host = NULL;
+    unplug();
 
     // A box with firmware arriving leaves boot mode as it is: another, with no firmware, may still be attached.
     unplug();

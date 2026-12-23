@@ -1348,6 +1348,18 @@ setting or early read (44), and the heartbeat below.
       Found by the four drivers' lifecycle comparison (the same code in all four; lifecycle design C9).
     - Test: `make faulttest`: with boot mode on, a box with firmware arriving leaves it on (on the code before, FAIL).
     - Ported from the SL 2's `bdf3f11` (its entry 117).
+68. **A box that restarted dropped out of the device list for a moment without the HAL being told.**
+    - Symptom: [read; no case seen on a box] when a box restarted and its new device arrived before the old one's removal,
+      the removal marked the box gone (`g_box_present` false) while it closed the old device, then present again to open
+      the new one. A HAL read of the device list in between found no device, though nothing had told it the device had
+      gone or come back.
+    - Cause: the SL 3's own removal handler cleared `g_box_present` before it knew whether a box was still attached.
+    - Fix: the shared removal (`on_usb_removed`, `plugin/engine/lifecycle.inc.m`) clears it only when no box running its
+      firmware is still attached, as the SL 2, SL 4 and Sixty did; the reopen keeps the device listed throughout. Lifecycle
+      design C12.
+    - Test: `make faulttest`: a restart while idle (the removed device the open one, a box with firmware still attached)
+      never stores false to `g_box_present`, tells the HAL nothing, keeps the device listed and opens the new device as a
+      new connection. With the removal changed back to the old form (marked gone, then present again), it FAILs.
 
 ## Testing
 
