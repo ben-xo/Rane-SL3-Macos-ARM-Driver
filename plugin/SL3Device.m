@@ -3440,13 +3440,21 @@ static OSStatus SL3_StartIO(AudioServerPlugInDriverRef d, AudioObjectID oid, UIn
     /* The first client starts the stream; if the box can't be opened, the client gets an error
        rather than silence on a timeline with no box behind it. */
     pthread_mutex_lock(&g_mutex);
-    /* No IO is running yet, so a new stream starts at the current gain rather than ramping from
-       the level the last one ended at. */
     if (g_io_clients >= IO_CLIENTS_MAX) {
         pthread_mutex_unlock(&g_mutex);
         LOG("StartIO refused: %d clients already running", IO_CLIENTS_MAX);
         return kAudioHardwareUnspecifiedError;
     }
+    /* No SL 3 running its firmware is attached (unplugged, or only one with no firmware): nothing to stream from. An
+       unplug clears g_box_present under g_mutex, so a stream either starts before it, and the unplug stops it, or not
+       at all. */
+    if (!atomic_load(&g_box_present)) {
+        pthread_mutex_unlock(&g_mutex);
+        LOG("StartIO refused: no SL 3 is attached");
+        return kAudioHardwareNotRunningError;
+    }
+    /* No IO is running yet, so a new stream starts at the current gain rather than ramping from
+       the level the last one ended at. */
     if (g_io_clients == 0) vol_snap();
     if (g_io_clients == 0 && !usb_open_all()) {
         pthread_mutex_unlock(&g_mutex);

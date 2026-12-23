@@ -1275,6 +1275,18 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest`: with a newer connection started, a settle check for the older sends nothing and its retry
       opens nothing; for the current one it runs; on a box attached and not open it opens nothing.
     - Ported from the SL 2's `b9f6e41` (its entry 112).
+63. **A stream could start on a box being unplugged.**
+    - Symptom: [read; no case seen on a box] a client's StartIO between an unplug's notification and its close opened the
+      departing box's interfaces and queued transfers on it; the close then stopped that stream and recorded it for a
+      resume.
+    - Cause: `on_usb_removed` cleared `g_box_present` before taking `g_mutex`, and `StartIO` never checked it: it opened
+      whatever box was still open, or could be found.
+    - Fix: the unplug clears `g_box_present` under `g_mutex`, and `StartIO` refuses (`kAudioHardwareNotRunningError`) when
+      it is false, so a stream either starts before the unplug, which stops it, or not at all. Ben's decision 5 of the
+      lifecycle design (12-23); found by the four drivers' comparison (the same code in all four; C7).
+    - Test: `make faulttest`: with a stand-in box open but `g_box_present` false, StartIO is refused and opens nothing; with
+      it true again a stream starts (on the code before, the stream started).
+    - Ported from the SL 2's `f5c386b` (its entry 113).
 
 ## Testing
 
