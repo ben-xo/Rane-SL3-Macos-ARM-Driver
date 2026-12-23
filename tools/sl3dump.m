@@ -6,6 +6,7 @@
  *
  *   sl3dump FILE.bin            dump the EEPROM to FILE.bin
  *   sl3dump --verify FILE.bin   read the EEPROM and compare it to FILE.bin (no write)
+ *   sl3dump --help | --version  say what it does, or its version, and look for no box
  *
  * Mechanism: the firmware answers command 0x03 with 32 EEPROM bytes at a 16-bit address
  * (docs/SL3-COMMANDS.md). The firmware image fills 0x0000-0x38BF; the box keeps the phono
@@ -35,19 +36,52 @@ static int read_eeprom(AudioObjectID dev, uint8_t *buf) {
     return fails;
 }
 
+static void usage_to(FILE *out) {
+    fprintf(out, "usage: sl3dump FILE.bin            dump the SL 3 EEPROM to FILE.bin\n"
+                 "       sl3dump --verify FILE.bin   compare the EEPROM to FILE.bin\n"
+                 "       sl3dump --help | --version\n");
+}
+/* A usage error: why, then the usage, on stderr; exit status 2. */
+static int usage(const char *why) {
+    fprintf(stderr, "sl3dump: %s\n\n", why);
+    usage_to(stderr);
+    return 2;
+}
+/* --help: what it does, the usage, and the exit statuses, on stdout. */
+static void help(void) {
+    printf("sl3dump: read the Rane SL 3's 16 KiB boot EEPROM over USB, through the driver, and save it or compare it\n"
+           "with an image. It only reads: it never writes the box. The box must be running its firmware.\n"
+           "\n");
+    usage_to(stdout);
+    printf("\n"
+           "  --verify   compare instead of saving; byte 0 (the boot byte) is reported apart, so an image written\n"
+           "             with either boot byte can be checked\n"
+           "  --help     this\n"
+           "  --version  the version of the driver sl3dump came with\n"
+           "\n"
+           "Exit status: 0 saved, or the EEPROM matches; 1 no box, a read failed or it differs; 2 bad arguments.\n");
+}
+
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
+        /* The arguments: nothing below runs until they are valid. */
         bool verify = false;
         const char *path = NULL;
         for (int i = 1; i < argc; i++) {
-            if (!strcmp(argv[i], "--verify")) verify = true;
+            if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) { help(); return 0; }
+            else if (!strcmp(argv[i], "--version")) { printf("sl3dump %s\n", SL3_VERSION); return 0; }
+            else if (!strcmp(argv[i], "--verify")) verify = true;
+            else if (argv[i][0] == '-') return usage("unknown argument");
+            else if (path) return usage("more than one file given");
             else path = argv[i];
         }
-        if (!path) {
-            fprintf(stderr, "usage: sl3dump FILE.bin            dump the SL 3 EEPROM to FILE.bin\n");
-            fprintf(stderr, "       sl3dump --verify FILE.bin   compare the EEPROM to FILE.bin\n");
-            return 2;
-        }
+        if (!path) return usage("no file given");
+#ifdef SL3DUMP_ARGS_ONLY
+        /* The argument test's build (tools/test-sl3dump-args.sh): report what was parsed and stop, before any device
+           is looked for. */
+        printf("verify %d; file %s\n", verify, path);
+        return 0;
+#endif
 
         AudioObjectID dev = sl3h_find_device();
         if (dev == kAudioObjectUnknown) {
