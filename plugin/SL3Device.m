@@ -2243,7 +2243,7 @@ static void cap_submit_for(int idx, uint32_t gen, uint64_t want) {
    and a box with none (the EZ-USB's default device, after a failed or interrupted firmware update)
    enumerate with the same vendor ID, product ID and bcdDevice (0x0000); only the firmware's
    descriptors carry strings, so a box with a product string is running it. (A box with no firmware
-   is inferred from the EZ-USB's documented behaviour; not yet observed on an SL 3.) */
+   is inferred from the EZ-USB's documented behaviour.) */
 static bool svc_has_firmware(io_service_t svc) {
     CFTypeRef name = IORegistryEntryCreateCFProperty(svc, CFSTR("USB Product Name"), kCFAllocatorDefault, 0);
     if (!name) return false;

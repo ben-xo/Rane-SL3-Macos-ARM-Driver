@@ -1,7 +1,7 @@
 # Open questions: what an SL 3 still has to answer
 
-Tested on two SL 3s so far, on three Macs: one on firmware 2.31, then 2.50, on its own Mac and on an Intel Mac (a
-2010 MacBook Air, macOS 12.7.6, 2026-12-17); and one on 2.50 (Macmini9,1,
+The results here come from two SL 3s on three Macs: one on firmware 2.31, then 2.50, on its own Mac and on an Intel
+Mac (a 2010 MacBook Air, macOS 12.7.6, 2026-12-17); and one on 2.50 (Macmini9,1,
 macOS 26.5.2, 48 kHz, high speed link, 2 USB hubs, no power supply connected) [reported: #35]. A third, on 2.50,
 was used on Linux, without this driver [reported: #2]. Much of what the driver relies on was read from Rane's
 driver and firmware, or inferred from them. This document lists every fact that is still open, one row per
@@ -95,7 +95,7 @@ question, with how a run answers it. It is the specification of the community te
 |---|---|---|---|---|---|
 | ENG-01 | What caused the two glitchy runs? | [unknown]; not reproduced | `docs/SL3-AUDIO-ENGINE.md`, "Still open", "Two glitchy runs" | special (loopback cable): hwtest's glitch tests on many setups, each with its configuration; the kit has no loopback step | — (not in the kit) |
 | ENG-02 | After a slow DSP boot at connect (firmware 2.31), does the settle check put back the routing and the rate? | Yes [read; measured after a Mac sleep, not at connect] | `docs/SL3-AUDIO-ENGINE.md`, "Still open", "the settle check after a slow DSP boot at connect"; `plugin/SL3Device.m`, `settle_check()`, "the box had lost the decks' routing: put back" | special (firmware 2.31): the driver's "had lost the decks' routing: put back" line after a connect | — (not in the kit) |
-| ENG-03 | Would shorter transfers or a smaller write guard save up to ~1 ms of output latency? | Possibly [inferred]; untested | `docs/SL3-AUDIO-ENGINE.md`, "Still open", "The output side (2 ms safety offset" | none: a maintainer's build | — |
+| ENG-03 | Would shorter transfers or a smaller write guard save up to ~1 ms of output latency? | Possibly [inferred] | `docs/SL3-AUDIO-ENGINE.md`, "Still open", "The output side (2 ms safety offset" | none: a maintainer's build | — |
 | ENG-04 | Is a playback transaction list fatal only when 192 bytes or more lie before a page boundary? | [inferred: every build checked]; moot, as no list crosses a page now | `docs/SL3-AUDIO-ENGINE.md`, entry 31, "a list is fatal when 192 bytes or more" | none | — |
 
 ## SYS: the Mac

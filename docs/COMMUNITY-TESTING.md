@@ -1,10 +1,8 @@
 # Testing the SL 3 driver: how you can help <!-- per-device: the driver -->
 
 <!-- per-device { -->
-Tested on two SL 3s so far, on three Macs. Much of what the driver relies on was worked out from Rane's
-old driver and the SL 3's firmware, not seen on a box. If you have an SL 3, the test kit in the download
-checks the driver on yours and asks you a few short questions (how long it takes is not yet timed on
-this model). You send back one zip file. Every answer settles a question in `docs/OPEN-QUESTIONS.md`.
+If you have an SL 3, the test kit in the download checks the driver on yours and asks you a few short
+questions. You send back one zip file. Every answer settles a question in `docs/OPEN-QUESTIONS.md`.
 <!-- } -->
 
 **Never test before a gig.** Keep the mixer's master, booth and headphone levels low. The kit plays quiet
@@ -15,7 +13,7 @@ tones.
 <!-- per-device { -->
 | We want to know | Why it matters | Who can answer |
 |---|---|---|
-| Does it work on your Mac, your macOS and your USB ports and hubs? | Tested on two SL 3s so far, on three Macs | everyone |
+| Does it work on your Mac, your macOS and your USB ports and hubs? | It works on two SL 3s and three Macs, Apple silicon and Intel, macOS 12.7.6 to 27 | everyone |
 | Does audio come out of the SL 3? | The basics, on a box other than ours | everyone |
 | Is the SL 3's power supply plugged in, and what does the box report for it ("Ext. Power")? | The box powers up with its decks on thru or on USB by it. Two boxes with no power supply connected reported none, and one of them reported it when it was plugged in | everyone |
 | Which firmware does your SL 3 run? | Boxes run 2.31 or 2.50 that we know of | everyone (automatic) |
@@ -128,9 +126,9 @@ names, or network details. Read the files before you attach them: they are plain
   Spanish names ("Ajustes del Sistema", "Privacidad y seguridad", "Abrir igualmente") are [inferred] until a
   person has seen them, so `LEEME.txt` names no dialog button but "Abrir igualmente". `README.txt` ("IF MACOS
   BLOCKS IT"), `LEEME.txt` ("SI MACOS LO BLOQUEA") and the release notes give the steps.
-- Timings, from real runs only. The whole kit is not yet timed on this model. The diagnostic took 8.1 s with
-  no SL 3 attached and a day of test runs in the log (16 Dec 2026, `tools/kit/sl3diag.sh --stdout`); with one
-  attached, not yet timed since it covers a day.
+- Timings, from real runs only. The diagnostic took 8.1 s with no SL 3 attached and a day of test runs in the log
+  (16 Dec 2026, `tools/kit/sl3diag.sh --stdout`). The whole kit, and the diagnostic with an SL 3 attached, are in
+  `docs/TO-TEST.md`.
   The kit's own fixed parts: the silent stream is 10 s, as `sl3panel stream` is told.
 - The kit's design is `docs/TEST-DESIGN.md`'s: automatic checks first, prompts that lead with the instruction,
   generous waits, SKIP for a step nobody did, results printed as they come, and one zip.

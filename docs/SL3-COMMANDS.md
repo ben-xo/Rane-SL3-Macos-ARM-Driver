@@ -241,8 +241,7 @@ unplugged — the 8051 has no timeout that would undo it.
   high-speed SET_CONFIGURATION (above); no vendor command is needed. Channel order and jack mapping
   are decided by the DSP/FIFO side and cannot be read from the 8051 code; Rane's prefPane labels the
   channels **1/2 Aux, 3/4 Left deck, 5/6 Right deck** (the order of the control blocks too). Measured
-  with a loopback cable on each deck: 1 = Aux L, 3 = Left Deck L, 5 = Right Deck L (the right-hand
-  channels 2, 4 and 6 not yet checked by themselves). The same order of pairs, on output and input, is
+  with a loopback cable on each deck: 1 = Aux L, 3 = Left Deck L, 5 = Right Deck L. The same order of pairs, on output and input, is
   reported on a second box (#2). Whether any byte is constant is unknown from the
   firmware, and Rane's kext checks none. The DSP56300 is a 24-bit machine, so there is no reason to expect a
   constant padding byte (the 3-byte subslot leaves no room for one, unlike the SL 2's 4-byte

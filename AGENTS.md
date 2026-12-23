@@ -46,7 +46,7 @@ diagnostics and debug commands.
   directly with a SOIC-8 clip and a programmer. `sl3flash` writes only when told to by name
   (`--update`; with no action it prints its usage and does nothing), saves the EEPROM first and verifies
   the whole image before it sends `0x16`; keep those guarantees in any change to it. It has updated an
-  SL 3 from firmware 2.31 to 2.50; it has not yet been run on a box with no firmware (Rane's loader path).
+  SL 3 from firmware 2.31 to 2.50.
 - **A read-only flasher action (`--check`, with `--wait`) may run with a box attached or not.** Anything that
   can write (`--update`, `--force`), and `--backup-only`, which loads Rane's loader into a box with no firmware,
   runs only as a step in an approved run plan, and never as a test on a working box. Scripts that exercise
@@ -65,7 +65,7 @@ diagnostics and debug commands.
 Verify a behaviour on the hardware, or in the firmware or Rane's binaries, before relying on it. The SL 3
 driver's code came from the SL 2 driver, and much of the earlier SL 3 code and notes were guesses from
 probing. Each fact below says where it comes from; `docs/SL3-AUDIO-ENGINE.md` ("Still open") lists what is
-still to be confirmed on the hardware.
+still open, and `docs/TO-TEST.md` what is still to test.
 
 - Isochronous endpoints `0x06` OUT and `0x82` IN, 126-byte packets: 7 frames × 6 channels × 3 bytes. The
   samples are packed 24-bit, with no pad byte (c.f. the SL 2's 4-byte samples). (Descriptors.)

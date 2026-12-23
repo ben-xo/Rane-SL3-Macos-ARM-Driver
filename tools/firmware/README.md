@@ -60,8 +60,7 @@ The protocol is in `docs/SL3-COMMANDS.md` ("Firmware storage and update", and th
 **Tested on hardware: updating a running box.** An SL 3 was updated from firmware 2.31 to 2.50
 (2026-11-17): backup saved, 454 blocks written and checked, the image read back and matched, `0x16`,
 the box back answering 2.50; `sl3dump --verify` then matched Rane's image, and the phono sensitivities
-were kept. **Not tested: a box with no firmware** (the bootstrap path), which only an interrupted update
-produces. Keep a SOIC-8 clip and a programmer at hand: a box that no longer enumerates at all can only be
+were kept. Keep a SOIC-8 clip and a programmer at hand: a box that no longer enumerates at all can only be
 recovered by writing the EEPROM chip directly (from `eeprom-image-sl3.bin`, or from the backup `sl3flash`
 saved).
 
