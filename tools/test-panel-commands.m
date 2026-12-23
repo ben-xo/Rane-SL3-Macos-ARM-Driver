@@ -15,6 +15,7 @@ static double b_rate;
 static uint8_t b_c[SL3_CONTROLS_LEN];       /* its control bytes */
 static uint8_t b_sent[16][2];               /* each control byte written: which, and the value */
 static int b_nsent, b_safety, b_reads;
+static uint8_t b_ext_power, b_fw_min;       /* the driver's status: its power supply (2 in, 1 out, 0 not known), firmware 2.<n> */
 static OSStatus t_get(AudioObjectID o, const AudioObjectPropertyAddress *a, UInt32 qs, const void *q, UInt32 *sz, void *d) {
     (void)o; (void)qs; (void)q; (void)sz;
     switch (a->mSelector) {
@@ -29,9 +30,9 @@ static OSStatus t_get(AudioObjectID o, const AudioObjectPropertyAddress *a, UInt
             if (b_leaves && ++b_reads > 5) b_driver = false;      /* the box goes while it is watched */
             *(CFDataRef *)d = CFDataCreate(NULL, NULL, 0); return 0;
         case 'sl3s': {
-            SL3StatusPacket s = { .connected = 1, .streaming = b_streaming, .sample_rate = (uint32_t)b_rate, .version_maj = 2, .version_min = 50,
+            SL3StatusPacket s = { .connected = 1, .streaming = b_streaming, .sample_rate = (uint32_t)b_rate, .version_maj = 2, .version_min = b_fw_min,
                                   .usb_link = 2, .in_safety_us = (uint32_t)b_safety, .early_read = 1, .hub_depth = 1,
-                                  .ext_power = b_c[21] ? 1 : 2 };       /* the driver's copy, made wrong: the box is what counts */
+                                  .ext_power = b_ext_power };
             *(CFDataRef *)d = CFDataCreate(NULL, (const UInt8 *)&s, sizeof s); return 0;
         }
     }
@@ -104,7 +105,7 @@ static void sent(const char *what, int n, uint8_t byte, uint8_t value) {
 }
 static void box(void) {
     b_usb = b_driver = b_answers = b_takes_rate = b_takes_sens = true; b_streaming = b_leaves = false;
-    b_rate = 48000; b_safety = 1500; b_nsent = b_reads = 0;
+    b_rate = 48000; b_safety = 1500; b_nsent = b_reads = 0; b_ext_power = 1; b_fw_min = 50;
     memset(b_c, 0, sizeof b_c); b_c[3] = b_c[9] = b_c[15] = 5;   /* 5 mV, every deck on thru, no power supply */
 }
 
@@ -120,11 +121,15 @@ int main(void) {
     const char *all[] = { "", "status", "rate", "sr 48000", "usb", "thru left", "watch 1", "stream 1", "safety", "sens", "sens left 5" };
     for (size_t i = 0; i < sizeof all / sizeof *all; i++) check(all[i], 1, "No SL 3 connected");
     box(); b_driver = false; check("status", 1, "driver is not loaded");
-    /* The status, with the supply asked of the box. */
+    /* The status: the supply as the driver keeps it, whatever the box's own byte says; the firmware flagged if older than
+       2.50. */
     box(); check("", 0, "  Ext. Power    : no\n"); check("status", 0, "  Box Rate      : 48000 Hz");
     check("status", 0, "  Latency       : output 3.0 ms, input 2.5 ms");
-    b_c[21] = 1; check("status", 0, "  Ext. Power    : yes\n");
-    b_answers = false; check("status", 0, "  Ext. Power    : not known\n");
+    b_c[21] = 1; check("status", 0, "  Ext. Power    : no\n");
+    b_ext_power = 2; check("status", 0, "  Ext. Power    : yes\n");
+    b_ext_power = 0; check("status", 0, "  Ext. Power    : not known\n");
+    check("status", 0, "  Firmware Ver  : 2.50\n");
+    b_fw_min = 31; check("status", 0, "  Firmware Ver  : 2.31 (older than 2.50, the current firmware)\n");
     /* The rate. */
     box(); check("rate", 0, "Sample rate: 48000 Hz"); check("rate 44100", 0, "Sample rate: 44100 Hz"); check("sr 48000", 0, "Sample rate: 48000 Hz");
     b_takes_rate = false; check("rate 44100", 1, "wasn't changed: it is 48000 Hz");

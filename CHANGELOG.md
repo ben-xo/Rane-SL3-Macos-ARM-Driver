@@ -5,6 +5,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 ## [Unreleased]
 
 ### Changed
+- sl3panel's status shows the power supply as the driver keeps it, and flags firmware older than 2.50 in red, as sl4panel does; its watch no longer prints a line for firmware 2.31.
 - The download's README.txt and Español/LEEME.txt are wrapped at 72 characters, so they read whole in any text window; `make package` checks it.
 - The driver reads the SL 3's replies and reports by the rules the four Rane drivers share: any refusal (0xFD to 0xFF) with the command's tag answers it at once, and a report of the box's own is told from a late reply by a zero tag or Rane's vendor ID.
 - The Control Panel's power supply row is the driver's status, on every firmware, and the app no longer asks the box for it: on firmware 2.31, which doesn't report the supply, the row shows what the driver read as the box connected, and the firmware row says to update.

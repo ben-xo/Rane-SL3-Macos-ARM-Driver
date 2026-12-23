@@ -36,7 +36,7 @@
 /* The box's own reports, and the driver's, as 'sl3q' gives them (docs/SL3-COMMANDS.md, "Unsolicited reports"). */
 #define REPORT_OVERLOAD     0x34   /* [5..10] six overload flags */
 #define REPORT_LINE_PHONO   0x38   /* [5..7] control bytes 0-2 (1 = PHONO) */
-#define REPORT_OUTPUTS      0x39   /* [5..8] control bytes 8, 14, 20 (1 = USB audio, 0 = thru) and 21; not from firmware 2.31 */
+#define REPORT_OUTPUTS      0x39   /* [5..8] control bytes 8, 14, 20 (1 = USB audio, 0 = thru) and 21 */
 #define EVT_RATE            0x4F   /* [5..7] the driver's own: the new rate, big-endian */
 #define CMD_GET_OVERLOAD    0x35   /* reply [5..10] the six overload flags */
 static const char *const kDeckNames[3] = { "aux", "left", "right" };
@@ -57,8 +57,7 @@ static const char HELP[] =
     "                            Show a deck's phono sensitivity, or set it: 2.5 to 10 mV, in steps of 0.5. The SL 3\n"
     "                            remembers it. Shows all three decks if none is given.\n"
     "  watch [seconds]           Show what the SL 3 reports as it happens: thru, the LINE/PHONO switches, overload, the\n"
-    "                            power supply, the sample rate. 60 seconds if none are given. On firmware 2.31, not\n"
-    "                            thru or the power supply: \"status\" shows those.\n"
+    "                            power supply, the sample rate. 60 seconds if none are given.\n"
     "  stream [seconds] [aux|left|right]\n"
     "                            Play silence, or a quiet tone on one deck, and show each deck's input level every\n"
     "                            second. 10 seconds if none are given.\n"
@@ -115,6 +114,10 @@ static UInt32 latency(AudioObjectID dev, AudioObjectPropertyScope scope) {
            (stream ? u32(stream, kAudioStreamPropertyLatency, kAudioObjectPropertyScopeGlobal) : 0);
 }
 
+/* Red on a terminal, for what needs seeing to. */
+static const char *warn_on(void)  { return isatty(STDOUT_FILENO) ? "\033[31m" : ""; }
+static const char *warn_off(void) { return isatty(STDOUT_FILENO) ? "\033[0m" : ""; }
+
 /* The status, printed; false if the driver doesn't give one. */
 static bool print_status(AudioObjectID dev) {
     /* Read the driver's status ('sl3s'). */
@@ -147,16 +150,22 @@ static bool print_status(AudioObjectID dev) {
     /* The box's own rate (0x30), which can differ from the driver's if the box has reset it. */
     unsigned box_hz = 0;
     if (s.connected && sl3h_get_rate(dev, &box_hz)) printf("  Box Rate      : %u Hz\n", box_hz);
-    printf("  Firmware Ver  : %u.%02u\n", s.version_maj, s.version_min);
+    /* The firmware, flagged if it is older than the newest Rane released. */
+    bool known = s.version_maj || s.version_min;
+    bool old = known && (s.version_maj < SL3_FIRMWARE_CURRENT_MAJOR ||
+                         (s.version_maj == SL3_FIRMWARE_CURRENT_MAJOR && s.version_min < SL3_FIRMWARE_CURRENT_MINOR));
+    if (!known)   printf("  Firmware Ver  : not known\n");
+    else if (old) printf("  Firmware Ver  : %s%u.%02u (older than %d.%02d, the current firmware)%s\n", warn_on(), s.version_maj, s.version_min,
+                         SL3_FIRMWARE_CURRENT_MAJOR, SL3_FIRMWARE_CURRENT_MINOR, warn_off());
+    else          printf("  Firmware Ver  : %u.%02u\n", s.version_maj, s.version_min);
     printf("  USB Link      : %s\n", s.usb_link == 2 ? "high speed" : s.usb_link == 1 ? "FULL SPEED (no audio: use a USB 2.0 port)" : "?");
     /* The USB serial string, which is the same on every SL 3 (the box has no per-unit serial). */
     printf("  Serial Number : %s\n", s.serial[0] ? (const char *)s.serial : "N/A");
-    /* Ask the box for its control block: the phono sensitivities are only there, and whether its power supply is
-       plugged in is read as it is now (the driver's copy is only as new as the last 0x39 report, and firmware 2.31
-       sends none). */
+    /* Whether its power supply is plugged in, as the driver keeps it; and the box's control block, for the phono
+       sensitivities, which are only there. */
+    printf("  Ext. Power    : %s\n", s.ext_power == 2 ? "yes" : s.ext_power == 1 ? "no" : "not known");
     uint8_t c[SL3_CONTROLS_LEN];
     bool have_c = s.connected && sl3h_get_controls(dev, c);
-    printf("  Ext. Power    : %s\n", !have_c ? "not known" : c[CTL_EXT_POWER] ? "yes" : "no");
     for (int k = 0; k < 3; k++) {
         printf("  %s: %s  |  Mode: %-11s", kDeckLabels[k], s.phono[k] ? "PHONO" : "LINE ", s.thru[k] ? "ANALOG THRU" : "USB AUDIO");
         if (have_c) printf("  |  Phono sens: %.1f mV", 2.5 + 0.5 * c[CTL_SENSITIVITY(k)]);
@@ -195,9 +204,6 @@ static bool print_status(AudioObjectID dev) {
     printf("==================================================\n");
     return true;
 }
-
-static const char *warn_on(void)  { return isatty(STDOUT_FILENO) ? "\033[31m" : ""; }
-static const char *warn_off(void) { return isatty(STDOUT_FILENO) ? "\033[0m" : ""; }
 
 /* This process's reports queued by the driver since its last read ('sl3q'), or NULL. The first read
    registers this process and returns nothing: its queue starts then. */
@@ -271,7 +277,7 @@ static int watch(AudioObjectID dev, double secs) {
     CFDataRef first = read_reports(dev);   /* registers this process: its queue starts now */
     if (first) CFRelease(first);
     printf("Watching the SL 3's reports for %.0f s (Ctrl-C to stop). First, its state now:\n", secs);
-    uint8_t c[SL3_CONTROLS_LEN], req[SL3_REPORT] = { CMD_GET_OVERLOAD }, reply[SL3_REPORT], maj = 0, min = 0;
+    uint8_t c[SL3_CONTROLS_LEN], req[SL3_REPORT] = { CMD_GET_OVERLOAD }, reply[SL3_REPORT];
     if (sl3h_get_controls(dev, c)) {
         const uint8_t out[3] = { c[CTL_SOURCE(0)], c[CTL_SOURCE(1)], c[CTL_SOURCE(2)] };
         print_time();
@@ -281,8 +287,6 @@ static int watch(AudioObjectID dev, double secs) {
         if (sl3h_command(dev, req, reply)) say_overload(reply + 5);
         printf("\n");
     } else printf("(the box did not take the request for its state)\n");
-    if (sl3h_version(dev, &maj, &min) && maj == 2 && min == 31)
-        printf("This box runs firmware 2.31, which doesn't report its power supply or thru: \"sl3panel status\" shows those.\n");
     struct timeval t0, t;
     gettimeofday(&t0, NULL);
     int turn = 0;
