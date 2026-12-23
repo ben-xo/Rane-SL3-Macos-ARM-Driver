@@ -133,6 +133,8 @@ here, which counts twice in the round trip; the input safety offset (counted onc
 
 ### 1. Timeline clock (`clk_*`)
 
+Its code is `plugin/engine/clock.inc.m`, the same in the four Rane drivers, which `plugin/SL3Device.m` includes.
+
 - **The timeline is a line:** sample `g_clk_sample` at host time `g_clk_host`, advancing one sample every
   `g_clk_tpf` host ticks.
   - It starts when streaming starts and never jumps.
