@@ -14,11 +14,26 @@ y Pruebas.command. Cada uno ejecuta el comando en inglés de la carpeta de
 arriba, en español. El instalador (.pkg) sigue el idioma del Mac.
 
 
+SI MACOS LO BLOQUEA
+-------------------
+macOS 15 (Sequoia) y posteriores, la primera vez que abres un comando
+(o el .pkg):
+1. macOS dice que no se ha abierto el comando. Cierra el aviso, sin
+   trasladar el comando a la Papelera.
+2. Abre Ajustes del Sistema -> Privacidad y seguridad, y baja hasta
+   Seguridad. Junto al aviso de que "Instalar.command" se ha bloqueado,
+   pulsa "Abrir igualmente". Si macOS te pide la contraseña o Touch ID,
+   dásela.
+3. macOS pregunta otra vez si quieres abrirlo, con tres botones: pulsa
+   "Abrir igualmente". El comando se abre en Terminal.
+macOS 12 a 14: clic derecho sobre el comando -> Abrir, y otra vez Abrir.
+
+
 ¿CUÁL EJECUTO?
 --------------
 - Instalar.command instala el driver; Desinstalar.command lo elimina.
   La primera vez macOS lo bloquea, porque la descarga no está firmada
-  por Apple: mira "SI MACOS LO BLOQUEA" más abajo. Después,
+  por Apple: mira "SI MACOS LO BLOQUEA" más arriba. Después,
   Instalar.command desbloquea el resto de la carpeta.
 - Pruebas.command: para ayudar a probar el driver con tu SL3. Guiado:
   comprobaciones automáticas, un tono suave y unas preguntas cortas
@@ -35,21 +50,6 @@ arriba, en español. El instalador (.pkg) sigue el idioma del Mac.
 - Actualizar-Firmware.command actualiza el firmware de la SL3 a la
   2.50, o recupera una SL3 que ha quedado sin firmware (sección 2).
 Issues en GitHub: https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/issues
-
-
-SI MACOS LO BLOQUEA
--------------------
-macOS 15 (Sequoia) y posteriores, la primera vez que abres un comando
-(o el .pkg):
-1. macOS dice que no se ha abierto el comando. Cierra el aviso, sin
-   trasladar el comando a la Papelera.
-2. Abre Ajustes del Sistema -> Privacidad y seguridad, y baja hasta
-   Seguridad. Junto al aviso de que "Instalar.command" se ha bloqueado,
-   pulsa "Abrir igualmente". Si macOS te pide la contraseña o Touch ID,
-   dásela.
-3. macOS pregunta otra vez si quieres abrirlo, con tres botones: pulsa
-   "Abrir igualmente". El comando se abre en Terminal.
-macOS 12 a 14: clic derecho sobre el comando -> Abrir, y otra vez Abrir.
 
 
 1. COMPATIBILIDAD
