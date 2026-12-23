@@ -1151,6 +1151,16 @@ setting or early read (44), and the heartbeat below.
       after the reader's changes the sequence first, so the reader tries again.
     - Test: both builds, `make faulttest` (its zero-timestamp checks run from one thread, so they can't make the race).
     - Ported from the SL 2's `417c957` (its entry 103).
+55. **On a USB 2 controller, the status said the early read was "not judged yet" until a stream had captured for a second.**
+    - Symptom: `sl3panel status` and the diagnostic showed "Early Read: not judged yet" on an EHCI controller after every connect
+      and every change of the input safety offset, and for good with an app that only plays (1.5.0 review, driver-core-7).
+    - Cause: the driver knows at open that the early read isn't possible there (`g_late_input`), but only `early_read_judge`,
+      after a second of capture, stored that (`EARLY_NONE`); a connect and a new offset setting stored "not judged".
+    - Fix: the open stores `EARLY_NONE` when it finds an EHCI controller, and a new offset setting keeps it there.
+    - Test: `make faulttest`: on EHCI, a new setting leaves the state "not possible"; on another controller, "not judged" until
+      the next stream; the first fails on the code before. On the Air with an SL 3: `sl3panel status` straight after a connect, not
+      yet run.
+    - Ported from the SL 2's `d252114` (its entry 104).
 
 ## Testing
 
