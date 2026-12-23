@@ -12,7 +12,6 @@
 
 import AppKit
 import CoreAudio
-import IOKit
 import SwiftUI
 
 // MARK: - The driver, through CoreAudio
@@ -24,9 +23,6 @@ enum SL3Driver {
     static let deviceUID = "com.rane.sl3.hal.device"
     static let pluginBundleID = "io.github.pepeleedj.sl3device"
     static let driverBundlePath = "/Library/Audio/Plug-Ins/HAL/SL3Device.driver"
-
-    static let vendorID = 0x1cc5
-    static let productID = 0x0001
 
     static let decks = 3
     /// The newest SL 3 firmware known: 2.50, the image in Rane's last driver (Sl3Api 2.0.1f2); sl3flash
@@ -89,17 +85,6 @@ enum SL3Driver {
                                        UInt32(MemoryLayout<CFString>.size), $0, &size, &plugin)
         }
         return err == noErr && plugin != kAudioObjectUnknown
-    }
-
-    /// An SL 3 is in the USB registry (with or without the driver).
-    static func boxOnUSB() -> Bool {
-        guard let match = IOServiceMatching("IOUSBHostDevice") as NSMutableDictionary? else { return false }
-        match["idVendor"] = vendorID
-        match["idProduct"] = productID
-        let service = IOServiceGetMatchingService(kIOMainPortDefault, match)
-        guard service != 0 else { return false }
-        IOObjectRelease(service)
-        return true
     }
 
     /// The installed driver's version, from its bundle.
