@@ -648,6 +648,8 @@ setting or early read (44), and the heartbeat below.
       `5fd6505`.
 14. **The status kept a deck's old thru state when a client switched it** (2.31 has no `0x39` report).
     - Fix: the driver's status follows a client's accepted `0x33`. `43bc298`.
+    - Removed (12-23): the status follows the box's `0x39` report only. Firmware 2.31's missing report is not worked
+      around; the Control Panel shows 2.31 as out of date, with the update (no accommodation of older firmware).
 15. **The early read's single-byte mark could match real audio.**
     - Cause: a frame was taken as unwritten when all 18 bytes read `0xA5`, and the last frame counted once its
       last byte didn't. A channel-6 sample with top byte `0xA5` (a loud negative sample, about 1 in 256 of

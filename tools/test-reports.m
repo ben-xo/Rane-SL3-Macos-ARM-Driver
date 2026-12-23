@@ -152,6 +152,19 @@ int main(void) { @autoreleasepool {
     }
     check("each of the driver's own properties is declared, once", size == got && there == sizeof own / sizeof *own && got == sizeof own / sizeof *own * sizeof *listed);
 
+    // A client's 0x33 that puts the Left deck on thru: the settle check keeps that choice; the status waits for the box's
+    // 0x39 report of it.
+    {
+        uint8_t req[HID_REPORT_LEN] = { SL3_CMD_SET_CONTROLS, 0, 0, 0, 0, (uint8_t)SL3_CTL_SOURCE_AT(1), 1, 0 };
+        CFDataRef cd = CFDataCreate(NULL, req, sizeof req);
+        AudioObjectPropertyAddress ha = { kSL3PropHIDCommand, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
+        g_routing_known[1] = 1; g_st.thru[1] = 0;
+        OSStatus st = SL3_SetPropertyData(NULL, kObjDevice, 0, &ha, 0, NULL, sizeof cd, &cd);
+        CFRelease(cd);
+        check("a client's 0x33 to a deck's source: kept for the settle check, the status left to the box's report",
+              st == 0 && g_routing_known[1] == 0 && g_st.thru[1] == 0);
+    }
+
     // The rate (engine/rate.inc.m), owned by the host on the SL 3: the box's rate corrected in the settle check, by a reply of
     // any other rate (the stand-in's is 0 Hz); left alone when the box doesn't answer; a rate it hasn't refused by format.
     box_answers = true; g_sr = 48000.0; memset(last_cmd, 0, sizeof last_cmd);
