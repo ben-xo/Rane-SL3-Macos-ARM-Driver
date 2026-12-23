@@ -5,8 +5,9 @@ ifeq ($(VERSION),)
 $(error no version: VERSION is missing or empty)
 endif
 # -Werror=unguarded-availability: a call that Apple's headers mark as newer than macOS 12 stops the build. What they
-# don't mark, check-macos-calls looks for in the built binaries
-CFLAGS = -fobjc-arc -O2 -mmacosx-version-min=12.0 -Werror=unguarded-availability -DSL3_VERSION=\"$(VERSION)\"
+# don't mark, check-macos-calls looks for in the built binaries. OLDEST: for everything built to run on a Mac
+OLDEST = -mmacosx-version-min=12.0 -Werror=unguarded-availability
+CFLAGS = -fobjc-arc -O2 $(OLDEST) -DSL3_VERSION=\"$(VERSION)\"
 # make plugin DEBUG=1 builds the driver with its streaming diagnostics and its debug commands
 # (tools/latency/bin/sl3dbg: test hooks); make install DEBUG=1 also installs it
 PLUGIN_DEFS = $(if $(DEBUG),-DSL3_DEBUG=1)
@@ -143,7 +144,7 @@ package: hosttests
 
 # sl3apitest: checks Sl3Api as Serato DJ Pro 2.5.5 uses it (run the x86_64 slice with arch -x86_64)
 apitest:
-	$(CC) $(ARCH) -O2 -mmacosx-version-min=12.0 tools/sl3apitest.c -o sl3apitest
+	$(CC) $(ARCH) -O2 $(OLDEST) tools/sl3apitest.c -o sl3apitest
 	tools/check-macos-calls.sh sl3apitest
 
 # latency and glitch test tools (tools/latency/README.md), built into tools/latency/bin
@@ -153,7 +154,7 @@ latency: $(addprefix tools/latency/bin/,$(LATENCY_TOOLS))
 
 tools/latency/bin/%: tools/latency/%.c tools/latency/common.h tools/latency/run.h
 	@mkdir -p tools/latency/bin
-	$(CC) $(ARCH) -O2 -mmacosx-version-min=12.0 -framework CoreAudio -framework CoreFoundation -framework AudioToolbox $< -o $@
+	$(CC) $(ARCH) -O2 $(OLDEST) -framework CoreAudio -framework CoreFoundation -framework AudioToolbox $< -o $@
 
 # a whole validation pass in one window (tools/validate.sh, docs/TEST-DESIGN.md goal 1a): it installs the
 # debug build and then the release package itself (it asks for administrator approval once), captures the
