@@ -376,6 +376,9 @@ the output stream's 32 frames the input device reports 44. The total, 142 frames
 
 ### 4a. Output volume (`vol_*`)
 
+Its code is `plugin/engine/volume.inc.m`, the same in the three SL drivers, which `plugin/SL3Device.m` includes after
+the SL 3's own sizes and tables (`kVolNames`, `kVolObjs`, the level range).
+
 The SL 3 has no known volume control of its own: Rane's software sets no level, and among the control bytes
 the box passes to its DSP none is known to be a level (bytes 4 and 6 of each deck's block, 0–127, power-up
 value 96, are unidentified; worth testing). So, as on the SL 2, the driver scales the samples itself: a
