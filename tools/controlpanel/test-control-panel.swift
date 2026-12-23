@@ -1,6 +1,8 @@
-// test-control-panel.swift — the control panel on a stand-in driver (make controlpaneltest): its external power row, and
-// what it says when a deck doesn't switch. No box and no CoreAudio: test-control-panel.sh builds it with the app's own
-// source, where the functions below take the place of CoreAudio's, as a module's own do over an imported one's.
+// test-control-panel.swift — the control panel on a stand-in driver (make controlpaneltest): its external power row, what
+// it says when a deck doesn't switch, what it says about the input (lost input, dropouts, the offset against the early
+// read), the window's refreshes, the meters' scale and the input safety offset menu. No box and no CoreAudio:
+// test-control-panel.sh builds it with the app's own source, where the functions below take the place of CoreAudio's, as a
+// module's own do over an imported one's.
 //   (no arguments)         the checks; PASS or FAIL for each, exit 1 if any failed
 //   --picture yes|no <png> the window as it looks with the supply in or out
 
@@ -143,9 +145,9 @@ enum ControlPanelTest {
         // What it says about the input: lost input instead of the dropouts it also caused; dropouts alone; nothing.
         Standin.answers = true; Standin.plug(power: false)
         let w = PanelModel(); wait(0.3)
-        func said(_ lost: Int, _ dropouts: UInt64, at: Date? = nil) -> String {
+        func said(_ lost: Int, _ dropouts: UInt64, at: Date? = nil, safety: Int = 1500, auto: Int = 1500, early: UInt32 = 1) -> String {
             guard case .connected(var b) = w.state else { return "no box" }
-            b.input = BoxState.InputHealth(safetyUs: 1500, safetyAutoUs: 1500, earlyRead: 1, hubs: 1, dropouts: dropouts, lost: lost, lostAt: at)
+            b.input = BoxState.InputHealth(safetyUs: safety, safetyAutoUs: auto, earlyRead: early, hubs: 1, dropouts: dropouts, lost: lost, lostAt: at)
             return PanelView.warnings(b).joined(separator: " | ")
         }
         check("input lost 3 times, and dropouts", said(3, 40),
@@ -154,6 +156,13 @@ enum ControlPanelTest {
               "The Mac missed input from the SL 3 once since it was connected, last at \(Date().formatted(date: .omitted, time: .shortened).prefix(4))")
         check("dropouts only", String(said(0, 2).prefix(45)), "Input dropped out 2 times since the SL 3 was ")
         check("neither", said(0, 0), "")
+        // The input safety offset against the early read: where it doesn't work, under 8 ms; where it isn't possible (USB 2),
+        // under the driver's own offset, a setting kept from an older version, say; at the driver's own, nothing.
+        check("the early read not working, at 1.5 ms", said(0, 0, early: 2),
+              "Input can't be read early on this Mac, so it can drop out at 1.5 ms. Set the input safety offset to 8 ms.")
+        check("on USB 2, a setting of 1.5 ms", said(0, 0, safety: 1500, auto: 6000, early: 3),
+              "Input can't be read early on this Mac's USB, so it can drop out at 1.5 ms. Set the input safety offset to 6 ms (default).")
+        check("  and at the driver's 6 ms", said(0, 0, safety: 6000, auto: 6000, early: 3), "")
         // The window is told only of a change: refreshing a box that hasn't changed tells it nothing.
         var told = 0
         let watcher = m.objectWillChange.sink { _ in told += 1 }

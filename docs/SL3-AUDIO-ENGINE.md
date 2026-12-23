@@ -1178,6 +1178,17 @@ setting or early read (44), and the heartbeat below.
     - Fix: a failed write is logged once and tried again at the next stop, the decks changed or not (`g_app_thru_unsaved`).
     - Test: `make faulttest`: a stand-in store that fails, then works: the value is stored at the next stop.
     - Ported from the SL 2's `03a77fd` (its entry 106).
+58. **On a USB 2 controller, an input safety offset kept from an older version went unremarked, and the status said it allowed for the missing early read.**
+    - Symptom: none seen; found by reading (1.5.0 review, control-panels-upgrade-stored-offset-no-warning). 1.4.x stored its
+      offset whether or not anyone chose it (hwtest's offset test put 1.5 ms back), and a stored offset comes before the
+      driver's own. On a USB 2 Mac that means 1.5 ms, not 6, with no early read, while `sl3panel status` said "the input safety
+      offset allows for it" and the Control Panel said nothing.
+    - Fix: the Control Panel warns when the early read isn't possible and the offset is under the driver's own, naming it;
+      `sl3panel status` marks an offset that is a setting, with the driver's own beside it, and says "use an input safety
+      offset of N ms" instead of "allows for it" when it is under it.
+    - Test: `make controlpaneltest`: the warning on USB 2 at 1.5 ms, none at 6 ms, and the one for an early read that doesn't
+      work. On the Air with an SL 3: `sl3panel safety 1.5`, then the status, not yet run.
+    - Ported from the SL 2's `f327d45` (its entry 107).
 
 ## Testing
 
