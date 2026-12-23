@@ -132,8 +132,9 @@ The SL 2 driver (the same engine) at 44.1 kHz, for comparison:
 - The debug build's `DBG dp` counters (`logq.sh`): late 0, unscheduled flat after start-up, enqueue refused
   0, resyncs 0, sent − captured within ±2, rewritten samples 0. Its `DBG early read` lines: completion
   found 0 different, SILENCE (not captured yet) 0, least margin above 0.5 ms.
-- `sl3dbg stall 100` during a `sinetest`: one gap, shorter than the stall (the 64 one-millisecond capture
-  transfers already queued keep receiving audio, so only the rest is lost: about 40 ms for a 100 ms stall),
-  the driver logs "Capture: N ms not captured", and the stream carries on. `sl3dbg stall 20`: no gap (the
+- `sl3dbg stall 300` during a `sinetest`: one gap, shorter than the stall (the one-millisecond capture transfers
+  already queued keep receiving audio, so only the rest is lost: 256 of them on a USB 3 controller, about 50 ms lost
+  for a 300 ms stall; 64 on a USB 2 one), the driver logs "Capture: N ms not captured", and the stream carries on.
+  `sl3dbg stall 150` on a USB 3 controller: no gap. `sl3dbg stall 20`: no gap (the
   early capture read covers it). `sl3dbg errpkts 20`: a gap of about 3 ms, sent − captured within ±2.
 
