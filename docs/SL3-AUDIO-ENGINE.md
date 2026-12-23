@@ -1250,6 +1250,17 @@ setting or early read (44), and the heartbeat below.
       up again, once while unlisted and never while listed (on the code before, FAIL). On a box: replug with coreaudiod's log
       open, no "the object is not valid".
     - Ported from the SL 2's `e54e635` (its entry 109).
+61. **An open that failed after its HID pipes left the box looking open, and mute to commands.**
+    - Symptom: [read; no case seen on a box] after a HID buffer allocation failed, every later open returned at once, so
+      no buffer was allocated, no read queued and no status read: every command failed until an unplug.
+    - Cause: `usb_open_hid_do` took the box for open when the device, the HID interface and both pipes were there; the
+      buffers come after the pipes.
+    - Fix: the box is open only once the open has got to the end (`g_hw_connected`); an open that failed part way is
+      finished by the next call, which keeps what it has and does the rest. Found by the four drivers' lifecycle
+      comparison (SL 4 trace, hazard J6; the same code in all four).
+    - Test: `make faulttest`: the stand-in's first buffer allocation fails (nil); the open fails with its pipes there and
+      no input buffer, and the next allocates both, queues the read and marks the box connected (on the code before, FAIL).
+    - Ported from the SL 2's `a88a09f` (its entry 111).
 
 ## Testing
 
