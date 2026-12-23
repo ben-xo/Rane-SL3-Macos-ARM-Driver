@@ -253,6 +253,14 @@ here, which counts twice in the round trip; the input safety offset (counted onc
   - Measured with an SL 2 on a 2010 MacBook Air with macOS 12.7.6, 40 s tests, idle and busy, at both rates: 2 ms, 13 to 31
     glitches; 4 ms, 1 to 5; 6 ms, none. Without the early read the offset covers how late macOS delivers each 1 ms transfer,
     which doesn't depend on the box, so 6 ms is expected to do for the SL 3 [inferred; to be measured].
+  - What load it takes, at 6 ms [measured with an SL 2: the same Air, the debug build, a 128-frame buffer, a glitch test on a loop
+    while each load ran, 20 s per load at 6 to 12 ms and 120 s at 6 ms, 2026-12-18; SL-ALIGNMENT/i11-ehci-refusal.md]: idle, one or
+    both cores busy, and `log show` run over and over gave no input glitch. A load saturating memory bandwidth (both cores, 3.3 to
+    3.5 GB/s) gave about 2 brief glitches a minute, now and then with a stall of 57 to 131 ms. 8, 10 and 12 ms did no better: the
+    glitches come from rare long stalls in completion delivery, which no offset a DJ would accept covers, so 6 ms stays. Serato in
+    REL hears such a glitch as a dropout and a small lasting slip (the DVS test on the same Air). The stalls are macOS's, not the
+    box's, so the SL 3 is expected to take the same [inferred]. The user docs therefore say: memory-heavy work on an older Mac
+    causes brief input dropouts; close it while playing. Not measured: Serato itself under these loads, or an SL 3 under them.
   - Why no early read: on the SL 2 at 48 kHz about 70% of the frames it placed there were wrong, however long it waited. Its
     samples have a byte that is always 0 to mark what has arrived; the SL 3's fill template (§ Early read, in
     `plugin/SL3Device.m`) relies on the same thing, the controller writing each packet in its own microframe.
