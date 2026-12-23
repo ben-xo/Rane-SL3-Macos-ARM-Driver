@@ -1117,6 +1117,19 @@ setting or early read (44), and the heartbeat below.
       once, the frames and their positions in a row; 128 on EHCI; it fails on the code before. On a box: `sl3dbg stall 150` during
       a stream leaves no playback restart. Not yet run on an SL 3.
     - Ported from the SL 2's `8c3c0af` (its entry 100).
+52. **On a USB 2 controller, a stream's stop could log "Capture enqueue refused … 63 ahead", and hwtest's restarts failed on it.**
+    - Symptom: on the 2010 MacBook Air (EHCI, macOS 12.7.6) with an SL 3, 5 such lines in the 87 streams of its 1.5.0 test run, each
+      0.01 to 0.07 s before "Streaming stopped" [measured: 2026-12-17]; with an SL 2 on the same Mac, 7 in 143 streams, and hwtest's
+      "restarts" failed when one fell in its streams (ledger I11).
+    - Cause: the stop turns the stream off (`g_io_running`), then aborts the pipes; a capture completion already running re-queued
+      its request into that window, and the abort refused it. Every refusal came at the end of its stream; "63 ahead" was just a
+      steady-state request's distance [measured]. Not a limit of the controller: on the SL 2, with debug hooks, it took capture 96
+      and 256 deep and playback 256 deep, refusing nothing, and refused frames fell evenly over the frame counter's cycles
+      (SL-ALIGNMENT/i11-ehci-refusal.md).
+    - Fix: a request refused once the stream has stopped is the stop's own: capture and playback return without a word.
+    - Test: on the Air, hwtest's restarts with no such line. Not yet run with an SL 3. The debug hooks 0xFA to 0xFC set the next
+      stream's depths and lead for experiments like this.
+    - Ported from the SL 2's `65a5379` (its entry 101).
 
 ## Testing
 
