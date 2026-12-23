@@ -12,6 +12,7 @@
 
 import AppKit
 import CoreAudio
+import IOKit
 import SwiftUI
 
 // MARK: - The driver, through CoreAudio
@@ -23,6 +24,9 @@ enum SL3Driver {
     static let deviceUID = "com.rane.sl3.hal.device"
     static let pluginBundleID = "io.github.pepeleedj.sl3device"
     static let driverBundlePath = "/Library/Audio/Plug-Ins/HAL/SL3Device.driver"
+
+    static let vendorID = 0x1cc5
+    static let productID = 0x0001   // running firmware and a box with no firmware alike
 
     static let decks = 3
     /// The newest SL 3 firmware known: 2.50, the image in Rane's last driver (Sl3Api 2.0.1f2); sl3flash
@@ -85,6 +89,18 @@ enum SL3Driver {
                                        UInt32(MemoryLayout<CFString>.size), $0, &size, &plugin)
         }
         return err == noErr && plugin != kAudioObjectUnknown
+    }
+
+    /// An SL 3 in the USB registry, with or without the driver. Only the registry is read: nothing is opened.
+    /// A variable only so that controlpaneltest can put a stand-in box in its place.
+    static var boxOnUSB: () -> Bool = {
+        guard let match = IOServiceMatching("IOUSBHostDevice") as NSMutableDictionary? else { return false }
+        match["idVendor"] = vendorID
+        match["idProduct"] = productID
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, match)
+        guard service != 0 else { return false }
+        IOObjectRelease(service)
+        return true
     }
 
     /// The installed driver's version, from its bundle.
@@ -300,7 +316,8 @@ struct BoxState: Equatable {
 }
 
 enum PanelState: Equatable {
-    case driverMissing      // the plug-in isn't loaded: nothing can reach the box
+    case driverMissing(onUSB: Bool)  // the plug-in isn't loaded: nothing can reach the box (which may be on USB)
+    case unlisted           // on USB, but the driver lists no device for it
     case noBox              // no SL 3 attached
     case bootloader         // attached, but with no firmware running
     case connected(BoxState)
@@ -404,12 +421,14 @@ final class PanelModel: ObservableObject {
 
     func refresh() {
         driverVersion = SL3Driver.driverVersion()
-        // No driver device: either no box, or no driver to list one.
+        // No driver device: no box, a box the driver doesn't list, or no driver to list one.
         guard let dev = SL3Driver.device(), let s = SL3Driver.status(dev) else {
             device = nil
             watch(nil)
             forgetControls()
-            state = SL3Driver.pluginLoaded() ? .noBox : .driverMissing
+            let usb = SL3Driver.boxOnUSB()
+            if !SL3Driver.pluginLoaded() { state = .driverMissing(onUSB: usb); return }
+            state = usb ? .unlisted : .noBox
             return
         }
         if dev != device { forgetControls() }
@@ -831,12 +850,16 @@ struct PanelView: View {
     var body: some View {
         Group {
             switch model.state {
-            case .driverMissing:
+            case .driverMissing(let onUSB):
                 Message(symbol: "exclamationmark.triangle", title: "SL 3 driver not loaded",
-                        text: "Install the Rane SL 3 driver package, then open this app again.")
+                        text: (onUSB ? "The SL 3 is connected, but the driver isn't loaded. " : "") +
+                              "Install the Rane SL 3 driver package, then open this app again.")
             case .noBox:
                 Message(symbol: "cable.connector", title: "No SL 3 connected",
                         text: "Connect the SL 3 by USB.")
+            case .unlisted:
+                Message(symbol: "exclamationmark.triangle", title: "The SL 3 isn't ready",
+                        text: "The SL 3 is connected, but the driver has no device for it. Unplug it and plug it in again.")
             case .bootloader:
                 Message(symbol: "exclamationmark.triangle", title: "The SL 3's firmware isn't running",
                         text: "It passes no audio until its firmware is restored.") {
