@@ -1,3 +1,8 @@
+# lsusb -v of an SL 3, from the repository's first import (2026-10-31; capture date and firmware version not
+# recorded). bcdDevice reads 0.00 whatever the box runs, so the mode is told by the rest: string indexes (1, 2, 3) and
+# four interfaces, so the box was running code, not the EZ-USB default device a box with no firmware enumerates as
+# (no strings, one interface). Rane's bootstrap enumerates exactly as the firmware does; only HID 0x01 tells them
+# apart (docs/SL3-COMMANDS.md, "Firmware storage and update").
 Bus 002 Device 001: ID 1cc5:0001  
 Negotiated speed: High Speed (480Mbps)
 Device Descriptor:
