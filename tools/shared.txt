@@ -122,7 +122,7 @@ tools/mark-old-releases.sh                         whole    4ca05e684fa8c2b91570
 tools/lifecycle.sh                                 whole    b1a4c6d4d50b634ca7d289cb303702e8 all
 tools/test-lifecycle.sh                            whole    82139ecbbc16f3517524725bd3da92b1 all
 tools/test-hwtest.sh                               body     94922e56f51663194fbc626643586176 all
-tools/standin-box.sh                               whole    4e1b32119687f52dbfcd018b92fe081e all
+tools/standin-box.sh                               whole    cf34640373a3147bd99089f0e208c745 all
 tools/test-together.sh                             whole    37fdf0e98882983db3ee2f11f25abda3 all
 tools/controlpanel/build-app.sh                    body     9f5457eb524998e863331b7d099e9d46 all
 tools/controlpanel/RanePanel.swift                 whole    14e98573943bcc5dcf55a600a08091bc all
