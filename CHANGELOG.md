@@ -35,6 +35,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 - The SL 3 Control Panel's level meters follow the volume slider's curve, from -64 dB (the bottom of the volume's range) to 0 dB: a full-scale signal with the slider at a quarter reaches a quarter of the meter. They were linear in dB from -60 dB, so a slider near the bottom still showed the meters half full.
 
 ### Fixed
+- `sl3flash --backup-only` on a box with no firmware takes Rane's bootstrap when it is the only image in the folder, where it refused it as unknown.
 - Sl3Api tells a client the box is connected (`{1, 0}`) when it opens with the box attached, as Rane's does, where it waited for the box to go or come.
 - An SL 3 that restarts no longer drops out of the Mac's device list for a moment, unannounced, while the driver closes the old device and opens the new one (bug catalogue entry 68).
 - With one SL 3 with no firmware and another running its firmware attached, the status keeps saying boot mode after the second arrives, until the first is unplugged; it had said no (bug catalogue entry 67).
