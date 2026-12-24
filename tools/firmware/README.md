@@ -11,8 +11,9 @@ Every firmware Rane released for the SL 3, where each came from, and how owners 
 [`docs/FIRMWARE-HISTORY.md`](../../docs/FIRMWARE-HISTORY.md).
 
 The firmware is Rane's and is **not** included here. You extract it from **your own** copy of
-Rane's SL 3 driver, `RaneSL3_2.0.1f2.pkg`, with `extract-sl3-firmware.py`; `.gitignore` keeps the
-extracted images out of the repository. (Serato DJ Pro 2.5.5 carries that package among its
+Rane's SL 3 driver, `RaneSL3_2.0.1f2.pkg`, with `extract-sl3-firmware.py` (Rane's Mac packages from
+1.3.4f1 to 2.0.0b3 carry the same images, and serve as well); `.gitignore` keeps the extracted images
+out of the repository. (Serato DJ Pro 2.5.5 carries that package among its
 resources and offers to install it when an SL 3 is connected.) Rane's own download of it,
 `Sl3-2.0.1f2.zip` (whose `Sl3.pkg` is the same package, byte for byte; 228,447 bytes, SHA-256
 `e6558b7d8c95148a9629a0c2a70dfb8e4dd0351fb03c43b158304a08f1617264`), is no longer on rane.com. inMusic,
