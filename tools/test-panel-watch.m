@@ -119,7 +119,7 @@ int main(void) {
         "39 00 00 00 03 01 01 01 01        power supply in  outputs: AUX USB audio, LEFT USB audio, RIGHT USB audio\n");
     /* The box leaves USB: it says so and stops. */
     t_answers = true; t_over[2] = 0;
-    static const Batch gone[] = { { -1 } };
+    static const Batch gone[] = { { .n = -1 } };
     expect("the box leaves", gone, 1, 3,
         "power supply in  switches: AUX LINE, LEFT LINE, RIGHT LINE  outputs: AUX USB audio, LEFT USB audio, RIGHT USB audio  overload: none\n"
         "Stopped at 0.0 s: the SL 3 went away.\n");

@@ -24,7 +24,7 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 fails=0
 
-clang -fobjc-arc -O0 -Wall -Werror -DSL3_VERSION=\"stand-in\" -I"$ROOT/tools" -DIOServiceGetMatchingServices=fake_match \
+clang -fobjc-arc -O0 -Wall -Wextra -Wno-unused-parameter -Werror -DSL3_VERSION=\"stand-in\" -I"$ROOT/tools" -DIOServiceGetMatchingServices=fake_match \
     -DIOIteratorNext=fake_next -DIOObjectRelease=fake_release -DIORegistryEntryGetRegistryEntryID=fake_id \
     -DIORegistryEntryCreateCFProperty=fake_prop -framework Foundation -framework CoreAudio -framework IOKit \
     -framework IOUSBHost "$ROOT/tools/firmware/sl3flash.m" "$ROOT/tools/firmware/test-sl3flash-standin.m" \

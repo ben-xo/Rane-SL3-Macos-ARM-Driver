@@ -9,7 +9,7 @@ set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-clang -fobjc-arc -O0 -Wall -Werror -DSL3DUMP_ARGS_ONLY -DSL3_VERSION=\"args-test\" -I"$ROOT/tools" -framework Foundation -framework CoreAudio \
+clang -fobjc-arc -O0 -Wall -Wextra -Wno-unused-parameter -Werror -DSL3DUMP_ARGS_ONLY -DSL3_VERSION=\"args-test\" -I"$ROOT/tools" -framework Foundation -framework CoreAudio \
     "$ROOT/tools/sl3dump.m" "$ROOT/tools/SL3Passthrough.m" -o "$T/sl3dump" || { echo "FAIL: build"; exit 1; }
 
 fails=0
