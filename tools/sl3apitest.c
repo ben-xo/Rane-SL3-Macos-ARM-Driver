@@ -140,7 +140,7 @@ int main(int argc, char **argv) {
     int reports_before = g_thru_reports;
     pthread_mutex_unlock(&g_mtx);
     for (int d = 0; d < 3; d++) check_thru(h, d);
-    usleep(100000);   // the library polls the driver every 15 ms
+    usleep(100000);   // the library reads the driver's queue when the driver says it has changed
     pthread_mutex_lock(&g_mtx);
     int reports = g_thru_reports - reports_before;
     pthread_mutex_unlock(&g_mtx);

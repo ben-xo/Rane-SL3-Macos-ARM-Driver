@@ -27,10 +27,11 @@ static void box_cases(void) {
     int asked = atomic_load(&asked_0x45);
     check("Sl3Api: the port status read: {1, 0}, 0x45 not asked",
           sl3_get_usb_port_status(h, &ps) == SL3_OK && ps.status == 1 && ps.reserved == 0 && atomic_load(&asked_0x45) == asked);
-    // A thru report, decoded: each deck as the box reports it (0 = thru).
+    // A thru report, decoded: each deck as the box reports it (0 = thru). The driver tells of it (prop_notify).
     sl3_set_thrustate_callback(h, (void *)thru_seen);
     uint8_t r[64] = { TEST_REPORT };
     @synchronized (queue) { [queue appendBytes:r length:sizeof r]; }
+    fire_prop(PROP_UNSOL_QUEUE);
     settle();
     check("Sl3Api: a thru report reaches the callback decoded", thru_left == 0);
     RH_close(h);

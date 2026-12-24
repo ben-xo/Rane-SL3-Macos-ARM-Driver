@@ -18,7 +18,7 @@
  * Rane's Sl3Api reports that as SL3_ERR_IO.) Callbacks are called on this library's own serial queue,
  * as Rane's are on its own monitor thread.
  *
- * Beneath the exports, the handles, the driver's device and status, one HID command at a time and the polling are
+ * Beneath the exports, the handles, the driver's device and status, one HID command at a time and its events are
  * tools/RaneApiCore.inc.m, shared with the other Rane drivers' Apis; the box's reports are decoded here
  * (dispatch_report).
  */
@@ -91,7 +91,7 @@ typedef void (*port_cb_t)(sl3_usb_port_status_t *);
    SL 3 refuses 0x45) and no 0x13: no CMD_PORT_STATUS or CMD_BOOT_DEVICE, so a connect reports {1, 0}, as its
    HandleDeviceConnected does. Its error codes: no box and no reply are both SL3_ERR_IO. */
 #define API_SUBSYSTEM        "com.rane.sl3api"
-#define API_POLL_QUEUE       "com.rane.sl3api.poll"
+#define API_EVENT_QUEUE      "com.rane.sl3api.events"
 #define DEVICE_UID           "com.rane.sl3.hal.device"
 #define PLUGIN_BUNDLE        "io.github.pepeleedj.sl3device"
 #define PROP_HID_COMMAND     kSL3PropHIDCommand

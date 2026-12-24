@@ -555,12 +555,15 @@ after a box with no firmware, as the SL 3's bcdDevice doesn't tell it), or that 
   own computation; it ignores the return code and doesn't retry), `sl3_get_usb_port_status` (it reads only the
   first word), `sl3_get_audio_controls` and `sl3_set_audio_controls` (each deck's output source, one byte at
   offset 14, 20 or 8 for its decks Left, Right, Aux; byte = !thru), and `sl3_set_thrustate_callback`.
-- The box's reports are polled from `sl3q` every 15 ms and passed to every open handle's callbacks on Sl3Api's
-  own queue: `0x34` overload (6 bytes), `0x38` LINE/PHONO (3), `0x39` output sources (4). When the box connects (the
-  first poll after an open too), Sl3Api calls the port-status callbacks with `{1, 0}`, as Rane's `HandleDeviceConnected`
-  does, and with `{0, 0}` when it goes. It sends the box neither `0x45`, which the SL 3 refuses, nor `0x13`: Rane's
-  Sl3Api sends neither.
-- The handles, the driver's device and status, commands, polling and that connect sequence are the shared Api core,
+- Sl3Api listens, with no polling: to IOKit for the box's USB device arriving and going, as Rane's monitor thread did,
+  and to the driver's `sl3q` and `sl3s`, which the driver says have changed (`prop_notify`). The box's reports are read
+  when `sl3q` changes and passed to every open handle's callbacks on Sl3Api's own queue: `0x34` overload (6 bytes),
+  `0x38` LINE/PHONO (3), `0x39` output sources (4). When the driver has a box open that the clients haven't been told
+  of (also 20 ms after a first open), Sl3Api calls the port-status callbacks with `{1, 0}`, as Rane's
+  `HandleDeviceConnected` does; `{0, 0}` ("gone") only when the USB device they were told of goes: a failed status read,
+  a device-list change, a coreaudiod restart or the driver closing and opening the box again tells them nothing. It
+  sends the box neither `0x45`, which the SL 3 refuses, nor `0x13`: Rane's Sl3Api sends neither.
+- The handles, the driver's device and status, commands, the events and that connect sequence are the shared Api core,
   `tools/RaneApiCore.inc.m`, the same in the four drivers (without `CMD_PORT_STATUS` or `CMD_BOOT_DEVICE` here);
   `tools/Sl3Api.m` keeps Rane's Sl3Api exports and its report dispatch. `make apicoretest` runs Sl3Api on the core
   against a stand-in driver and box.
@@ -1590,6 +1593,23 @@ setting or early read (44), and the heartbeat below.
       again.
     - Test: `make apicoretest`: a box the driver doesn't open is waited for once (2 s), not again for the same arrival, and
       again for a new one (fails before).
+83. **One failed status read told Sl3Api's clients the box had gone.**
+    - Symptom: none seen on a box. The Api core polled the driver every 15 ms and took any poll that didn't find the box
+      open (the status read failing once, the device list changing, coreaudiod restarting, the driver closing and
+      opening the box again) for the box gone: every client got `{0, 0}`, then a fresh connect, as if it had been
+      unplugged.
+    - Cause: "gone" came from the driver's status, not from the USB device; Rane's libraries say it only when IOKit
+      says the device has gone. Found by the Api core review (finding 1). From the SL 2's 5c678bc (its entry 136).
+    - Fix: no polling. IOKit's notifications for the box's USB device (arrival, removal: the only "gone", and only for
+      the device the clients were told of, by its registry entry ID, which the status now carries); the driver tells
+      the HAL when its queue or status changes (`prop_notify`), and the core listens to both and to the device list,
+      moving its listeners to the device as the list changes and reading the queue as it does. Every event is handled
+      on the core's queue (`EVENT_Q_BLOCK`). The connect sequence runs once for each device the driver opens; a
+      different device open first says "gone" for the old one.
+    - Test: `make apicoretest`: a failed status read and a reopen of the same device tell nothing; only the told
+      device's removal is "gone"; a restart's new device first gives `{0, 0}` then its port; the listeners follow a list
+      change and read what was queued meanwhile; a handle closed in the `{0, 0}` callback from IOKit doesn't deadlock;
+      nothing asked with no handle open. On a box: `tools/lifecycle.sh`'s listen step, at the 1 January sitting.
 
 ## Testing
 
