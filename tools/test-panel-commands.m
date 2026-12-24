@@ -65,7 +65,6 @@ static bool t_write(AudioObjectID dev, uint8_t first, uint8_t count, const uint8
     return true;
 }
 static bool t_rate(AudioObjectID dev, unsigned *hz) { (void)dev; *hz = (unsigned)b_rate; return b_answers; }
-static bool t_version(AudioObjectID dev, uint8_t *maj, uint8_t *min) { (void)dev; *maj = 2; *min = 50; return b_answers; }
 static AudioObjectID t_find(void) { return b_driver ? 7 : kAudioObjectUnknown; }
 static io_service_t t_match(mach_port_t p, CFDictionaryRef m) { (void)p; CFRelease(m); return b_usb ? 1 : 0; }
 static kern_return_t t_release(io_object_t o) { (void)o; return 0; }
@@ -77,7 +76,6 @@ static kern_return_t t_release(io_object_t o) { (void)o; return 0; }
 #define sl3h_get_controls t_controls
 #define sl3h_set_controls t_write
 #define sl3h_get_rate t_rate
-#define sl3h_version t_version
 #define sl3h_find_device t_find
 #define main panel_main
 #include "sl3panel.m"
