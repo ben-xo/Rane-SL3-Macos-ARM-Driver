@@ -39,8 +39,6 @@ let boxModels = (0..<rane_model_count()).map { i in BoxModel(
     loaderTitle: "The SL 3's firmware isn't running", loaderText: "It passes no audio until its firmware is restored.",
     called: ["Aux", "the left deck", "the right deck"],
     reportNotice: nil,
-    // The decks as one table (boxDeckRows): each one's LINE/PHONO switch, output source and phono sensitivity.
-    decksAsTable: true,
     // The phono sensitivities, which only the box's control bytes hold (not the driver's status).
     readOwn: { dev in SL3Controls.sensitivities(dev) },
     // A deck's thru is its output-source control byte (0 = thru, 1 = USB audio), not a Hidi note.
@@ -57,10 +55,17 @@ extension PanelModel {
 }
 
 extension PanelView {
-    /// The SL 3's Decks section: the decks as a table, one row each: the LINE/PHONO switch, the output source and the
-    /// phono sensitivity.
+    /// The SL 3's own section: its Decks, as a table that holds the thru switches (deckTable).
+    func boxSections(_ box: BoxState) -> some View {
+        decksSection(box, switches: false,
+                     footer: "Input is each deck's LINE / PHONO switch on the box. The box keeps each deck's phono sensitivity itself, in its memory.") {
+            deckTable(box)
+        }
+    }
+
+    /// The decks as a table, one row each: the LINE/PHONO switch, the output source and the phono sensitivity.
     @ViewBuilder
-    func boxDeckRows(_ box: BoxState) -> some View {
+    func deckTable(_ box: BoxState) -> some View {
         // Grid, which sizes each column to its widest cell: macOS 13 and later. On macOS 12, rows of the
         // same cells with fixed column widths.
         if #available(macOS 13, *), !Legacy.views {
@@ -144,7 +149,4 @@ extension PanelView {
         .fixedSize()
         .disabled(step == nil)
     }
-
-    /// The end of the Decks section's footer.
-    static let decksFooterNote = "Input is each deck's LINE / PHONO switch on the box. The box keeps each deck's phono sensitivity itself, in its memory."
 }

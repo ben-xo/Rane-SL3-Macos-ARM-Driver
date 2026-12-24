@@ -179,14 +179,14 @@ enum ControlPanelTest {
             Standin.simulated = UInt32(RANE_SIMULATED_REPLAY); wait(0.8); check("  replaying", simulated(), "replay")
             Standin.simulated = 0; wait(0.8)
         }
-        // The app's own read unanswered: the sensitivities asked again every 2 s while the window can be seen, and never
-        // while it can't; the power row is the driver's status all along.
+        // The app's own read unanswered: the box has settled once the driver says it's connected, so the panel says it
+        // didn't answer, and doesn't ask it again on a timer; the power row is the driver's status all along.
         Standin.firmware = 50; Standin.answers = true; Standin.plug(power: true); Standin.panelUnanswered = true
         do {
             let m = PanelModel(); m.visible = { true }; wait(0.3)
             check("the app's own read unanswered, the driver's status says", row(m), "Yes")
-            Standin.asked = 0; wait(5); check("  the box asked again, at most every 2 s", (1...3).contains(Standin.asked) ? "yes" : "\(Standin.asked) times in 5 s", "yes")
-            m.visible = { false }; Standin.asked = 0; wait(3); check("  the window hidden, times it asks", "\(Standin.asked)", "0")
+            check("  the notice", m.notice ?? "no notice", "The SL 3 didn't answer when its settings were read. Unplug it and plug it in again.")
+            Standin.asked = 0; wait(5); check("  times the box is asked again in 5 s", "\(Standin.asked)", "0")
         }
         Standin.panelUnanswered = false
         // A deck the box doesn't switch says so, by its name, for 5 s; one it switches says nothing.
