@@ -266,7 +266,7 @@ format is fixed when the driver is built, so the IO thread makes no call or bran
     glitches; 4 ms, 1 to 5; 6 ms, none. Without the early read the offset covers how late macOS delivers each 1 ms transfer,
     which doesn't depend on the box, so 6 ms is expected to do for the SL 3 [inferred].
   - What load it takes, at 6 ms [measured with an SL 2: the same Air, the debug build, a 128-frame buffer, a glitch test on a loop
-    while each load ran, 20 s per load at 6 to 12 ms and 120 s at 6 ms, 2026-12-18; SL-ALIGNMENT/i11-ehci-refusal.md]: idle, one or
+    while each load ran, 20 s per load at 6 to 12 ms and 120 s at 6 ms, 2026-12-18]: idle, one or
     both cores busy, and `log show` run over and over gave no input glitch. A load saturating memory bandwidth (both cores, 3.3 to
     3.5 GB/s) gave about 2 brief glitches a minute, now and then with a stall of 57 to 131 ms. 8, 10 and 12 ms did no better: the
     glitches come from rare long stalls in completion delivery, which no offset a DJ would accept covers, so 6 ms stays. Serato in
@@ -1240,8 +1240,7 @@ setting or early read (44), and the heartbeat below.
     - Cause: the stop turns the stream off (`g_io_running`), then aborts the pipes; a capture completion already running re-queued
       its request into that window, and the abort refused it. Every refusal came at the end of its stream; "63 ahead" was just a
       steady-state request's distance [measured]. Not a limit of the controller: on the SL 2, with debug hooks, it took capture 96
-      and 256 deep and playback 256 deep, refusing nothing, and refused frames fell evenly over the frame counter's cycles
-      (SL-ALIGNMENT/i11-ehci-refusal.md).
+      and 256 deep and playback 256 deep, refusing nothing, and refused frames fell evenly over the frame counter's cycles.
     - Fix: a request refused once the stream has stopped is the stop's own: capture and playback return without a word.
     - Test: on the Air, hwtest's restarts with no such line. The debug hooks 0xF0, 0xF1 and 0xFC set the next
       stream's depths and lead for experiments like this.
