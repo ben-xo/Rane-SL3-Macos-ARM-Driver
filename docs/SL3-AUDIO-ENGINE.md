@@ -1509,6 +1509,18 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest`: a client's deck change the box doesn't report is kept as Serato's and put back after a
       replug (fails before). The deck cases' "the DJ sets the decks" step is now a client's command through the driver,
       then the box's report.
+77. **The driver noted decks as set that the box hadn't taken.**
+    - Symptom: none seen. A deck command that timed out or was refused (a box still starting up) was noted as done: the
+      status showed a routing the box never confirmed, the log said "Analogue thru restored" or "Serato's decks put
+      back", and Serato's kept decks and a replug's resume copied it.
+    - Cause: `deck_write` ignored `hid_cmd`'s result, and `set_thru` returned true whatever happened. Found by the decks
+      review (finding 7). From the SL 2's 1ea27d5 (its entry 128).
+    - Fix: `deck_write` returns whether the box took the deck (the SL 3 answers its `0x33`); `set_thru` notes only the
+      decks it took, and if any wasn't, returns false and marks the decks owed. Owed decks are kept on every box, and the
+      settle check sets them.
+    - Test: `make faulttest`: deck commands the box doesn't take leave the known routing and the status as they were, are
+      owed, and are set by the settle check. The fault harness's stand-in now takes deck commands as the box does (their
+      tag back), and refuses them on request (`decks_refused`).
 
 ## Testing
 
