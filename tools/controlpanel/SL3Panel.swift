@@ -30,9 +30,9 @@ enum SL3Controls {
 /// From the driver's model row (plugin/SL3Models.h, through SL3Panel-Bridging.h), with the driver's own names, which
 /// tools/device.sh (APP_NAME, DRIVER_PATH) and the plug-in's Info.plist (its bundle ID) also hold, and the panel's wording.
 /// controlpaneltest compares the result with what the driver serves (driver-facts.m).
-let thisBox = BoxModel(
-    rane_model_at(0).pointee,
-    deviceUID: String(cString: kDeviceUID), pluginBundleID: "io.github.pepeleedj.sl3device",
+let boxModels = (0..<rane_model_count()).map { i in BoxModel(
+    rane_model_at(i).pointee, family: "SL 3",
+    driverID: String(cString: kDriverID), pluginBundleID: "io.github.pepeleedj.sl3device",
     driverBundlePath: "/Library/Audio/Plug-Ins/HAL/SL3Device.driver", propertyPrefix: "sl3", vendorID: Int(SL3_VID),
     // With no firmware running, the box is the EZ-USB's default device: it passes no audio until its firmware is written
     // again.
@@ -44,7 +44,7 @@ let thisBox = BoxModel(
     // The phono sensitivities, which only the box's control bytes hold (not the driver's status).
     readOwn: { dev in SL3Controls.sensitivities(dev) },
     // A deck's thru is its output-source control byte (0 = thru, 1 = USB audio), not a Hidi note.
-    setThru: { dev, deck, on in SL3Controls.set(dev, SL3Controls.source(deck), on ? 0 : 1) })
+    setThru: { dev, deck, on in SL3Controls.set(dev, SL3Controls.source(deck), on ? 0 : 1) }) }
 
 extension PanelModel {
     /// Set a deck's phono sensitivity step (0-15), which the box keeps in its EEPROM, then read the control bytes back to
