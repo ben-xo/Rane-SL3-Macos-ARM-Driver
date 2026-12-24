@@ -168,7 +168,7 @@ apitest:
 	tools/check-macos-calls.sh sl3apitest
 
 # latency and glitch test tools (tools/latency/README.md), built into tools/latency/bin
-LATENCY_TOOLS = rtlat sinetest chancheck chtone chrec devprobe setrate sl3dbg volctl meters startcheck memload
+LATENCY_TOOLS = rtlat sinetest chancheck chtone chrec devprobe setrate sl3dbg volctl meters startcheck memload listencheck
 latency: $(addprefix tools/latency/bin/,$(LATENCY_TOOLS))
 	tools/check-macos-calls.sh $^
 
