@@ -494,12 +494,16 @@ static int set_thru(AudioObjectID dev, bool thru, int deck) {
    EEPROM, as Rane's control panel does), then what the box has. */
 static int sens(AudioObjectID dev, int deck, double mv) {
     uint8_t c[SL3_CONTROLS_LEN], v = (uint8_t)lround((mv - 2.5) / 0.5);
-    if (mv && !sl3h_set_controls(dev, CTL_SENSITIVITY(deck), 1, &v)) {
+    /* Whether a new one is given, tested once (the static analyzer treats each test of a double apart). It is for one
+       deck: the command line gives a value only after a deck's name. */
+    bool set = mv != 0;
+    if (set && deck < 0) return 1;
+    if (set && !sl3h_set_controls(dev, CTL_SENSITIVITY(deck), 1, &v)) {
         printf("The SL 3 didn't answer: %s may not have changed.\n", kDeckSaid[deck]);
         return 1;
     }
     if (!sl3h_get_controls(dev, c)) { printf("The SL 3 didn't answer.\n"); return 1; }
-    if (mv && c[CTL_SENSITIVITY(deck)] != v) {
+    if (set && c[CTL_SENSITIVITY(deck)] != v) {
         printf("The phono sensitivity wasn't changed: it is %.1f mV on %s.\n", 2.5 + 0.5 * c[CTL_SENSITIVITY(deck)], kDeckSaid[deck]);
         return 1;
     }

@@ -78,13 +78,15 @@ For anything that touches the box you also need an SL 3 and a released driver in
 make plugin DEBUG=1   # the debug driver (diagnostics and debug commands); also checks its kernel buffers
 make                  # everything, release build: driver, Sl3Api, sl3panel, sl3dump, sl3flash, the control panel app
 make hosttests        # every test that needs no box, safe with one attached: the driver's code on stand-ins, the panels, the kit, sl3flash's arguments
+make analyze          # the Clang static analyzer over the driver, Sl3Api and the tools; any finding fails it
 make flashimagetest   # sl3flash refuses an image that isn't Rane's known build; only with no Rane device attached
 make package          # make hosttests, then the installer package and zip, into build/, then tools/check-package.sh
 ```
 <!-- } -->
 
 `make package` must end with `check-package: PASS`.
-It checks the package, the download zip, the end-user scripts, hwtest's prompts and the CHANGELOG. Read that
+It checks the package, the download zip, the end-user scripts, hwtest's prompts and the CHANGELOG, and runs the
+static analyzer (`make analyze`). Read that
 line yourself: never pipe `make package` through `grep`, `tee` or `head` (`docs/TEST-DESIGN.md`, goal 13).
 
 What `make package` builds stays in `build/`. Don't commit it, and don't copy it over the committed
