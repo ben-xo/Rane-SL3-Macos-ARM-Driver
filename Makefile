@@ -149,7 +149,7 @@ hosttests: mixtest flashargstest dumpargstest kittest reporttest faulttest apico
 
 # apicoretest: Sl3Api on the shared Api core (tools/RaneApiCore.inc.m), against a stand-in driver and box: handles, the
 # port status at connect with neither 0x45 nor 0x13, reports to each handle, the box going and coming back
-# (tools/test-api-core.m).
+# (tools/test-api-core.m, Sl3Api's wrapper around the shared tools/test-api-core.inc.m).
 apicoretest:
 	@mkdir -p build
 	$(CC) $(CFLAGS) -framework Foundation -framework CoreAudio -framework IOKit -Iplugin -Itools tools/test-api-core.m -o build/test-api-core
