@@ -20,7 +20,12 @@ static OSStatus stub_listen(AudioObjectID o, const AudioObjectPropertyAddress *a
 #define AudioObjectGetPropertyData stub_get
 #define AudioObjectSetPropertyData stub_set
 #define AudioObjectAddPropertyListener stub_listen
-#define IOServiceGetMatchingService(port, m) (CFRelease(m), (io_service_t)0)
+// The USB registry: a box with this registry entry ID is attached (0: none).
+static _Atomic uint64_t usb_entry;
+#define IOServiceGetMatchingService(port, m) (CFRelease(m), (io_service_t)(atomic_load(&usb_entry) ? 1 : 0))
+static kern_return_t stub_entry_id(io_registry_entry_t e, uint64_t *id) { *id = atomic_load(&usb_entry); return KERN_SUCCESS; }
+#define IORegistryEntryGetRegistryEntryID stub_entry_id
+#define IOObjectRelease(o) ((void)(o), KERN_SUCCESS)
 #include "Sl3Api.m"
 #undef AudioObjectGetPropertyData
 
@@ -127,6 +132,25 @@ int main(void) { @autoreleasepool {
     void *c = sl3_open();
     check("a new open after the last close: handle 3, never reused", c == (void *)3);
     sl3_close(c);
+    // A box in the USB registry that the driver doesn't open: the first call waits for it (READY_WAIT_MS) and gives up;
+    // later calls for the same arrival don't wait again; a new arrival is waited for again.
+    a = sl3_open();
+    atomic_store(&box_attached, 0); atomic_store(&usb_entry, 5);
+    uint8_t s3;
+    NSDate *t0 = [NSDate date];
+    int first = sl3_get_status(a, &s3);
+    double waited_first = -[t0 timeIntervalSinceNow];
+    t0 = [NSDate date];
+    int again = sl3_get_status(a, &s3);
+    double waited_again = -[t0 timeIntervalSinceNow];
+    atomic_store(&usb_entry, 6);
+    t0 = [NSDate date];
+    sl3_get_status(a, &s3);
+    double waited_new = -[t0 timeIntervalSinceNow];
+    atomic_store(&usb_entry, 0); atomic_store(&box_attached, 1);
+    check("a box the driver doesn't open: waited for once (2 s), not again for the same arrival, again for a new one",
+          first == SL3_ERR_IO && again == SL3_ERR_IO && waited_first > 1.8 && waited_again < 0.2 && waited_new > 1.8);
+    sl3_close(a);
     // A handle closed while another's callback is running: none of its callbacks runs once its close has returned.
     a = sl3_open(); b = sl3_open();
     sl3_set_thrustate_callback(a, (void *)thru_a);

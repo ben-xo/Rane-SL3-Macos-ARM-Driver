@@ -1568,6 +1568,18 @@ setting or early read (44), and the heartbeat below.
       (`pthread_self`), and as a macro, not a function returning a block (that would need `objc_retainBlock`).
     - Test: `make apicoretest`: a handle closed while another's thru callback runs gets none of its callbacks once its
       close has returned (fails before).
+82. **A box the driver never opened was waited for on every Api call.**
+    - Symptom: none seen. If the driver can't open an attached box (macOS refuses the open, or something else holds the
+      device), every Sl3Api command waited the full 2 s for it before failing: a client calling on its main thread would
+      stall 2 s a call for as long as the box stayed so.
+    - Cause: `ready_hal_device` waits up to `READY_WAIT_MS` for the driver to open a box that has just arrived, and nothing
+      remembered that the wait for this same arrival had already timed out. Found by the Api core review (finding 5). From
+      the SL 2's 0b4b7fb (its entry 135).
+    - Fix: `usb_registry_entry` gives the box's registry entry ID; the entry whose wait timed out is kept
+      (`g_ready_timed_out`), calls for the same arrival return at once, and a new arrival (a new entry ID) is waited for
+      again.
+    - Test: `make apicoretest`: a box the driver doesn't open is waited for once (2 s), not again for the same arrival, and
+      again for a new one (fails before).
 
 ## Testing
 
