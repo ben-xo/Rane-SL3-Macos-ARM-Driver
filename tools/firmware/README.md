@@ -45,7 +45,8 @@ then marks the EEPROM bootable (`0x16`); if anything fails before that, the box 
 it is power-cycled, and running `sl3flash --update` again finishes the job. It doesn't write firmware older
 than the box is running, or, for a box on the bootstrap, older than the build of Rane's its EEPROM
 still holds (boxes in the field run 2.31; Rane's 2.0.1f2 driver carries 2.50), unless given
-`--force`. It writes only Rane's known images, and loads only Rane's bootstrap, unless given
+`--force`. Nor does it write an image older than Rane's last firmware (2.50) unless given `--force`:
+an update is where a box should go, not an older firmware. It writes only Rane's known images, and loads only Rane's bootstrap, unless given
 `--force`, and asks before it changes anything unless given `--yes`.
 
 It does only what it's told to by name, one action per run: `--update` writes the firmware; `--check`

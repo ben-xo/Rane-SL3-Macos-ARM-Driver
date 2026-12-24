@@ -31,7 +31,7 @@ clang -fobjc-arc -O0 -DSL3_VERSION=\"stand-in\" -I"$ROOT/tools" -DIOServiceGetMa
     -o "$T/standin" || { echo "FAIL: build with stand-ins"; exit 1; }
 [ "${1:-}" = --build ] && { cp "$T/standin" "$2"; exit; }
 # Made-up images in Rane's format, and EEPROMs: the image's (bootable, and not), and another.
-mkdir "$T/fw" "$T/none" "$T/bad" "$T/run"
+mkdir "$T/fw" "$T/none" "$T/bad" "$T/run" "$T/old"
 python3 - "$T" <<'PY' || { echo "FAIL: the made-up images"; exit 1; }
 import struct, sys, zlib
 t = sys.argv[1]
@@ -43,6 +43,9 @@ hdr[0x20:0x26] = bytes([1, 0x1C, 0xC5, 0, 1, 0])
 hdr[0x27], hdr[0x28] = 2, 50
 hdr[0x38:0x40] = struct.pack(">II", len(pay), zlib.crc32(pay))
 open(t + "/fw/final.bin", "wb").write(hdr + pay)
+hdr[0x27], hdr[0x28] = 2, 31
+open(t + "/old/final.bin", "wb").write(hdr + pay)
+hdr[0x27], hdr[0x28] = 2, 50
 hdr[0x3F] ^= 1
 open(t + "/bad/final.bin", "wb").write(hdr + pay)
 open(t + "/noboot", "wb").write(pay + rest)
@@ -84,6 +87,10 @@ run_ 1 "no final firmware image .*" "" X= -- --check --firmware "$T/none"
 run_ 1 "final.bin: CRC .* does not match its header .*" "" X= -- --update --firmware "$T/bad" --force --yes
 run_ 1 "not writing a final image that isn't one of Rane's known builds without --force" "" "EEPROM=$T/other" -- --update $F --yes
 run_ 1 "no bootstrap image in .*" "" BOX=loader -- --check $F
+run_ 1 "not writing firmware 2.31 without --force: Rane's last for the SL 3 is 2.50" "" "EEPROM=$T/other" -- --update --firmware "$T/old" --yes
+run_ 1 "check: --update would not write firmware 2.31 without --force: .*" "" "EEPROM=$T/other" -- --check --firmware "$T/old"
+run_ 1 "not writing firmware 2.31 without --force: .*" "" BOX=loader -- --update --firmware "$T/old" --yes
+run_ 1 "nothing changed" "" "EEPROM=$T/other" -- --update --firmware "$T/old" --force
 # --check's answers.
 run_ 0 "nothing to do .*" "" X= -- --check $F
 run_ 3 "check: would program the EEPROM" "" "EEPROM=$T/other" -- --check $F
