@@ -4,7 +4,7 @@
 #import <Foundation/Foundation.h>
 #include <string.h>
 
-#define kSL3PropHIDCommand  'sl3h'
+#include "../plugin/SL3Models.h"   /* the device's UID and the driver's HID property */
 #define OP_VERSION       0x01
 #define OP_WRITE         0x02
 #define OP_READ          0x03
@@ -18,7 +18,7 @@ AudioObjectID sl3h_find_device(void) {
         kAudioObjectPropertyScopeGlobal,
         kAudioObjectPropertyElementMain
     };
-    CFStringRef uid = CFSTR("com.rane.sl3.hal.device");
+    CFStringRef uid = CFSTR(SL3_DEVICE_UID);
     AudioObjectID dev = kAudioObjectUnknown;
     UInt32 sz = sizeof(dev);
     OSStatus st = AudioObjectGetPropertyData(kAudioObjectSystemObject, &a, sizeof(uid), &uid, &sz, &dev);

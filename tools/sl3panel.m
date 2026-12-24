@@ -23,9 +23,6 @@
 #ifndef SL3_VERSION
 #error "SL3_VERSION is set by the Makefile, from VERSION"
 #endif
-#define kSL3PropStatus      'sl3s'
-#define kSL3PropUnsolQueue  'sl3q'
-#define kSL3PropInSafety    'sl3i'
 
 /* The control block: a block of six per deck, Aux, Left, Right (docs/SL3-COMMANDS.md). */
 #define CTL_LINE_PHONO(d)   (d)                    /* 0-2 */
@@ -43,6 +40,7 @@ static const char *const kDeckNames[3] = { "aux", "left", "right" };
 static const char *const kDeckLabels[3] = { "Aux       ", "Left Deck ", "Right Deck" };
 
 #include "RaneStatus.h"   /* the driver's status packet ('sl3s') */
+#include "SL3Models.h"    /* the box's IDs, its device's UID, the driver's properties, Rane's last firmware */
 
 static const char HELP[] =
     "sl3panel: the Rane SL 3's status and controls. It works while Serato or any other app is using the box.\n"
@@ -84,7 +82,7 @@ static double number(const char *arg, double max) {
 static bool sl3_on_usb(void) {
     CFMutableDictionaryRef m = IOServiceMatching(kIOUSBHostDeviceClassName);   /* the entry the driver opens (find_box_service) */
     if (!m) return false;
-    int v = 0x1cc5, p = 0x0001;
+    int v = SL3_VID, p = SL3_PID;
     CFNumberRef vn = CFNumberCreate(NULL, kCFNumberIntType, &v);
     CFNumberRef pn = CFNumberCreate(NULL, kCFNumberIntType, &p);
     CFDictionarySetValue(m, CFSTR(kUSBVendorID), vn);
@@ -152,12 +150,12 @@ static bool print_status(AudioObjectID dev) {
     if (s.connected && sl3h_get_rate(dev, &box_hz)) printf("  Box Rate      : %u Hz\n", box_hz);
     /* The firmware, flagged if it is older than 2.50, Rane's last for the SL 3: the update is where it should go. */
     bool known = s.version_maj || s.version_min;
-    bool old = known && (s.version_maj < SL3_FIRMWARE_CURRENT_MAJOR ||
-                         (s.version_maj == SL3_FIRMWARE_CURRENT_MAJOR && s.version_min < SL3_FIRMWARE_CURRENT_MINOR));
+    bool old = known && (s.version_maj < SL3_FW_LATEST_MAJ ||
+                         (s.version_maj == SL3_FW_LATEST_MAJ && s.version_min < SL3_FW_LATEST_MIN));
     if (!known)   printf("  Firmware Ver  : not known\n");
     else if (old) printf("  Firmware Ver  : %s%u.%02u (older than %d.%02d, Rane's last for the SL 3: Update-Firmware.command or the SL 3 "
-                         "Control Panel updates it)%s\n", warn_on(), s.version_maj, s.version_min, SL3_FIRMWARE_CURRENT_MAJOR,
-                         SL3_FIRMWARE_CURRENT_MINOR, warn_off());
+                         "Control Panel updates it)%s\n", warn_on(), s.version_maj, s.version_min, SL3_FW_LATEST_MAJ,
+                         SL3_FW_LATEST_MIN, warn_off());
     else          printf("  Firmware Ver  : %u.%02u\n", s.version_maj, s.version_min);
     printf("  USB Link      : %s\n", s.usb_link == 2 ? "high speed" : s.usb_link == 1 ? "FULL SPEED (no audio: use a USB 2.0 port)" : "?");
     /* The USB serial string, which is the same on every SL 3 (the box has no per-unit serial). */

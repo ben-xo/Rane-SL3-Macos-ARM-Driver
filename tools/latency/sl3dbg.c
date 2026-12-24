@@ -29,6 +29,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "../../plugin/SL3Models.h"   /* the device's UID and the driver's HID property */
 
 /* The driver's debug commands (SL3_CMD_DBG_* in plugin/SL3Device.m). */
 enum {
@@ -78,7 +79,7 @@ int main(int argc, char **argv) {
 
     // Find the driver's device by its UID.
     AudioObjectPropertyAddress ta = { kAudioHardwarePropertyTranslateUIDToDevice, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
-    CFStringRef uid = CFSTR("com.rane.sl3.hal.device");
+    CFStringRef uid = CFSTR(SL3_DEVICE_UID);
     AudioObjectID dev = 0; UInt32 sz = sizeof dev;
     if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &ta, sizeof(CFStringRef), &uid, &sz, &dev) || !dev) {
         fprintf(stderr, "SL 3 not found (no box attached, or the driver is not loaded)\n");
@@ -87,7 +88,7 @@ int main(int argc, char **argv) {
 
     // Send it through the driver's 'sl3h' property; a release build answers with an error.
     CFDataRef d = CFDataCreate(NULL, cmd, sizeof cmd);
-    AudioObjectPropertyAddress a = { 'sl3h', kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
+    AudioObjectPropertyAddress a = { kSL3PropHIDCommand, kAudioObjectPropertyScopeGlobal, kAudioObjectPropertyElementMain };
     OSStatus e = AudioObjectSetPropertyData(dev, &a, 0, NULL, sizeof(CFDataRef), &d);
     CFRelease(d);
     if (e) {

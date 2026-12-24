@@ -32,13 +32,10 @@
 #include <stdatomic.h>
 #include <os/log.h>
 
-#define VID 0x1cc5
-#define PID 0x0001
+#include "SL3Models.h"   /* the box's IDs, its device's UID and the driver's properties (plugin/) */
 
-#define kSL3PropHIDCommand  'sl3h'
-#define kSL3PropStatus      'sl3s'
-#define kSL3PropUnsolQueue  'sl3q'
-#define kSL3PropAppDecks    'sl3d'
+#define VID SL3_VID
+#define PID SL3_PID
 
 enum {
     SL3_OK          = 0,
@@ -92,7 +89,7 @@ typedef void (*port_cb_t)(sl3_usb_port_status_t *);
    HandleDeviceConnected does. Its error codes: no box and no reply are both SL3_ERR_IO. */
 #define API_SUBSYSTEM        "com.rane.sl3api"
 #define API_EVENT_QUEUE      "com.rane.sl3api.events"
-#define DEVICE_UID           "com.rane.sl3.hal.device"
+#define DEVICE_UID           SL3_DEVICE_UID
 #define PLUGIN_BUNDLE        "io.github.pepeleedj.sl3device"
 #define PROP_HID_COMMAND     kSL3PropHIDCommand
 #define PROP_STATUS          kSL3PropStatus

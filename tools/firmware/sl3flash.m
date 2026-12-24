@@ -1,5 +1,6 @@
 #import <Foundation/Foundation.h>
 #import "SL3Passthrough.h"
+#include "../../plugin/SL3Models.h"   /* the box's IDs */
 
 /* ---- the SL 3: everything particular to the box. The flow is tools/firmware/fx2flash.inc.m, the same in every
    FX2-based Rane box; it lists what this table defines. ---- */
@@ -14,8 +15,8 @@
 #define DEFAULT_DIR     "/Library/Audio/Plug-Ins/HAL/SL3Device.firmware"
 #define BACKUP_PREFIX   "sl3-eeprom-backup"
 
-#define BOX_VID          0x1cc5
-#define BOX_PID          0x0001
+#define BOX_VID          SL3_VID
+#define BOX_PID          SL3_PID
 
 /* The passthrough's calls and sizes (tools/SL3Passthrough.h). */
 #define BOXH(fn)         sl3h_##fn
