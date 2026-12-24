@@ -106,7 +106,7 @@ plugin/engine/samples.h                            whole    c2c15e9f76762a6083c3
 tools/test-faults.inc.m                            whole    e588f1c0f8d07822bb8697f38d7c0f57 all
 tools/test-api-core.inc.m                          whole    d6326aa9c2d7e94d6f5d1b0e11d4e0c5 all
 tools/test-reports.inc.m                           whole    96686df4513377e2d5cbaa28610e3f32 all
-tools/RaneApiCore.inc.m                            whole    954414553e1da58957b2ab2e583a1710 all
+tools/RaneApiCore.inc.m                            whole    c4d7fabda95e239c3fd7e30bdf1e260d all
 tools/check-api-exports.sh                         whole    8a5f07fb074252fec915189c6a63a4e7 all
 tools/mark-old-releases.sh                         whole    91a2e8ed48f4d3883bf62455b312f6da all
 tools/lifecycle.sh                                 whole    454945089004571e7974875901507ecb all
