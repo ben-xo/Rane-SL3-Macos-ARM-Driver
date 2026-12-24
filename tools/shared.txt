@@ -101,7 +101,7 @@ plugin/engine/playback-start.inc.m                 whole    135e8d696e14ade6ba07
 plugin/engine/clock-track.inc.m                    whole    46ac404586742ce2ee59fcfb35e17bd8 all
 plugin/engine/deck.inc.m                           whole    747f550f6be3c98de2fda2b38fcff195 sl2,sl3,sl4
 plugin/engine/models.inc.m                         whole    9939edb1f74c6e968b47e9c46362868e all
-plugin/RaneStatus.h                                whole    b37a62bea690ba3f2f8148f84290a404 all
+plugin/RaneStatus.h                                whole    7361f101e6828d802d1ee03114264523 all
 plugin/engine/samples.h                            whole    c2c15e9f76762a6083c30287c89fbee0 all
 tools/test-faults.inc.m                            whole    8c6f3d08f783ca6fc163b2530a4decbb all
 tools/test-api-core.inc.m                          whole    94e30a56658239e5e244ecf0f35496a8 all
