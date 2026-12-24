@@ -502,6 +502,7 @@ static uint64_t *unsol_cursor(pid_t pid) {
  * ============================================================================ */
 
 static void deck_reported(int d, bool thru);   /* engine/deck.inc.m, below */
+static bool port_report(const uint8_t *b);    /* engine/hw-status.inc.m, below */
 
 /* What a report or reply says about the box's state, into the status packet. */
 static void note_controls(const uint8_t c[SL3_CONTROLS_LEN]) {
@@ -549,6 +550,9 @@ static void hid_report(const uint8_t b[HID_REPORT_LEN]) {
         ST_UNLOCK();
         if (b[0] == SL3_REPORT_THRU) for (int d = 0; d < SL3_NDECKS; d++) deck_reported(d, !b[5 + d]);
         if (report_for_clients(b)) unsol_push(b);
+    }
+    /* The other USB port's reports (port_report): the SL 3 has one port, so none come. */
+    else if (port_report(b)) {
     }
     /* A report of the box's own (report_is_boxs: the SL 3's have zeros where a reply has its tag) of a type not known
        here: not for clients. */

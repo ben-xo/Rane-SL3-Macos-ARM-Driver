@@ -177,6 +177,16 @@ int main(void) { @autoreleasepool {
     check("a rate the box hasn't: refused", request_sample_rate(96000.0) == kAudioDeviceUnsupportedFormatError &&
                                             config_change(kObjDevice, 96000) == kAudioHardwareBadObjectError && g_sr == 48000.0);
 
+    // The other USB port's reports (port_report), as a two-port box sends them ([5]: the other port's index): the status
+    // follows, clients get each, none is logged as unknown. The SL 3 has one port, so this is the shared code alone.
+    uint64_t q0 = g_unsol_w; int lines0 = lines;
+    box_sends(0x49, 1, 1);   // a computer came on port B
+    bool came = g_st.port_b == 2 && other_computer_here();
+    box_sends(0x43, 0, 0);   // a packet from it
+    box_sends(0x46, 1, 1);   // it went
+    check("the other port: a computer coming and going, and its packet, reach the status and the clients",
+          came && g_st.port_b == 0 && !other_computer_here() && g_unsol_w - q0 == 3 && lines == lines0);
+
     // The decks (engine/deck.inc.m), from the SL 3's facts: a deck's command, the log's list of them, and a client's command
     // of several controls, which sets the decks among them and nothing else.
     box_answers = true;
