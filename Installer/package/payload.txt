@@ -11,6 +11,7 @@
 ./Applications/SL 3 Control Panel.app/Contents/Resources/Firmware/Update-Firmware.command
 ./Applications/SL 3 Control Panel.app/Contents/Resources/Firmware/extract-sl3-firmware.py
 ./Applications/SL 3 Control Panel.app/Contents/Resources/Firmware/sl3-firmware-install.sh
+./Applications/SL 3 Control Panel.app/Contents/Resources/Firmware/device.sh
 ./Applications/SL 3 Control Panel.app/Contents/_CodeSignature
 ./Applications/SL 3 Control Panel.app/Contents/_CodeSignature/CodeResources
 ./Library

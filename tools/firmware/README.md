@@ -14,16 +14,19 @@ The firmware is Rane's and is **not** included here. You extract it from **your 
 Rane's SL 3 driver, `RaneSL3_2.0.1f2.pkg`, with `extract-sl3-firmware.py`; `.gitignore` keeps the
 extracted images out of the repository. (Serato DJ Pro 2.5.5 carries that package among its
 resources and offers to install it when an SL 3 is connected.) Rane's own download of it,
-`Sl3-2.0.1f2.zip` (whose `Sl3.pkg` is the same package, byte for byte), is no longer on rane.com,
-but the Internet Archive keeps it:
-`https://web.archive.org/web/20170721213635id_/http://dj.rane.com/files/product-downloads/Sl3-2.0.1f2.zip`
-(228,447 bytes, SHA-256 `e6558b7d8c95148a9629a0c2a70dfb8e4dd0351fb03c43b158304a08f1617264`).
+`Sl3-2.0.1f2.zip` (whose `Sl3.pkg` is the same package, byte for byte; 228,447 bytes, SHA-256
+`e6558b7d8c95148a9629a0c2a70dfb8e4dd0351fb03c43b158304a08f1617264`), is no longer on rane.com. inMusic,
+Rane's owner, serves it at <https://cdn.inmusicbrands.com/rane/legacy-product-downloads/Sl3-2.0.1f2.zip>,
+and the Internet Archive keeps a copy of Rane's own,
+`https://web.archive.org/web/20170721213635id_/http://dj.rane.com/files/product-downloads/Sl3-2.0.1f2.zip`:
+the same bytes.
 
 ## The easy way: `Installer/Update-Firmware.command`
 
 The script in the download (in Spanish, `Español/Actualizar-Firmware.command`) does the whole job:
-it finds `Sl3-2.0.1f2.zip` in `~/Downloads` or downloads it from the Internet Archive (using only a
-zip with the SHA-256 above; if the download fails, it opens the link for a browser to fetch),
+it finds `Sl3-2.0.1f2.zip` in `~/Downloads` or downloads it from inMusic's servers, or failing that from
+the Internet Archive (using only a zip with the SHA-256 above, whichever it came from; if both fail, it
+opens the first link for a browser to fetch),
 extracts the firmware, installs it for `sl3flash` (asks for administrator approval), checks the box with
 `sl3flash --check` and asks before writing. It runs from the download (which carries
 `tools/firmware` beside it), with the package's `/usr/local/bin/sl3flash`, or from `Installer/` in a

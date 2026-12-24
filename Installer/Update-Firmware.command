@@ -1,54 +1,48 @@
 #!/bin/bash
-# Update-Firmware.command — update (or restore) the firmware of a Rane SL 3 over USB. Its Spanish twin,
-# Español/Actualizar-Firmware.command, runs it in Spanish.
+# Update-Firmware.command — update (or restore) the box's firmware over USB, to the best Rane released. Its Spanish
+# twin, Español/Actualizar-Firmware.command, runs it in Spanish. The same in every Rane driver that has a firmware
+# update, but for its device block (tools/shared.txt).
 #
-# The SL 3 keeps its firmware in an EEPROM on the box. Boxes in the field run different versions
-# (2.31 on some); the newest, 2.50, is in Rane's last SL 3 driver for Mac, Sl3-2.0.1f2.zip. If the
-# firmware is lost (an interrupted update), the box comes up with no strings and no audio, and the
-# driver reports it as needing its firmware. (A box that does not enumerate at all can only be
-# recovered by writing the EEPROM chip directly: see tools/firmware/README.md.)
-# The firmware is Rane's and is not part of this driver. Rane no longer hosts the zip, but the
-# Internet Archive keeps a copy. This script:
-#   1. finds Sl3-2.0.1f2.zip in ~/Downloads, or downloads it from the Internet Archive; the zip is
-#      checked against its SHA-256, so only Rane's original file is used; failing that, it says
-#      where to download it and opens the link;
-#   2. extracts the firmware from Rane's package (tools/firmware/extract-sl3-firmware.py),
-#   3. installs it where sl3flash looks for it (/Library/Audio/Plug-Ins/HAL/SL3Device.firmware),
-#   4. checks the attached box with sl3flash and, if its EEPROM does not already hold this
-#      firmware, asks before writing it. sl3flash saves the EEPROM first, and never writes older
-#      firmware than the box runs.
-# Nothing else from the download is installed or kept, and a zip found in ~/Downloads is left
-# untouched. Uninstall.command removes the firmware image on this Mac with the driver.
+# The firmware is Rane's and is not part of this driver: it is extracted from Rane's own last driver for the box, a
+# zip Rane no longer hosts. This script:
+#   1. finds that zip in ~/Downloads, or downloads it: from inMusic's servers (Rane's owner), and failing that from
+#      the Internet Archive's copy. Whichever it comes from, the zip is checked against its SHA-256, so only Rane's
+#      original file is used (both sources serve the same bytes; their headers have changed over time, so only the
+#      hash is trusted). Failing both, it says where to download it and opens the link;
+#   2. extracts the firmware from Rane's package (tools/firmware/extract-<SLUG>-firmware.py);
+#   3. installs it where the flasher looks for it, beside the driver (tools/firmware/<SLUG>-firmware-install.sh);
+#   4. checks the attached box with the flasher and, if it doesn't already hold this firmware, asks before writing
+#      it. The flasher never writes older firmware than the box runs.
+# Nothing else from the download is installed or kept, and a zip found in ~/Downloads is left untouched.
+# Uninstall.command removes the firmware image on this Mac with the driver.
 #
-# It needs the SL 3 audio driver installed (Install.command). It runs from the download (tools from
-# its tools/firmware), from the control panel app, which carries it with those tools ("Update
-# Firmware…"), or from Installer/ in a checkout of this repository (tools from tools/firmware). It
-# uses the checkout's own sl3flash (`make flash`) when run from a checkout, else the one the driver
-# package installs.
+# It needs the box's audio driver installed (Install.command). It runs from the download (tools from its
+# tools/firmware), from the control panel app, which carries it with those tools ("Update Firmware…"), or from
+# Installer/ in a checkout of this repository (tools from tools/firmware). It uses the checkout's own flasher
+# (`make flash`) when run from a checkout, else the one the driver package installs. The box's names come from
+# tools/device.sh, which the app and the download carry beside the tools.
 set -e
-# Rane's zip as the Internet Archive captured it in 2017 ("id_": the file exactly as served).
-RANE_URL="https://web.archive.org/web/20170721213635id_/http://dj.rane.com/files/product-downloads/Sl3-2.0.1f2.zip"
-RANE_SHA="e6558b7d8c95148a9629a0c2a70dfb8e4dd0351fb03c43b158304a08f1617264"
-DL="$HOME/Downloads"
-HERE="$(cd "$(dirname "$0")" && pwd)"
-# The tools: beside this script in the control panel app, in tools/firmware beside it in the download, else in
-# the checkout whose Installer/ holds it.
-CHECKOUT=""
-if [ -f "$HERE/extract-sl3-firmware.py" ]; then
-    FW="$HERE"
-elif [ -f "$HERE/tools/firmware/extract-sl3-firmware.py" ]; then
-    FW="$HERE/tools/firmware"
-else
-    CHECKOUT="$(cd "$HERE/.." && pwd)"
-    FW="$CHECKOUT/tools/firmware"
-fi
-EXTRACT="$FW/extract-sl3-firmware.py"
-INSTALL="$FW/sl3-firmware-install.sh"
-# sl3flash: the checkout's own build (`make flash`) when run from a checkout, else the installed one; never one
-# beside the download, whose parent folder is the user's (Downloads, say).
-FLASH=/usr/local/bin/sl3flash
-if [ -n "$CHECKOUT" ] && [ -x "$CHECKOUT/sl3flash" ]; then FLASH="$CHECKOUT/sl3flash"; fi
-DRIVER="/Library/Audio/Plug-Ins/HAL/SL3Device.driver"
+
+# ============================================================================================================
+# The device. The SL 3 keeps its firmware (the EZ-USB's code and the DSP's program) in an EEPROM on the box. If that
+# firmware is lost (an update that didn't finish), the box comes up as the EZ-USB's default device, with the SL 3's IDs
+# (vendor 0x1cc5, product 0x0001, bcdDevice 0x0000) but no strings, and passes no audio until the firmware is written
+# again; the driver reports it as needing its firmware. (A box that does not enumerate at all can only be recovered by
+# writing the EEPROM chip directly: see tools/firmware/README.md.) Its best firmware, 2.50, Rane's last, is in Rane's
+# last SL 3 driver for Mac, Sl3-2.0.1f2.zip (docs/FIRMWARE-HISTORY.md). Only 2.50 is written: an older firmware is no
+# place to leave a box.
+# FW_VERSION: the firmware written. FW_ZIP: Rane's zip; FW_SHA its SHA-256; FW_URLS where it is downloaded from, in
+# order (inMusic's servers, then the Internet Archive's capture of dj.rane.com, "id_": the file exactly as served).
+# FW_PKG: the package in the zip. FW_BOOT, FW_FINAL: the images the extractor makes, which the installer takes.
+FW_VERSION=2.50
+FW_ZIP=Sl3-2.0.1f2.zip
+FW_SHA=e6558b7d8c95148a9629a0c2a70dfb8e4dd0351fb03c43b158304a08f1617264
+FW_URLS="https://cdn.inmusicbrands.com/rane/legacy-product-downloads/Sl3-2.0.1f2.zip
+https://web.archive.org/web/20170721213635id_/http://dj.rane.com/files/product-downloads/Sl3-2.0.1f2.zip"
+FW_PKG=Sl3.pkg
+FW_BOOT=sl3_bootstrap_firmware.bin
+FW_FINAL=sl3_final_firmware.bin
+# ============================================================================================================
 
 # >>> ui-lang: the same in every end-user script that speaks Spanish; tools/check-package.sh (check 8) checks the
 # copies are identical. UI_LANG comes from the environment: es when one of the download's Español/ commands runs
@@ -61,58 +55,93 @@ msg() {
 }
 # <<< ui-lang
 
+DL="$HOME/Downloads"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+# The box's names, from tools/device.sh: beside this script in the control panel app, in tools/ beside it in the
+# download, one folder up in the repository.
+for d in "$HERE" "$HERE/tools" "$HERE/../tools"; do
+    if [ -f "$d/device.sh" ]; then . "$d/device.sh"; break; fi
+done
+[ -n "${FLASHER:-}" ] || { msg "Error: tools/device.sh isn't here. Run this from the download's folder, as it came."     "Error: No se encuentra tools/device.sh. Ejecútalo desde la carpeta de la descarga, tal como venía."; exit 1; }
+EXTRACT_PY=extract-$SLUG-firmware.py
+INSTALL_SH=$SLUG-firmware-install.sh
+# The tools: beside this script in the control panel app, in tools/firmware beside it in the download, else in
+# the checkout whose Installer/ holds it.
+CHECKOUT=""
+if [ -f "$HERE/$EXTRACT_PY" ]; then
+    FW="$HERE"
+elif [ -f "$HERE/tools/firmware/$EXTRACT_PY" ]; then
+    FW="$HERE/tools/firmware"
+else
+    CHECKOUT="$(cd "$HERE/.." && pwd)"
+    FW="$CHECKOUT/tools/firmware"
+fi
+EXTRACT="$FW/$EXTRACT_PY"
+INSTALL="$FW/$INSTALL_SH"
+# The flasher: the checkout's own build (`make flash`) when run from a checkout, else the installed one; never one
+# beside the download, whose parent folder is the user's (Downloads, say).
+FLASH=/usr/local/bin/$FLASHER
+if [ -n "$CHECKOUT" ] && [ -x "$CHECKOUT/$FLASHER" ]; then FLASH="$CHECKOUT/$FLASHER"; fi
+
 command -v python3 >/dev/null || { msg "python3 is required (install the Xcode Command Line Tools)." \
     "Hace falta python3 (instala las Xcode Command Line Tools)."; exit 1; }
-[ -d "$DRIVER" ] || { msg "The SL 3 audio driver is not installed; run Install.command first." \
-    "El driver de audio de la SL 3 no está instalado; ejecuta primero Instalar.command."; exit 1; }
+[ -d "$DRIVER_PATH" ] || { msg "The $PRODUCT audio driver is not installed; run Install.command first." \
+    "El driver de audio de la $PRODUCT_ES no está instalado; ejecuta primero Instalar.command."; exit 1; }
 
-# Everything unpacked or extracted goes in WORK, which is deleted on exit; only the download
-# itself is left in ~/Downloads.
-WORK=$(mktemp -d "${TMPDIR:-/tmp}/sl3fw.XXXXXX")
+# Everything unpacked or extracted goes in WORK, which is deleted on exit; only a download the user made is left in
+# ~/Downloads.
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/ranefw.XXXXXX")
 trap 'rm -rf "$WORK"' EXIT
 
-# Rane's 2.0.1f2 zip (firmware 2.50): a copy in ~/Downloads (a browser may have added "(1)" to its
-# name), else a fresh download. Only a zip with the original's SHA-256 is used.
-rane_ok() { [ "$(shasum -a 256 "$1" | cut -d' ' -f1)" = "$RANE_SHA" ]; }
+# Rane's zip: a copy in ~/Downloads (a browser may have added "(1)" to its name), else a download from each source in
+# turn. Only a zip with the original's SHA-256 is used.
+rane_ok() { [ "$(shasum -a 256 "$1" | cut -d' ' -f1)" = "$FW_SHA" ]; }
 ZIP=""
 while IFS= read -r z; do
     if rane_ok "$z"; then ZIP="$z"; break; fi
     name=$(basename "$z")
     msg "Ignoring $name: it is not Rane's original file." \
         "Se ignora $name: no es el archivo original de Rane."
-done < <(find "$DL" -maxdepth 1 -iname "Sl3-2.0.1f2*.zip" 2>/dev/null)
+done < <(find "$DL" -maxdepth 1 -iname "${FW_ZIP%.zip}*.zip" 2>/dev/null)
 if [ -z "$ZIP" ]; then
-    msg "Downloading Rane's SL 3 driver 2.0.1f2 (firmware 2.50) from the Internet Archive ..." \
-        "Descargando el driver SL 3 2.0.1f2 de Rane (firmware 2.50) del Internet Archive ..."
-    if curl -fsSL --max-time 120 -o "$WORK/Sl3-2.0.1f2.zip" "$RANE_URL" && rane_ok "$WORK/Sl3-2.0.1f2.zip"; then
-        ZIP="$WORK/Sl3-2.0.1f2.zip"
-    else
-        # The Internet Archive refuses some addresses (VPNs, rate limits): a browser usually gets it.
+    while IFS= read -r url; do
+        host=${url#https://}; host=${host%%/*}
+        msg "Downloading Rane's $FW_ZIP (firmware $FW_VERSION) from $host ..." \
+            "Descargando $FW_ZIP de Rane (firmware $FW_VERSION) desde $host ..."
+        if curl -fsSL --max-time 120 -o "$WORK/$FW_ZIP" "$url" && rane_ok "$WORK/$FW_ZIP"; then
+            ZIP="$WORK/$FW_ZIP"
+            break
+        fi
+        rm -f "$WORK/$FW_ZIP"
         msg "The download failed or was not Rane's original file." \
             "La descarga ha fallado o no era el archivo original de Rane."
-        echo
-        msg "Download Rane's Sl3-2.0.1f2.zip into your Downloads folder, then run this again:" \
-            "Descarga Sl3-2.0.1f2.zip de Rane en tu carpeta Descargas y vuelve a ejecutar esto:"
-        msg "    $RANE_URL" \
-            "    $RANE_URL"
-        open "$RANE_URL" 2>/dev/null || true
-        exit 1
-    fi
+    done <<< "$FW_URLS"
 fi
+if [ -z "$ZIP" ]; then
+    # A source can refuse some addresses (VPNs, rate limits): a browser usually gets the file.
+    url=$(printf '%s\n' "$FW_URLS" | head -1)
+    echo
+    msg "Download Rane's $FW_ZIP (firmware $FW_VERSION) into your Downloads folder, then run this again:" \
+        "Descarga $FW_ZIP de Rane (firmware $FW_VERSION) en tu carpeta Descargas y vuelve a ejecutar esto:"
+    msg "        $url" \
+        "        $url"
+    open "$url" 2>/dev/null || true
+    exit 1
+fi
+
 name=$(basename "$ZIP")
 msg "Using $name" \
     "Usando $name"
 unzip -q -o "$ZIP" -d "$WORK/rane"
-PKG="$WORK/rane/Sl3.pkg"
-[ -f "$PKG" ] || { msg "The zip has no Sl3.pkg." "El zip no contiene Sl3.pkg."; exit 1; }
-
-msg "Extracting firmware from Sl3.pkg ..." \
-    "Extrayendo el firmware de Sl3.pkg ..."
+PKG="$WORK/rane/$FW_PKG"
+[ -f "$PKG" ] || { msg "The zip has no $FW_PKG." "El zip no contiene $FW_PKG."; exit 1; }
+msg "Extracting firmware from $FW_PKG ..." \
+    "Extrayendo el firmware de $FW_PKG ..."
 python3 "$EXTRACT" "$PKG" "$WORK/out"
-BOOT="$WORK/out/sl3_bootstrap_firmware.bin"
-FINAL="$WORK/out/sl3_final_firmware.bin"
-[ -f "$BOOT" ] && [ -f "$FINAL" ] || { msg "extraction did not produce the expected firmware images." \
-    "la extracción no ha producido las imágenes de firmware esperadas."; exit 1; }
+BOOT="$WORK/out/$FW_BOOT"
+FINAL="$WORK/out/$FW_FINAL"
+[ -f "$BOOT" ] && [ -f "$FINAL" ] || { msg "Extraction did not produce the expected firmware images." \
+    "La extracción no ha producido las imágenes de firmware esperadas."; exit 1; }
 
 echo
 msg "Installing the firmware next to the driver..." \
@@ -123,27 +152,26 @@ sudo "$INSTALL" "$BOOT" "$FINAL"
 
 echo
 if [ ! -x "$FLASH" ]; then
-    msg "sl3flash, which writes the firmware over USB, is missing: install the driver package, or" \
-        "Falta sl3flash, que escribe el firmware por USB: instala el paquete del driver, o"
+    msg "$FLASHER, which writes the firmware over USB, is missing: install the driver package, or" \
+        "Falta $FLASHER, que escribe el firmware por USB: instala el paquete del driver, o"
     msg "build it with 'make flash', and run this again." \
         "compílalo con 'make flash', y vuelve a ejecutar esto."
     exit 0
 fi
-msg "Checking the SL 3 ..." \
-    "Comprobando la SL 3 ..."
+msg "Checking the $PRODUCT ..." \
+    "Comprobando la $PRODUCT_ES ..."
 rc=0; "$FLASH" --check || rc=$?
 case $rc in
     0)  ;;   # already holds this firmware, or runs newer
     3)  echo
-        msg "Stop any audio on the SL 3 and quit Serato and sl3panel before continuing. The SL 3" \
-            "Para el audio de la SL 3 y cierra Serato y sl3panel antes de seguir. El SL 3"
+        msg "Stop any audio on the $PRODUCT and quit Serato and $PANEL_NAME before continuing. The $PRODUCT" \
+            "Para el audio de la $PRODUCT_ES y cierra Serato y $PANEL_NAME antes de continuar. El $PRODUCT_ES"
         msg "Control Panel can stay open; change nothing in it until this has finished." \
-            "Control Panel puede quedar abierto; no cambies nada en él hasta que esto termine."
-        # Yes is y in English and s (si) in Spanish: either is accepted in both.
-        read -r -p "$(msg "Write the firmware to the SL 3 now? [y/N] " "¿Escribir el firmware en la SL 3 ahora? [s/N] ")" answer
+            "Control Panel puede seguir abierto; no cambies nada en él hasta que esto termine."
+        # Yes is y in English and s (sí) in Spanish: either is accepted in both.
+        read -r -p "$(msg "Write the firmware to the $PRODUCT now? [y/N] " "¿Escribir ahora el firmware en la $PRODUCT_ES? [s/N] ")" answer
         if [[ "$answer" =~ ^[YySs] ]]; then "$FLASH" --update --yes; else msg "Nothing written." "No se ha escrito nada."; fi ;;
-    *)  msg "sl3flash could not check the box (see above); connect it and run this again." \
-            "sl3flash no ha podido comprobar la SL 3 (ver arriba); conéctala y vuelve a ejecutar esto."; exit 1 ;;
+    *)  msg "$FLASHER could not check the box (see above); connect it and run this again." \
+            "$FLASHER no ha podido comprobar el equipo (ver arriba); conéctalo y vuelve a ejecutar esto."; exit 1 ;;
 esac
-msg "Done." \
-    "Hecho."
+msg "Done." "Hecho."

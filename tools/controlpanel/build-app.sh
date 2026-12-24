@@ -14,7 +14,7 @@ ROOT=$(cd "$HERE/../.." && pwd)
 STATUS_HEADER=plugin/SL3Status.h
 SOURCES=tools/controlpanel/SL3ControlPanel.swift
 EXEC=SL3ControlPanel
-FIRMWARE_FILES="Installer/Update-Firmware.command tools/firmware/extract-sl3-firmware.py tools/firmware/sl3-firmware-install.sh"
+FIRMWARE_FILES="Installer/Update-Firmware.command tools/firmware/extract-sl3-firmware.py tools/firmware/sl3-firmware-install.sh tools/device.sh"
 # ============================================================================================================
 
 OUT=${1:-$ROOT}
