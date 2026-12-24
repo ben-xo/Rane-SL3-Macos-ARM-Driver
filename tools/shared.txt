@@ -95,6 +95,7 @@ plugin/engine/playback-start.inc.m                 whole    135e8d696e14ade6ba07
 plugin/engine/clock-track.inc.m                    whole    46ac404586742ce2ee59fcfb35e17bd8 all
 plugin/engine/deck.inc.m                           whole    089c3fd1bbbb9b48d072a7d698488284 sl2,sl3,sl4
 plugin/engine/models.inc.m                         whole    33b890ae40ff409488b1e5612f005e2d all
+tools/test-faults.inc.m                            whole    3bce864227128a3b672c31ca36ebd6c9 all
 tools/controlpanel/build-app.sh                    body     8c63f63e346927acb8d5c8f06999780f all
 
 # The shared bodies, and the names each one's device block sets.
