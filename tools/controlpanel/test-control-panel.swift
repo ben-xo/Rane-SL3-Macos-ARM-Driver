@@ -6,6 +6,7 @@
 // module's own do over an imported one's.
 //   (no arguments)         the checks; PASS or FAIL for each, exit 1 if any failed
 //   --picture yes|no <png> [12] the window as it looks with the supply in or out (12: with the macOS 12 views)
+//   --picture update|nobox <png> the firmware update view (a box on 2.31), or the notice with no box
 
 import AppKit
 import CoreAudio
@@ -116,6 +117,15 @@ enum ControlPanelTest {
         let args = CommandLine.arguments
         Legacy.views = args.count == 5 && args[4] == "12"
         SL3Driver.boxOnUSB = { Standin.onUSB ?? Standin.attached }   // the stand-in box, never this Mac's own USB devices
+        if args.count >= 4, args[1] == "--picture", args[2] == "update" || args[2] == "nobox" {
+            if args[2] == "update" {
+                Standin.firmware = 31
+                SL3Driver.firmwareScript = URL(fileURLWithPath: "/dev/null")   // as in the app, which has the script
+            } else {
+                Standin.attached = false
+            }
+            picture(power: true, to: args[3]); return
+        }
         if args.count >= 4, args[1] == "--picture" { picture(power: args[2] == "yes", to: args[3]); return }
         var failed = 0
         func check(_ what: String, _ got: String, _ want: String) {
@@ -143,6 +153,17 @@ enum ControlPanelTest {
             Standin.plug(power: false); wait(0.8); check("\(name): back, with the supply out", row(m), "No")
             Standin.answers = false; Standin.unplug(); wait(0.8); Standin.plug(power: true); wait(0.8); check("\(name): back, the box not answering", row(m), "—")
             Standin.answers = true; wait(2.8); check("\(name): then answering", row(m), "Yes")
+        }
+        // The firmware update view: for a box on older firmware, until "Not Now"; not for one on 2.50.
+        do {
+            Standin.firmware = 50; Standin.answers = true; Standin.plug(power: true)
+            let m = PanelModel(); wait(0.3)
+            func updates() -> String { guard case .connected(let b) = m.state else { return "no box" }
+                                       return PanelView.showsFirmwareUpdate(b, later: m.updateLater) ? "update view" : "panel" }
+            check("a box on 2.50", updates(), "panel")
+            Standin.firmware = 31; wait(0.8); check("a box on 2.31", updates(), "update view")
+            m.updateLater = true; check("  after Not Now", updates(), "panel")
+            m.updateLater = false; Standin.firmware = 50; wait(0.8); check("  updated to 2.50", updates(), "panel")
         }
         // The app's own read unanswered: the sensitivities asked again every 2 s while the window can be seen, and never
         // while it can't; the power row is the driver's status all along.

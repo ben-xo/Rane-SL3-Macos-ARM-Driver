@@ -92,7 +92,8 @@ driver, ASIO 1.3.5f2, carries 2.50.
 - **Serato DJ and Serato DJ Pro (to 2.5.5):** never offered firmware: they load none of Rane's firmware functions.
   They showed driver notices, and a button that opened Rane's control panel. Serato DJ 1.6 needed 2.50, by Rane's
   knowledge base.
-- **This driver:** the SL 3 Control Panel and `sl3panel status` flag a box on firmware older than 2.50, and
+- **This driver:** the SL 3 Control Panel opens on the update for a box on firmware older than 2.50, and opens at
+  the end of a double-click install; `sl3panel status` flags such a box too.
   `Installer/Update-Firmware.command` (the panel's "Update Firmware…") writes 2.50 from Rane's 2.0.1f2 package with
   `sl3flash --update` (`tools/firmware/README.md`). On a running box it writes the EEPROM through the firmware's own
   commands (`0x17`, `0x02` for each block, `0x16`), so the route needs a firmware that has them:

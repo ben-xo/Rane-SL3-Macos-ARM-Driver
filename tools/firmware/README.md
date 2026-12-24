@@ -31,8 +31,10 @@ extracts the firmware, installs it for `sl3flash` (asks for administrator approv
 `sl3flash --check` and asks before writing. It runs from the download (which carries
 `tools/firmware` beside it), with the package's `/usr/local/bin/sl3flash`, or from `Installer/` in a
 checkout, with the checkout's own `make flash` build if there is one. The SL 3 Control Panel carries
-it too, with the extractor and the install helper: its "Update Firmware…" button (beside firmware
-older than 2.50) and "Restore Firmware…" (for a box with no firmware) open it in Terminal.
+it too, with the extractor and the install helper: its "Update Firmware…" button and "Restore
+Firmware…" (for a box with no firmware) open it in Terminal. A box on firmware older than 2.50 opens
+the panel on the update, in a view the size of its notices; audio keeps working, and "Not Now" shows
+the full panel, whose firmware row, in red, keeps the button.
 
 ## Writing it over USB, with `sl3flash`
 

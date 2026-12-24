@@ -8,6 +8,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 - `sl3flash` and `sl3dump` answer `--help` (what they do, each option and the exit statuses) and `--version`, without looking for a box; `sl3dump` refuses an option it doesn't know instead of taking it for the file name.
 
 ### Changed
+- The SL 3 Control Panel shows a box on firmware older than 2.50 the update first, in a view the size of its "No SL 3 connected" notice: the box's firmware, the one recommended, and "Update Firmware…"; "Not Now" shows the full panel. Audio keeps working meanwhile.
 - `Update-Firmware.command` downloads Rane's SL 3 driver zip from inMusic's servers (Rane's owner) first and the Internet Archive after, and uses the file from either only if its SHA-256 is Rane's original's.
 - A double-click install ends with the SL 3 Control Panel open (`Install.command`, or the package opened in Installer); an install from the command line, or a managed one, opens nothing.
 - `sl3flash` writes firmware older than 2.50, Rane's last, only with `--force`.
