@@ -130,6 +130,7 @@ enum {
 #define SL3_NDECKS           3
 #define SL3_CTL_SOURCE_AT(d) (SL3_CTL_BLOCK + (d) * SL3_CTL_BLOCK_LEN + SL3_CTL_SOURCE)   /* 8, 14, 20 */
 #define SL3_BOOTSTRAP_VERSION 0x0219 /* 0x01's reply from Rane's RAM-loaded EEPROM writer (2.25): no audio */
+#define SL3_BOOTSTRAP_STAMP 0x4AD8F353u   /* and the build stamp beside it (docs/SL3-COMMANDS.md, the 0x01 row) */
 
 
 enum {
@@ -2187,9 +2188,9 @@ static void usb_stop_streaming(bool box_attached) {
    and no HID interface, and passes no audio until the firmware is written again: only the firmware's descriptors carry
    a product name (inferred from the EZ-USB's documented behaviour). Rane's firmware loader (the RAM-loaded EEPROM writer
    sl3flash and Rane's updater load into a box with no firmware) enumerates exactly as the firmware does, and answers
-   2.25 to 0x01: that box has no audio. */
+   2.25 to 0x01, with its own build stamp: that box has no audio. */
 #define MODEL_ROWS { .pid = PID, .product = "Rane SL 3", .loader_bcd = -1, .audio_bcd = -1, .loader_if_no_strings = true, \
-                     .bootstrap_version = SL3_BOOTSTRAP_VERSION, \
+                     .bootstrap_version = SL3_BOOTSTRAP_VERSION, .bootstrap_stamp = SL3_BOOTSTRAP_STAMP, \
                      .loader_log = "has no firmware running (EZ-USB default device, no strings): no audio until the box's " \
                                    "firmware is restored." }
 #include "engine/models.inc.m"

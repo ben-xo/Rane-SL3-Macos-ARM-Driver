@@ -88,7 +88,7 @@ plugin/engine/clock.inc.m                          whole    a2cb5ecddb100fae03a5
 plugin/engine/frame-clock.inc.m                    whole    1e9a555b20b24cce7350b4947cefcf11 all
 plugin/engine/usb-close.inc.m                      whole    f1ca6a29963a50eb4c77fa6e5551bf52 all
 plugin/engine/lifecycle.inc.m                      whole    0ef32e89c7c270c62453c006c27dc651 all
-plugin/engine/hw-status.inc.m                      whole    5183340d7ccf9a71255676096b5d8a65 all
+plugin/engine/hw-status.inc.m                      whole    654085efa6012f8e431035f90678b587 all
 plugin/engine/hid-rules.inc.m                      whole    96334fa6d76ba46670708d40492ee1e6 all
 plugin/engine/rate.inc.m                           whole    0f2a5fc7c5a76adac71d552702ddf7e6 all
 # plugin/engine/volume.inc.m: the SL drivers only: the Sixty-series driver has no volume controls of its own.
@@ -97,7 +97,7 @@ plugin/engine/capture-progress.inc.m               whole    091a786b58c3893413fb
 plugin/engine/playback-start.inc.m                 whole    135e8d696e14ade6ba0700aee3efba00 all
 plugin/engine/clock-track.inc.m                    whole    46ac404586742ce2ee59fcfb35e17bd8 all
 plugin/engine/deck.inc.m                           whole    089c3fd1bbbb9b48d072a7d698488284 sl2,sl3,sl4
-plugin/engine/models.inc.m                         whole    33b890ae40ff409488b1e5612f005e2d all
+plugin/engine/models.inc.m                         whole    9939edb1f74c6e968b47e9c46362868e all
 plugin/engine/samples.h                            whole    c2c15e9f76762a6083c30287c89fbee0 all
 tools/test-faults.inc.m                            whole    cb1dd0452a46d10062c0a8db66b3fe9e all
 tools/test-reports.inc.m                           whole    96686df4513377e2d5cbaa28610e3f32 all

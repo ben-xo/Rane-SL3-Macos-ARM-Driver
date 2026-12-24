@@ -1439,6 +1439,17 @@ setting or early read (44), and the heartbeat below.
     - Test: `make mixtest`: the SL 3's clipping and known samples, and -1 to 1 out and back within two 24-bit steps,
       the early reader's conversion the same (11 PASS). The driver before and after (per-function disassembly, release
       and debug, both slices): identical.
+71. **A firmware that answered the loader's version would have been taken for the loader.**
+    - Symptom: none seen. The driver took any box answering `0x01` with 2.25 for Rane's RAM-loaded firmware loader
+      (the bootstrap): loader mode, and no audio.
+    - Cause: `version_is_loader` compared the version only. The loader also answers its own build stamp (`0x01`'s
+      `[7..10]`, `0x4AD8F353`; docs/SL3-COMMANDS.md, the `0x01` row), which no firmware shares. Found by the bug review
+      of the shared model code. From the SL 2's 330d7b0 (its entry 122).
+    - Fix: the row's `bootstrap_stamp` (`SL3_BOOTSTRAP_STAMP`); `hw_read_version` reads the stamp, and a box is the
+      loader only if version and stamp both match. It makes the update path's own recognition exact.
+    - Test: `make faulttest`, the SL 3's row: 2.25 with the stamp is the loader; 2.25 with the 2.50 firmware's stamp, or
+      none, isn't; 2.31 and 2.50, each with its own stamp, aren't. The stamp checked against Rane's loader image
+      (stored at 0x800) and the 2.50 firmware's against its own.
 
 ## Testing
 
