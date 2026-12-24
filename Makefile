@@ -110,6 +110,12 @@ flashargstest:
 	tools/firmware/test-sl3flash-args.sh
 	tools/firmware/test-rane-attached.sh
 
+# hwtesttest: tools/hwtest.sh's runs on stand-ins for the box, its driver, the latency tools and the person at it, case
+# by case (a whole run, a release build's, nobody at the box, faults each test must catch), about 2 minutes, the cases
+# side by side (tools/test-hwtest.sh); CASES="<case>..." for only those.
+hwtesttest:
+	tools/test-hwtest.sh $(CASES)
+
 # lifecycletest: tools/lifecycle.sh's whole run, every step, on stand-ins for the boxes, their drivers and the person at
 # them, about 2 minutes (tools/test-lifecycle.sh); with WITH, for this checkout's box and each of WITH's at once:
 #   make lifecycletest WITH="<SL 3 checkout> <SL 4 checkout>"
@@ -202,7 +208,7 @@ controlpanel:
 # flashstandintest and flashimagetest refuse while a Rane device is attached (flashimagetest, too, without Rane's installed
 # image): then each says so, and check-package's last line names it ("PASS (not run: ...)"), from
 # build/hosttests-not-run.txt, which hosttests empties first.
-hosttests: hosttests-begin flashstandintest flashimagetest mixtest flashargstest dumpargstest kittest reporttest faulttest apicoretest paneltest controlpaneltest pitest uidtest lifecycletest
+hosttests: hosttests-begin flashstandintest flashimagetest mixtest flashargstest dumpargstest kittest reporttest faulttest apicoretest paneltest controlpaneltest pitest uidtest lifecycletest hwtesttest
 
 hosttests-begin:
 	@rm -f build/hosttests-not-run.txt
@@ -268,4 +274,4 @@ clean:
 	rm -f SL3Device Sl3Api sl3panel sl3apitest sl3dump sl3flash
 	rm -rf tools/latency/bin "SL 3 Control Panel.app" build
 
-.PHONY: hosttests-begin analyze lifecycletest uidtest pitest apicoretest dumpargstest hosttests all plugin check-kernel-buffers check-txlists macos-calls install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together lifecycle clean mixtest reporttest faulttest paneltest controlpaneltest kittest
+.PHONY: hosttests-begin analyze hwtesttest lifecycletest uidtest pitest apicoretest dumpargstest hosttests all plugin check-kernel-buffers check-txlists macos-calls install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together lifecycle clean mixtest reporttest faulttest paneltest controlpaneltest kittest
