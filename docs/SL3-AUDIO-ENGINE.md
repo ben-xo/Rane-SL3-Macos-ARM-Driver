@@ -447,8 +447,8 @@ firmware, whose descriptors have no strings, which is never opened), or from its
 (`version_is_loader`: Rane's firmware loader, the RAM-loaded EEPROM writer, which enumerates exactly like the firmware
 and answers 2.25; `g_loader_open`). The hot-plug notifications, the scan of what is attached and the search for the box
 to open all use one matching dictionary (`usb_matching`: the SL 3's vendor and product IDs); as it starts, the driver
-logs each SL 3 that search finds ("USB at start: sees Rane SL 3 (1cc5:0001), bcdDevice 0x0000"), or that it finds none.
-That line doesn't say whether the firmware runs: the boot-mode line (`note_bootloader_device`) does.
+logs each SL 3 that search finds ("USB at start: sees Rane SL 3 (1cc5:0001), bcdDevice 0x0000", with ", in its loader"
+after a box with no firmware, as the SL 3's bcdDevice doesn't tell it), or that it finds none.
 
 - **The device is listed only while a box is attached, once its first open has settled.** The plug-in's device
   list, owned objects and UID lookup include the device only then: once `connect_box` has opened the box, or tried
