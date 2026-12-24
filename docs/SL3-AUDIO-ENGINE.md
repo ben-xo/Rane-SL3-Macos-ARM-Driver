@@ -1542,6 +1542,20 @@ setting or early read (44), and the heartbeat below.
       box is the same connection (`owed_retry_later`); and a stream's start sets decks owed to it (Serato's). The settle
       check stays as a backstop.
     - Test: `make faulttest`: Serato's owed decks are set as its stream starts, and a stream's owed decks within a second.
+80. **Serato's stream starting more than 5 s after it asked for its decks got every deck on USB.**
+    - Symptom: none seen; the gap between Serato's asking and its stream isn't measured (a slow launch or library load).
+      The decks went back on thru after 5 s, Serato's claim was dropped, and its stream then put every deck on USB, the
+      Serato DJ Pro 2.5.5 inversion `app_decks` exists to prevent, for any deck Serato had left on thru.
+    - Cause: the claim lasted only the 5 s wait; the stream's start didn't know whose stream it was. Found by the decks
+      review (finding 6). From the SL 2's a5b1c4d (its entry 132).
+    - Fix: the right hold is Serato's own stream. The driver keeps the device's clients with their processes
+      (`SL3_AddDeviceClient`, `SL3_RemoveDeviceClient`; `deck_client_added`), and the process that asked (`app_decks`,
+      from the property write's process ID); `SL3_StartIO` notes the starting client (`g_starting_client`). The decks
+      still go back on thru after 5 s, so turntables reach the mixer while Serato loads; when that process's stream
+      starts, it gets its own decks, however late; another app's stream gets USB audio; the claim ends with the process's
+      last client.
+    - Test: `make faulttest`: Serato's stream starting long after it asked gets its own decks; another app's stream after the
+      same wait gets USB audio; once Serato's process has gone, nothing is kept.
 
 ## Testing
 
