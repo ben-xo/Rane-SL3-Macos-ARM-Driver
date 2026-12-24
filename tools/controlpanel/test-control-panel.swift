@@ -7,6 +7,8 @@
 //   (no arguments)         the checks; PASS or FAIL for each, exit 1 if any failed
 //   --picture yes|no <png> [12] the window as it looks with the supply in or out (12: with the macOS 12 views)
 //   --picture update|nobox <png> the firmware update view (a box on 2.31), or the notice with no box
+//   --facts                the box's BoxModel, one fact a line, as driver-facts.m prints the driver's and device.sh has
+//                          the rest (test-control-panel.sh compares them)
 
 import AppKit
 import CoreAudio
@@ -49,7 +51,7 @@ enum Standin {
         case kAudioDevicePropertyLatency: return give(UInt32(60), size, out)
         case kAudioDevicePropertySafetyOffset: return give(UInt32(72), size, out)
         case kAudioDevicePropertyStreams: return give(AudioObjectID(6), size, out)
-        case SL3Driver.propStatus:
+        case Driver.propStatus:
             var p = RaneStatusPacket()
             if answers { storedKnown = true }   // the driver's settle check reads it once the box answers
             p.connected = 1; p.sample_rate = 48000; p.version_maj = 2; p.version_min = firmware; p.usb_link = 2; p.thru = (1 - source[0], 1 - source[1], 1 - source[2], 0)
@@ -57,14 +59,14 @@ enum Standin {
             p.in_dropouts = dropouts; p.in_lost = lost; p.in_lost_at = lost > 0 ? 1797500000 : 0
             withUnsafeMutableBytes(of: &p.serial) { $0.copyBytes(from: Array("SL3.01.00".utf8)) }
             return give(data(withUnsafeBytes(of: &p) { [UInt8]($0) }), size, out)
-        case SL3Driver.propHID:
+        case Driver.propHID:
             guard let r = reply else { return kAudioHardwareUnspecifiedError }
             reply = nil; return give(data(r), size, out)
         default: return kAudioHardwareUnknownPropertyError
         }
     }
     static func set(_ s: AudioObjectPropertySelector, _ value: UnsafeRawPointer) -> OSStatus {
-        guard s == SL3Driver.propHID else { return noErr }
+        guard s == Driver.propHID else { return noErr }
         let command = [UInt8](value.load(as: Unmanaged<CFData>.self).takeUnretainedValue() as Data)
         // The app may read the control bytes and switch a deck's output, nothing else: this box's other commands can
         // write to it.
@@ -115,12 +117,13 @@ enum ControlPanelTest {
         _ = NSApplication.shared; NSApp.setActivationPolicy(.prohibited)   // the app's meters look for its windows
         setvbuf(stdout, nil, _IOLBF, 0)
         let args = CommandLine.arguments
+        if args.count == 2, args[1] == "--facts" { facts(); return }
         Legacy.views = args.count == 5 && args[4] == "12"
-        SL3Driver.boxOnUSB = { Standin.onUSB ?? Standin.attached }   // the stand-in box, never this Mac's own USB devices
+        Driver.boxOnUSB = { Standin.onUSB ?? Standin.attached }   // the stand-in box, never this Mac's own USB devices
         if args.count >= 4, args[1] == "--picture", args[2] == "update" || args[2] == "nobox" {
             if args[2] == "update" {
                 Standin.firmware = 31
-                SL3Driver.firmwareScript = URL(fileURLWithPath: "/dev/null")   // as in the app, which has the script
+                Driver.firmwareScript = URL(fileURLWithPath: "/dev/null")   // as in the app, which has the script
             } else {
                 Standin.attached = false
             }
@@ -230,7 +233,7 @@ enum ControlPanelTest {
         for _ in 0..<3 {
             let t0 = cpu()
             for i in 0..<100 {
-                m.meters.levels = (0..<2 * SL3Driver.channels).map { Float(-50 + (i * 7 + $0 * 5) % 50) }
+                m.meters.levels = (0..<2 * (thisBox.meterChannels / 2)).map { Float(-50 + (i * 7 + $0 * 5) % 50) }
                 RunLoop.main.run(until: Date()); shown.displayIfNeeded()
             }
             rounds.append((cpu() - t0) * 1000)
@@ -312,7 +315,7 @@ enum ControlPanelTest {
         // drawn with its own layout (the sections a plain stack, each row an HStack), as tall as the macOS 13 one or taller.
         let drawn13 = render(power: false)
         Legacy.views = true
-        check("macOS 12: the Sound pane's link", SL3Driver.soundSettings?.absoluteString ?? "none", "x-apple.systempreferences:com.apple.preference.sound")
+        check("macOS 12: the Sound pane's link", Driver.soundSettings?.absoluteString ?? "none", "x-apple.systempreferences:com.apple.preference.sound")
         let drawn12 = render(power: false)
         check("macOS 12: the window drawn with its own layout",
               drawn12.map { $0.pixelsWide > 200 && $0.pixelsHigh > 200 && $0.pixelsHigh != drawn13?.pixelsHigh ? "drawn" : "\($0.pixelsWide) x \($0.pixelsHigh)" } ?? "not drawn", "drawn")
@@ -337,6 +340,25 @@ enum ControlPanelTest {
         }
         Standin.loaded = true; Standin.onUSB = nil; Standin.attached = true
         print("controlpaneltest: \(failed == 0 ? "PASS" : "FAIL")"); exit(failed == 0 ? 0 : 1)
+    }
+    /// The BoxModel, one fact a line, as driver-facts.m prints the driver's (and device.sh and the plug-in's Info.plist
+    /// the rest); the thru line is the control byte the box's file sets for each deck (SL3Controls.source).
+    static func facts() {
+        let b = thisBox
+        print("name \(b.name)")
+        print("full name \(b.fullName)")
+        print("device uid \(b.deviceUID)")
+        print("property prefix \(b.propertyPrefix)")
+        print(String(format: "vendor 0x%04x", b.vendorID))
+        print("products" + b.productIDs.map { String(format: " 0x%04x", $0) }.joined())
+        print("alt products" + b.altProductIDs.map { String(format: " 0x%04x", $0) }.joined())
+        print("decks \(b.decks.count)")
+        print("thru control bytes" + b.decks.indices.map { " \(SL3Controls.source($0))" }.joined())
+        print("meter channels \(b.meterChannels)")
+        print("rates" + b.rates.map { " \($0)" }.joined())
+        print("app name \(b.appName)")
+        print("driver path \(b.driverBundlePath)")
+        print("plugin bundle \(b.pluginBundleID)")
     }
     /// The window's content, drawn into a PNG without showing it.
     @MainActor static func picture(power: Bool, to path: String) {

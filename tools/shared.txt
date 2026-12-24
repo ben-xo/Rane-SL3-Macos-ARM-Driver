@@ -122,6 +122,7 @@ tools/mark-old-releases.sh                         whole    91a2e8ed48f4d3883bf6
 tools/lifecycle.sh                                 whole    f627ed156002de8dca9ea9ab4a57311b all
 tools/test-lifecycle.sh                            whole    7f9f2bbbb510b71de0924c82a3a8eb16 all
 tools/controlpanel/build-app.sh                    body     bb3cd8eea4c7a16f17ed168873f25ed0 all
+tools/controlpanel/RanePanel.swift                 whole    b709ce03aeb3febf0668a567cb19bd0b all
 tools/controlpanel/Info.plist                      marked   5d6d5ea24598c483aad19025e0407f97 all
 
 # The shared bodies, and the names each one's device block sets.
