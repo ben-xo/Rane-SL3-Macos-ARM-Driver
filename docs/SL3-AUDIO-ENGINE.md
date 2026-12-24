@@ -512,11 +512,16 @@ after a box with no firmware, as the SL 3's bcdDevice doesn't tell it), or that 
   opcode is blocked (Rane's software has no gate either), so EEPROM-writing commands can be sent: see
   `docs/SL3-COMMANDS.md`.
 - **`sl3q`:** the box's unsolicited reports (`0x34`, `0x38`, `0x39`) and the driver's own events (`0x4F`:
-  sample rate), kept in a ring of 256 with a read position per client process.
+  sample rate), kept in a ring of 256 with a read position per client process. The driver tells the HAL each time it
+  queues one (`prop_notify`), so a client listening to `sl3q` reads it at once.
 - **`sl3s`:** the status: the SL 2's fields (connected, streaming, rate, version, serial, LINE/PHONO and thru
   per deck, frame counts, boot mode, debug build, input health), then the SL 3's: the overload flags, the
   external-power input and the USB state. Fields are only ever added at the end. The serial is the USB serial
-  string, `SL3.01.00` on every SL 3 (the box has no per-unit serial).
+  string, `SL3.01.00` on every SL 3 (the box has no per-unit serial). The driver tells the HAL when the box opens or
+  closes and when its boot mode changes (`prop_notify`, after every store of those).
+- `prop_notify` tells the HAL from a queue of its own, as the places these change often hold `g_mutex` inside a HAL
+  call and the `sl3s` getter takes it; changes made before it is told share one call; and only while the HAL has the
+  device listed (before then, and while it is out of the list, a client finds the change when the list changes).
 - **`sl3i`:** the input safety offset setting, in microseconds. Writing it is refused while a stream runs.
 - **`sl3m`:** level meters per client process: the peak of each of the 6 inputs as captured and 6 outputs as
   sent (after the volume) since that client's last read.
