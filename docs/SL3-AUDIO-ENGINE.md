@@ -1521,6 +1521,16 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest`: deck commands the box doesn't take leave the known routing and the status as they were, are
       owed, and are set by the settle check. The fault harness's stand-in now takes deck commands as the box does (their
       tag back), and refuses them on request (`decks_refused`).
+78. **Decks owed to Serato while idle were dropped by the settle check, and its stream then got every deck on USB.**
+    - Symptom: none seen. Serato DJ Pro 2.5.5 asked for its decks and the box didn't take them; the settle check that
+      followed, before Serato's stream started, put every deck on thru and dropped Serato's claim; its stream then put
+      every deck on USB: the inversion `app_decks` exists to prevent.
+    - Cause: with nothing streaming, the settle check paid owed decks by running the idle routing again, whatever they had
+      been owed for. Found by the decks review (finding 2). From the SL 2's c3235cf (its entry 129).
+    - Fix: the settle check sets the owed decks as they were asked for, streaming or not; a later setting replaces them, so
+      they are always the latest.
+    - Test: `make faulttest`: Serato's decks owed while idle are set by the settle check as Serato's, and its stream keeps
+      them (fails before).
 
 ## Testing
 
