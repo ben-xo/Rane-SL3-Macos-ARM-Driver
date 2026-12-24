@@ -53,8 +53,8 @@
 #define EP_HID_IN    0x81
 
 #define NCH          6
-#define SAMPLE_BYTES 3       /* 24-bit samples, little-endian, packed (no pad byte) */
-#define FRAME_BYTES  (NCH * SAMPLE_BYTES)   /* 18 */
+#define FRAME_BYTES  (NCH * SAMPLE_BYTES)   /* 18: SAMPLE_BYTES 3, packed 24-bit samples (SL3Mix.h) */
+_Static_assert(SAMPLE_BYTES == 3, "the SL 3's samples are 3 bytes: 7 frames of 6 make its 126-byte packets");
 #define PKT_MAX      126     /* wMaxPacketSize of EP 0x06/0x82: 7 frames * 18 bytes per microframe */
 #define CAP_PKTS     8       /* 1 ms per transfer */
 #define CAP_NXF      256     /* capture transfers kept queued: a completion stall up to about 250 ms loses no input [inferred: the
@@ -1049,13 +1049,8 @@ static void dp_write(const float *buf, UInt32 frames, uint64_t pos) {
                 while (k < PLAY_PKTS - 1 && j >= off[k + 1]) k++;
                 uint8_t *q = fbuf + k * PKT_MAX + (j - off[k]) * FRAME_BYTES;
                 const float *src = buf + (size_t)(i + s) * NCH;
-                /* Clip to [-1, 1] and convert to the box's packed 24-bit samples (SL3Mix.h). */
-                for (int c = 0; c < NCH; c++) {
-                    int32_t raw = mix_to_s24(src[c]);
-                    q[c * 3]     = (uint8_t)raw;
-                    q[c * 3 + 1] = (uint8_t)(raw >> 8);
-                    q[c * 3 + 2] = (uint8_t)(raw >> 16);
-                }
+                /* Clip to [-1, 1] and convert to the box's samples (engine/samples.h). */
+                for (int c = 0; c < NCH; c++) sample_out(src[c], q + c * SAMPLE_BYTES);
             }
             DBG_DO(atomic_fetch_add_explicit(&dbg_dp_written, n, memory_order_relaxed));
         }
@@ -1149,7 +1144,7 @@ static int      g_cap_start_left;       /* capture transfers still to discard at
 static bool cap_bytes_live(uint32_t bytes);
 static double   g_cap_fill_frac;        /* fraction of a frame carried between silence fills (g_q) */
 /* This stream's playback: the samples the clients' mix held, and how many of them weren't audio (muted
-   in ProcessMix, SL3Mix.h). Added once per IO cycle on the IO thread; read at stream stop. */
+   in ProcessMix, engine/samples.h). Added once per IO cycle on the IO thread; read at stream stop. */
 static _Atomic uint64_t g_mix_samples, g_mix_not_audio;
 static _Atomic uint64_t g_cap_head;     /* timeline position just past the last frame written to the ring */
 #define CAP_VALID_SPAN (RING_FRAMES / 2)   /* ReadInput trusts positions this far behind the head */
@@ -1263,20 +1258,6 @@ static void dbg_er_log(const char *what) {
 }
 #endif
 
-/* One captured frame: packed 24-bit little-endian samples; scale to float. */
-static inline void cap_frame_to_float(const uint8_t *q, float *fr) {
-    for (int c = 0; c < NCH; c++) {
-        uint32_t u = (uint32_t)q[c * 3] << 8 | (uint32_t)q[c * 3 + 1] << 16 | (uint32_t)q[c * 3 + 2] << 24;
-        fr[c] = (float)((int32_t)u >> 8) * (1.0f / 8388608.0f);
-    }
-}
-/* The same, from a buffer the controller may still be writing (the early reader). */
-static inline void cap_frame_to_float_live(const volatile uint8_t *q, float *fr) {
-    for (int c = 0; c < NCH; c++) {
-        uint32_t u = (uint32_t)q[c * 3] << 8 | (uint32_t)q[c * 3 + 1] << 16 | (uint32_t)q[c * 3 + 2] << 24;
-        fr[c] = (float)((int32_t)u >> 8) * (1.0f / 8388608.0f);
-    }
-}
 
 /* Build the capture fill template (see "Early read"): per 24-bit sample slot, little-endian, the
    low 16 bits are its position in the buffer plus one, and the top byte is 0x7E or 0x81, alternating
@@ -1371,7 +1352,7 @@ static void cap_read_early(void) {
             DBG_DO(atomic_fetch_add_explicit(&dbg_er_cc_differs, 1, memory_order_relaxed));
             break;
         }
-        for (int i = 0; i < n; i++) cap_frame_to_float_live(p + i * FRAME_BYTES, &tmp[i * NCH]);
+        for (int i = 0; i < n; i++) cap_frame_to_float_live(p + i * FRAME_BYTES, &tmp[i * NCH], NCH);
         /* Still frame f's buffer, not refilled while we read it? */
         atomic_thread_fence(memory_order_acquire);
         if (atomic_load_explicit(&g_cap_tag[idx], memory_order_relaxed) != f) {
@@ -1570,7 +1551,7 @@ static void cap_complete(int idx, uint64_t fc, IOUSBHostIsochronousTransaction *
             float was[NCH];
             bool early = check_early && ring_pos + got < early_head;
             if (early) memcpy(was, fr, sizeof was);
-            cap_frame_to_float(p + s * FRAME_BYTES, fr);
+            (void)cap_frame_to_float(p + s * FRAME_BYTES, fr, NCH);   /* the SL 3's samples break no assumption (sample_odd) */
             if (early) {
                 xfer_early = true;
                 if (memcmp(was, fr, sizeof was)) { g_er_differ++; xfer_differs = true; }
@@ -3175,7 +3156,7 @@ static OSStatus SL3_DoIOOperation(AudioServerPlugInDriverRef d, AudioObjectID oi
         }
 
         /* ProcessMix: the mix of all clients, before WriteMix. First silence, for this buffer, any channel
-           holding data that isn't audio (SL3Mix.h), so it reaches neither the volume, the meters nor the
+           holding data that isn't audio (engine/samples.h), so it reaches neither the volume, the meters nor the
            box; then apply the output volume. */
     } else if (op == kAudioServerPlugInIOOperationProcessMix) {
         if (sid == kObjStreamOut && buf) {

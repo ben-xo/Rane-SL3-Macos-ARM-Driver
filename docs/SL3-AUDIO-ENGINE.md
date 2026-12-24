@@ -160,6 +160,12 @@ the four Rane drivers, which `plugin/SL3Device.m` includes.
 The completions' progress, which the early reader reads (`cap_prog_*`, `pfc_get`), is `plugin/engine/capture-progress.inc.m`,
 the same in the four Rane drivers, which `plugin/SL3Device.m` includes.
 
+The samples, both ways, are `plugin/engine/samples.h`, the same in the four drivers: `plugin/SL3Mix.h` sets the SL 3's
+format, `SAMPLE_S24` (a packed 24-bit integer, 3 bytes, low byte first, no pad byte), and includes it. `sample_out`
+clips each playback sample to full scale (a NaN to 0), rounds it to 24 bits and stores its three bytes;
+`cap_frame_to_float` scales each captured sample to a float (the SL 3's samples break no assumption it counts). The
+format is fixed when the driver is built, so the IO thread makes no call or branch for it.
+
 - **Placement on the timeline:**
   - The first captured frame goes at the timeline position matching its bus time (`g_cap_base`). Every
     later frame follows it contiguously in the input ring.
@@ -925,8 +931,8 @@ setting or early read (44), and the heartbeat below.
       include one that isn't finite or is beyond +24 dBFS (|x| > 16, `MIX_MAX_AUDIO`) is silenced for the
       buffer (`mix_mute_non_audio`). The whole channel, not just the bad samples: the values under the limit
       would still crackle. Overs up to 16 are a client's real audio and clip as before. The conversion
-      (`mix_to_s24`) makes NaN 0. Every build logs one line at stream stop if it muted any ("playback: client
-      sent N of M samples that were not audio (muted)"). Both functions are in `plugin/SL3Mix.h`.
+      (`sample_out`) makes NaN 0. Every build logs one line at stream stop if it muted any ("playback: client
+      sent N of M samples that were not audio (muted)"). Both functions are in `plugin/engine/samples.h`.
     - Found: on the SL 4, from its meters and driver log (the SL 4's 625c48e). Ported from the SL 2 (its
       entry 85).
     - Test: `make mixtest` (`tools/test-mix.c`, on the host): audio with overs up to 16 untouched; NaN,
@@ -1423,6 +1429,16 @@ setting or early read (44), and the heartbeat below.
       nor `0x13` sent; `sl3_get_usb_port_status` `{1, 0}`; a `0x39` report decoded to each handle once; the box going
       (`{0, 0}`) and coming back; closing; handle 3 after the last close. With the core asking `0x45`, the connect case
       FAILs. Serato DJ Pro 2.5.5 and `sl3apitest` on the box: the 1 January sitting.
+70. **The samples were converted by code of each driver's own, in four forms.**
+    - Symptom: none: the same conversions, written four times over (the SL 2's and SL 4's word for word, the SL 3's
+      and the Sixty's by their formats), so a fix to one reached the others only by hand.
+    - Fix: `plugin/engine/samples.h`, shared, replaces the conversions in each driver and its mix header: the box's
+      `<BOX>Mix.h` sets `SAMPLE_FORMAT` (S24 on the SL 3), and the header gives `sample_out`, `cap_frame_to_float` and
+      `cap_frame_to_float_live`, chosen when the driver is built. Every conversion keeps its arithmetic. check-package's
+      check 19 covers `plugin/engine/*.h` too. From the SL 2's 5272879 (its entry 121).
+    - Test: `make mixtest`: the SL 3's clipping and known samples, and -1 to 1 out and back within two 24-bit steps,
+      the early reader's conversion the same (11 PASS). The driver before and after (per-function disassembly, release
+      and debug, both slices): identical.
 
 ## Testing
 
