@@ -536,8 +536,14 @@ after a box with no firmware, as the SL 3's bcdDevice doesn't tell it), or that 
   first word), `sl3_get_audio_controls` and `sl3_set_audio_controls` (each deck's output source, one byte at
   offset 14, 20 or 8 for its decks Left, Right, Aux; byte = !thru), and `sl3_set_thrustate_callback`.
 - The box's reports are polled from `sl3q` every 15 ms and passed to every open handle's callbacks on Sl3Api's
-  own queue: `0x34` overload (6 bytes), `0x38` LINE/PHONO (3), `0x39` output sources (4). Sl3Api notices the
-  box coming and going and calls the port-status callback with `{1, 0}` / `{0, 0}`.
+  own queue: `0x34` overload (6 bytes), `0x38` LINE/PHONO (3), `0x39` output sources (4). When the box connects (the
+  first poll after an open too), Sl3Api calls the port-status callbacks with `{1, 0}`, as Rane's `HandleDeviceConnected`
+  does, and with `{0, 0}` when it goes. It sends the box neither `0x45`, which the SL 3 refuses, nor `0x13`: Rane's
+  Sl3Api sends neither.
+- The handles, the driver's device and status, commands, polling and that connect sequence are the shared Api core,
+  `tools/RaneApiCore.inc.m`, the same in the four drivers (without `CMD_PORT_STATUS` or `CMD_BOOT_DEVICE` here);
+  `tools/Sl3Api.m` keeps Rane's Sl3Api exports and its report dispatch. `make apicoretest` runs Sl3Api on the core
+  against a stand-in driver and box.
 - While the box is in the USB registry and the driver is loaded but hasn't opened it yet, a command waits up
   to 2 s for it (SL 2 catalogue entry 43; Serato checks once and doesn't retry).
 - `sl3_get_parameter(0)` reads the rate from the box (`0x30`); `sl3_set_parameter(0, rate)` sets it through
@@ -1398,6 +1404,22 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest`: a restart while idle (the removed device the open one, a box with firmware still attached)
       never stores false to `g_box_present`, tells the HAL nothing, keeps the device listed and opens the new device as a
       new connection. With the removal changed back to the old form (marked gone, then present again), it FAILs.
+69. **Sl3Api told a client that opened with the box attached nothing until the box went or came.**
+    - Symptom: [read; no case seen] a client that opened Sl3Api with the box attached, and set its port-status callback,
+      got no call until the box was unplugged or plugged in. Rane's Sl3Api calls it with `{1, 0}` at connect, the first
+      after an open included.
+    - Cause: Sl3Api recorded the box's state at the first open without a callback, on the reading that Rane's connects
+      inside the first open, before a callback can be set. Rane's `ASl3ApiState::HandleDeviceConnected` (2.0.1f2, x86_64
+      `0x3c8a`) runs from its monitor thread's device-added notification, after the open, and calls each client's port
+      callback with `{1, 0}`.
+    - Fix: Sl3Api on the shared Api core (`tools/RaneApiCore.inc.m`), whose first poll, 20 ms after the open, finds the box
+      and calls every handle's port callback, as the SL 2's, SL 4's and Sixty's Apis do. The core asks the box `0x45` only
+      where it defines `CMD_PORT_STATUS`; the SL 3 refuses `0x45`, and its connect reports `{1, 0}`, as Rane's. Sl3Api's
+      exported symbols are unchanged (31). From the SL 2's c74ab2f.
+    - Test: `make apicoretest`: two handles, 1 and 2, each with its callbacks; `{1, 0}` at connect, with neither `0x45`
+      nor `0x13` sent; `sl3_get_usb_port_status` `{1, 0}`; a `0x39` report decoded to each handle once; the box going
+      (`{0, 0}`) and coming back; closing; handle 3 after the last close. With the core asking `0x45`, the connect case
+      FAILs. Serato DJ Pro 2.5.5 and `sl3apitest` on the box: the 1 January sitting.
 
 ## Testing
 

@@ -144,7 +144,15 @@ controlpanel:
 # hosttests: every test that needs no box and is safe with one attached (the driver's code on stand-ins, the panels, the kit, the
 # flasher's arguments), each ending PASS or FAIL. make package runs them first, so no package is built from a tree that fails one.
 # (flashstandintest and flashimagetest aren't among them: they refuse while a Rane device is attached.)
-hosttests: mixtest flashargstest dumpargstest kittest reporttest faulttest paneltest controlpaneltest
+hosttests: mixtest flashargstest dumpargstest kittest reporttest faulttest apicoretest paneltest controlpaneltest
+
+# apicoretest: Sl3Api on the shared Api core (tools/RaneApiCore.inc.m), against a stand-in driver and box: handles, the
+# port status at connect with neither 0x45 nor 0x13, reports to each handle, the box going and coming back
+# (tools/test-api-core.m).
+apicoretest:
+	@mkdir -p build
+	$(CC) $(CFLAGS) -framework Foundation -framework CoreAudio -framework IOKit -Iplugin -Itools tools/test-api-core.m -o build/test-api-core
+	build/test-api-core
 
 package: hosttests
 	Installer/build-pkg.sh $(VERSION)
@@ -192,4 +200,4 @@ clean:
 	rm -f SL3Device Sl3Api sl3panel sl3apitest sl3dump sl3flash
 	rm -rf tools/latency/bin "SL 3 Control Panel.app" build
 
-.PHONY: dumpargstest hosttests all plugin check-kernel-buffers check-txlists macos-calls install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together clean mixtest reporttest faulttest paneltest controlpaneltest kittest
+.PHONY: apicoretest dumpargstest hosttests all plugin check-kernel-buffers check-txlists macos-calls install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together clean mixtest reporttest faulttest paneltest controlpaneltest kittest
