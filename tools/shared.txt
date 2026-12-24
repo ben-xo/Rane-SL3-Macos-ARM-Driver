@@ -110,7 +110,7 @@ plugin/RaneStatus.h                                whole    7361f101e6828d802d1e
 plugin/RaneModel.h                                 whole    0ff00473e685265b0fe094473e72a6a5 all
 plugin/Device-Info.plist                           marked   0f39ef9cad7b28be572ba06ab23b1dee all
 plugin/engine/samples.h                            whole    c2c15e9f76762a6083c30287c89fbee0 all
-tools/test-faults.inc.m                            whole    8c6f3d08f783ca6fc163b2530a4decbb all
+tools/test-faults.inc.m                            whole    4768b067d453d760d1dcf999f8733351 all
 tools/test-model-uids.inc.c                        whole    f6d796dd89e0919ecb02e57f0ecfe6df all
 tools/test-panel-commands.inc.m                    whole    522197315d13fac19660e42baac80566 all
 tools/test-panel-peaks.inc.m                       whole    15f103db14faec0e486817c91774b939 sl2,sl3,sl4

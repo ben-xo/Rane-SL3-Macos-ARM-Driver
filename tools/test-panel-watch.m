@@ -69,7 +69,7 @@ static void expect(const char *what, const Batch *b, int n, int rc, const char *
     fflush(stdout);
     dup2(out, 1); close(out);
     char all[4096] = "", line[512];
-    rewind(f);
+    if (fseek(f, 0, SEEK_SET) != 0) exit(2);   /* back to its start, or stop: rewind() would say nothing of a failure */
     for (int i = 0; fgets(line, sizeof line, f); i++) {
         /* "HH:MM:SS.mmm  " */
         bool timed = strlen(line) > 14 && line[2] == ':' && line[5] == ':' && line[8] == '.';
