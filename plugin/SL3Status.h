@@ -16,9 +16,9 @@ typedef struct {
     uint8_t  serial[32];
     uint8_t  phono[4];       /* [Aux, Left, Right]: 1 = Phono, 0 = Line */
     uint8_t  thru[4];        /* [Aux, Left, Right]: 1 = analogue thru, 0 = USB audio */
-    uint8_t  port_a;         /* this computer's USB port, 1 = A or 2 = B (0x45); 0 = not read: always 0 on the
-                                SL 3, which has no such command */
-    uint8_t  port_b;         /* the other computer's port, or 0: always 0 on the SL 3 */
+    uint8_t  port_a;         /* this Mac's USB port on the box (0x45): 1 = A, 2 = B, 0 = not known; always 0 on the
+                                SL 3, which refuses 0x45 */
+    uint8_t  port_b;         /* the box's other USB port: 1 = A, 2 = B, 0 = no computer there; always 0 on the SL 3 */
     uint64_t cap_frames;
     uint64_t play_frames;
     uint32_t boot_mode;      /* 1 = the box has no firmware running (EZ-USB default device, or Rane's
@@ -35,7 +35,7 @@ typedef struct {
     uint8_t  overload[6];           /* the box's six overload flags (0x34 / 0x35) */
     uint8_t  ext_power;             /* the box's power supply (control byte 21, docs/OPEN-QUESTIONS.md BOX-01): 2 =
                                        plugged in, 1 = not, 0 = not known yet on this connection */
-    uint8_t  usb_link;              /* 0x0a: 2 = high speed (audio), 1 = full speed (no audio) */
+    uint8_t  usb_link;              /* 0x0a: 2 = high speed (audio), 1 = full speed (no audio), 0 = not known */
     uint32_t in_lost;               /* times the Mac missed the box's input in mid-stream (a gap the driver filled
                                        with silence: "ms not captured"), since the box connected */
     uint64_t in_lost_at;            /* when it last did, in seconds since 1970; 0 = never */
