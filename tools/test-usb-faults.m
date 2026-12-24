@@ -36,9 +36,12 @@ static kern_return_t service_regid(io_registry_entry_t e, uint64_t *id) {
     return KERN_SUCCESS;
 }
 #define IORegistryEntryGetRegistryEntryID service_regid
-static bool services_named;   // the iterator's services have a USB Product Name: a box running its firmware (svc_has_firmware)
+static bool services_named;   // the iterator's services have a USB Product Name: a box running its firmware (svc_kind)
+static int services_vid = 0x1cc5, services_pid = 0x0001;   // their vendor and product IDs: the SL 3's
 static CFTypeRef service_prop(io_registry_entry_t e, CFStringRef key, CFAllocatorRef a, IOOptionBits o) {
     if (services_named && e == (io_service_t)1 && CFEqual(key, CFSTR("USB Product Name"))) return CFRetain(CFSTR("SL 3"));
+    if (e == (io_service_t)1 && CFEqual(key, CFSTR("idVendor"))) return CFNumberCreate(NULL, kCFNumberIntType, &services_vid);
+    if (e == (io_service_t)1 && CFEqual(key, CFSTR("idProduct"))) return CFNumberCreate(NULL, kCFNumberIntType, &services_pid);
     return IORegistryEntryCreateCFProperty(e, key, a, o);
 }
 #define IORegistryEntryCreateCFProperty service_prop
@@ -424,6 +427,17 @@ int main(void) { @autoreleasepool {
           "a box's new device arriving while the old one is open: nothing sent, no new connection yet", "");
     services_regid = 0; services_named = false;
     unplug();
+
+    // The box table (engine/models.inc.m), one row: another product or vendor isn't a box; with a product name it runs its
+    // firmware, without one it has none; the row's name; 2.25 is Rane's loader, 2.31 and 2.50 its firmware.
+    services_pid = 0x0003; bool other_pid = svc_kind((io_service_t)1) == SVC_NONE;
+    services_pid = 0x0001; services_vid = 0x05ac; bool other_vid = svc_kind((io_service_t)1) == SVC_NONE;
+    services_vid = 0x1cc5;
+    services_named = true; bool fw = svc_kind((io_service_t)1) == SVC_AUDIO;
+    services_named = false; bool no_fw = svc_kind((io_service_t)1) == SVC_LOADER;
+    check(other_pid && other_vid && fw && no_fw && usb_match_pid() == 0x0001 && !strcmp(svc_name((io_service_t)1), "Rane SL 3") &&
+          version_is_loader(2, 25) && !version_is_loader(2, 31) && !version_is_loader(2, 50),
+          "the table: only the SL 3's IDs are the box, its firmware by its product name; its name; 2.25 is Rane's loader", "");
 
     // An unplug knows the device the driver has open by its registry entry ID (open_device_removed), and the close forgets it.
     bool gone[3] = { false, false, false };

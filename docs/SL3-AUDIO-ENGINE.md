@@ -425,8 +425,11 @@ logged), and on a box running its firmware the reports turned on (0x36) and the 
 the control bytes, 0x32, and the overload flags, 0x35).
 
 Closing the box and telling the HAL the device list changed (`usb_release_hid` to `notify_device_list_changed`) is
-`plugin/engine/usb-close.inc.m`, the same in the four drivers. `plugin/SL3Device.m` includes it, then defines the SL 3's
-own part of it (`usb_match_pid`, `svc_kind`, `box_stand_in`). The box arriving and leaving, the settle check after
+`plugin/engine/usb-close.inc.m`, the same in the four drivers. What a USB device is to the driver comes from the box
+table, `plugin/engine/models.inc.m`: one row per model (the SL 3 has one), with its product ID and name, no bcdDevice
+test (0x0000 with its firmware running or not), a box with no product string taken as having no firmware
+(`loader_if_no_strings`), and the version Rane's loader answers (2.25); `svc_model`, `svc_kind`, `svc_name`,
+`usb_match_pid` and `version_is_loader` read it. The box arriving and leaving, the settle check after
 connecting and after a wake, and setting the device up again for a new input safety offset (`connect_box`,
 `on_usb_added`, `on_usb_removed`, `settle_check`, `on_power`, `relist_device`) are `plugin/engine/lifecycle.inc.m`, also
 the same in the four drivers. Its part for the decks and the rate at connect (`box_before_open`, `box_connected`), the
@@ -439,8 +442,8 @@ firmware, whose descriptors have no strings, which is never opened), or from its
 (`version_is_loader`: Rane's firmware loader, the RAM-loaded EEPROM writer, which enumerates exactly like the firmware
 and answers 2.25; `g_loader_open`). The hot-plug notifications, the scan of what is attached and the search for the box
 to open all use one matching dictionary (`usb_matching`: the SL 3's vendor and product IDs); as it starts, the driver
-logs each SL 3 that search finds, saying whether its firmware runs, as the SL 3's bcdDevice doesn't ("USB at start: sees
-the Rane SL 3 (1cc5:0001), bcdDevice 0x0000"), or that it finds none.
+logs each SL 3 that search finds ("USB at start: sees Rane SL 3 (1cc5:0001), bcdDevice 0x0000"), or that it finds none.
+That line doesn't say whether the firmware runs: the boot-mode line (`note_bootloader_device`) does.
 
 - **The device is listed only while a box is attached, once its first open has settled.** The plug-in's device
   list, owned objects and UID lookup include the device only then: once `connect_box` has opened the box, or tried
@@ -452,7 +455,7 @@ the Rane SL 3 (1cc5:0001), bcdDevice 0x0000"), or that it finds none.
   as the EZ-USB's default device with the same vendor and product IDs, and the same `bcdDevice` (0x0000), as
   the running firmware: the SL 2's test (`bcdDevice` 0x0100 vs 0x0000) can't tell them apart. Only the
   firmware's descriptors carry strings, so the driver treats a box with no product string as having no
-  firmware (`svc_has_firmware`) and never opens it. (Inferred from the EZ-USB's behaviour; not observed.)
+  firmware (`loader_if_no_strings`, in its row of the box table) and never opens it. (Inferred from the EZ-USB's behaviour; not observed.)
   Rane's firmware loader (the bootstrap, loaded by `sl3flash` onto such a box) enumerates exactly like the
   firmware and answers `0x01` with 2.25: the driver reports it as boot mode, sends it nothing at connect, and
   won't stream from it.
@@ -607,7 +610,7 @@ setting or early read (44), and the heartbeat below.
    - In the commit that rebuilt the driver.
 2. **The SL 2's bootloader test can't tell an SL 3 with no firmware from a running one.**
    - Cause: both enumerate with `bcdDevice` 0x0000 (the SL 2's firmware uses 0x0100).
-   - Fix: a box with no product string has no firmware (`svc_has_firmware`); Rane's loader by its version, 2.25.
+   - Fix: a box with no product string has no firmware (`loader_if_no_strings`); Rane's loader by its version, 2.25.
    - Test: needs a box with no firmware (after an interrupted `sl3flash`): the status says boot mode.
    - In the commit that rebuilt the driver.
 3. **The SL 2's early-read marks don't work on the SL 3's samples.**

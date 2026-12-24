@@ -697,14 +697,11 @@ static bool hid_cmd(uint8_t cmd, const uint8_t *pl, size_t plen, uint8_t *reply_
 #define CMD_PORT_SPEED  SL3_CMD_USB_STATE
 #define CMD_PORT_STATUS SL3_CMD_PORT_STATUS
 #define CMD_REPORTS     SL3_CMD_REPORTS
+#define STATE_BY_DUMP   0   /* the SL 3 answers no state dump: box_read_state below reads its control bytes */
 #include "engine/hw-status.inc.m"
 
-/* The SL 3's own part of it. version_is_loader: Rane's firmware loader (the RAM-loaded EEPROM writer that sl3flash and
-   Rane's updater load into a box with no firmware) enumerates exactly like the running firmware and answers 2.25: that
-   box has no audio. The other way of telling a box isn't running its firmware is svc_kind, from USB, before it is
-   opened. box_read_state: the state the box's reports change, read once: the control bytes (LINE/PHONO switches, each
-   deck's output source) and the overload flags. */
-static bool version_is_loader(uint8_t maj, uint8_t min) { return (maj << 8 | min) == SL3_BOOTSTRAP_VERSION; }
+/* The SL 3's own part of it. box_read_state: the state the box's reports change, read once: the control bytes
+   (LINE/PHONO switches, each deck's output source) and the overload flags. */
 static void box_read_state(void) {
     uint8_t r[HID_REPORT_LEN];
     if (hid_cmd(SL3_CMD_GET_CONTROLS, NULL, 0, r, NULL)) note_controls(r + 5);
@@ -1694,28 +1691,6 @@ static void cap_submit_for(int idx, uint32_t gen, uint64_t want) {
  * USB Open / Close Lifecycle
  * ============================================================================ */
 
-/* Whether a USB device service with the SL 3's IDs is running the box's firmware. The firmware
-   and a box with none (the EZ-USB's default device, after a failed or interrupted firmware update)
-   enumerate with the same vendor ID, product ID and bcdDevice (0x0000); only the firmware's
-   descriptors carry strings, so a box with a product string is running it. (A box with no firmware
-   is inferred from the EZ-USB's documented behaviour.) */
-/* bcdDevice of a USB device service, or -1 if unreadable. 0x0000 on every SL 3, running its firmware or not, so only the
-   start's USB log reads it. */
-static int svc_bcd(io_service_t svc) {
-    CFNumberRef n = IORegistryEntryCreateCFProperty(svc, CFSTR("bcdDevice"), kCFAllocatorDefault, 0);
-    if (!n) return -1;
-    int v = -1;
-    CFNumberGetValue(n, kCFNumberIntType, &v);
-    CFRelease(n);
-    return v;
-}
-static bool svc_has_firmware(io_service_t svc) {
-    CFTypeRef name = IORegistryEntryCreateCFProperty(svc, CFSTR("USB Product Name"), kCFAllocatorDefault, 0);
-    if (!name) return false;
-    CFRelease(name);
-    return true;
-}
-
 /* USB hubs between the box and the Mac: the USB devices among the box's ancestors (each hub is one;
    the Mac's own ports belong to its controller). Reported in the status. And whether that controller is an
    EHCI one (USB 2 only, in older Macs): see g_late_input. */
@@ -2220,14 +2195,21 @@ static void usb_stop_streaming(bool box_attached) {
 /* Closing the box and telling the HAL (usb_release_hid .. notify_device_list_changed), shared with the other drivers. */
 #include "engine/usb-close.inc.m"
 
-/* The box's own part of closing it, and of finding it: what the shared code above calls.
-   usb_match_pid: the one product ID the SL 3 has. svc_kind: the box with no firmware running (no strings in its
-   descriptors), or running it (a product name, as only the firmware's descriptors have). There is no third state to
-   leave alone (SVC_UNKNOWN): the SL 3's bcdDevice is 0x0000 either way. The matching already leaves out every other
-   device, so none is SVC_NONE. box_stand_in: the SL 3 has no stand-in. */
-static int usb_match_pid(void) { return PID; }
-static SvcKind svc_kind(io_service_t s) { return svc_has_firmware(s) ? SVC_AUDIO : SVC_LOADER; }
+/* The SL 3, one model (engine/models.inc.m). It keeps its firmware (the EZ-USB's code and the DSP's program) in an
+   on-board I2C EEPROM. With the EEPROM marked not bootable (a firmware update that didn't finish) the box enumerates as
+   the EZ-USB's default device, with the same IDs and the same bcdDevice (0x0000) as the running firmware, but no strings
+   and no HID interface, and passes no audio until the firmware is written again: only the firmware's descriptors carry
+   a product name (inferred from the EZ-USB's documented behaviour). Rane's firmware loader (the RAM-loaded EEPROM writer
+   sl3flash and Rane's updater load into a box with no firmware) enumerates exactly as the firmware does, and answers
+   2.25 to 0x01: that box has no audio. */
+#define MODEL_ROWS { .pid = PID, .product = "Rane SL 3", .loader_bcd = -1, .audio_bcd = -1, .loader_if_no_strings = true, \
+                     .bootstrap_version = SL3_BOOTSTRAP_VERSION, \
+                     .loader_log = "has no firmware running (EZ-USB default device, no strings): no audio until the box's " \
+                                   "firmware is restored." }
+#include "engine/models.inc.m"
+/* The SL 3 has no stand-in for the box. */
 static bool box_stand_in(void) { return false; }
+static bool box_arrivals_held(io_iterator_t iter) { return false; }
 
 /* The decks' analogue thru (engine/deck.inc.m). The SL 3 has three, Aux, Left and Right, each set by its output-source
    control byte, 8, 14 or 20 (1 = USB audio, 0 = thru), written with 0x33 (first byte, count, values), which writes any
@@ -2257,51 +2239,12 @@ _Static_assert(DECK_REPORT_ALL == SL3_REPORT_THRU, "DECK_REPORT_ALL is the 0x39 
 #define APP_THRU_STORAGE_KEY CFSTR("decks as serato left them")   /* bit 0: the Aux on thru, bit 1: the left deck, bit 2: the right */
 #include "engine/deck.inc.m"
 
-/* ----------------------------------------------------------------------------
- * Bootloader detection. The SL 3 keeps its firmware (the EZ-USB's code and the DSP's program) in
- * an on-board I2C EEPROM. If the EEPROM is marked not bootable (a firmware update that didn't
- * finish) the box enumerates as the EZ-USB's default device (same IDs, no strings, no HID
- * interface) and passes no audio until the firmware is written again. The driver reports this — in
- * the log and via a boot_mode flag in the 'sl3s' status — so a client knows the box needs its
- * firmware restored (see svc_has_firmware).
- * ---------------------------------------------------------------------------- */
-static void note_bootloader_device(void) {
-    LOG("Rane SL 3 has no firmware running (EZ-USB default device, no strings): no audio until the "
-        "box's firmware is restored.");
-}
 
 
 /* The box arriving and leaving, the settle check and setting the device up again (connect_box, on_usb_added,
    on_usb_removed, settle_check, on_power, relist_device ..), shared with the other drivers. */
 #include "engine/lifecycle.inc.m"
 
-/* The SL 3's own part of it. box_arrivals_held: the SL 3 has no stand-in. box_adopt, note_other_device: the SL 3 has
-   one model. svc_name: what the start's log calls a device it sees; whether its firmware runs, which the SL 3's
-   bcdDevice (0x0000 either way) doesn't say. */
-static bool box_arrivals_held(io_iterator_t iter) { return false; }
-static void box_adopt(io_service_t s, bool first) { }
-static void note_other_device(io_service_t s) { }
-static const char *svc_name(io_service_t s) {   /* the matching takes only its product ID */
-    return svc_has_firmware(s) ? "the Rane SL 3" : "the Rane SL 3 with no firmware running";
-}
-
-
-
-/* Setting the device up again another way. */
-static bool relist_other_way(void) {
-#if ENGINE_DEBUG
-    /* On trial (sl3dbg cfgsafety 1): a configuration change instead, which keeps the device listed. Apple's
-       AudioServerPlugIn.h names "changing the safety offset" among the changes that go through it, and says the
-       HAL works out what changed after PerformDeviceConfigurationChange returns; whether it reads the offset
-       again then is what the trial finds out (the debug log says when the HAL reads it). */
-    if (atomic_load(&dbg_cfg_safety) && g_host) {
-        OSStatus st = g_host->RequestDeviceConfigurationChange(g_host, kObjDevice, CFG_SAFETY, NULL);
-        DBG_LOG("DBG input safety offset %.1f ms asked for by a configuration change: %d", in_safety_setting() / 1000.0, (int)st);
-        if (st == 0) return true;
-    }
-#endif
-    return false;
-}
 
 /* ============================================================================
  * CoreAudio AudioServerPlugIn Interface
