@@ -6,7 +6,8 @@
 // module's own do over an imported one's.
 //   (no arguments)         the checks; PASS or FAIL for each, exit 1 if any failed
 //   --picture yes|no <png> [12] the window as it looks with the supply in or out (12: with the macOS 12 views)
-//   --picture update|nobox <png> the firmware update view (a box on 2.31), or the notice with no box
+//   --picture update|nobox|simulated <png> the firmware update view (a box on 2.31), the notice with no box, or the
+//                          window with the driver's simulator in place of the box
 //   --facts                the box's BoxModel, one fact a line, as driver-facts.m prints the driver's and device.sh has
 //                          the rest (test-control-panel.sh compares them)
 
@@ -30,6 +31,7 @@ enum Standin {
     static var source: [UInt8] = [0, 0, 0]   // each deck's output: 1 = USB audio, 0 = thru
     static var reply: [UInt8]?
     static var dropouts: UInt64 = 0, lost: UInt32 = 0     // the input counts the status gives
+    static var simulated: UInt32 = 0                      // the status's simulated: a stand-in for the box (RANE_SIMULATED_*)
 
     /// The supply plugged in or out: firmware 2.50 reports it by itself, so the driver's copy follows; 2.31 doesn't.
     static func supply(_ on: Bool) { power = on; if firmware >= 50 { stored = on } }
@@ -55,6 +57,7 @@ enum Standin {
             var p = RaneStatusPacket()
             if answers { storedKnown = true }   // the driver's settle check reads it once the box answers
             p.connected = 1; p.sample_rate = 48000; p.version_maj = 2; p.version_min = firmware; p.usb_link = 2; p.thru = (1 - source[0], 1 - source[1], 1 - source[2], 0)
+            p.simulated = simulated
             p.in_safety_us = 1500; p.early_read = 1; p.hub_depth = 1; p.ext_power = storedKnown ? (stored ? 2 : 1) : 0
             p.in_dropouts = dropouts; p.in_lost = lost; p.in_lost_at = lost > 0 ? 1797500000 : 0
             withUnsafeMutableBytes(of: &p.serial) { $0.copyBytes(from: Array("SL3.01.00".utf8)) }
@@ -120,12 +123,13 @@ enum ControlPanelTest {
         if args.count == 2, args[1] == "--facts" { facts(); return }
         Legacy.views = args.count == 5 && args[4] == "12"
         Driver.boxOnUSB = { Standin.onUSB ?? Standin.attached }   // the stand-in box, never this Mac's own USB devices
-        if args.count >= 4, args[1] == "--picture", args[2] == "update" || args[2] == "nobox" {
-            if args[2] == "update" {
+        if args.count >= 4, args[1] == "--picture", ["update", "nobox", "simulated"].contains(args[2]) {
+            switch args[2] {
+            case "update":
                 Standin.firmware = 31
                 Driver.firmwareScript = URL(fileURLWithPath: "/dev/null")   // as in the app, which has the script
-            } else {
-                Standin.attached = false
+            case "nobox": Standin.attached = false
+            default: Standin.simulated = UInt32(RANE_SIMULATED)
             }
             picture(power: true, to: args[3]); return
         }
@@ -167,6 +171,13 @@ enum ControlPanelTest {
             Standin.firmware = 31; wait(0.8); check("a box on 2.31", updates(), "update view")
             m.updateLater = true; check("  after Not Now", updates(), "panel")
             m.updateLater = false; Standin.firmware = 50; wait(0.8); check("  updated to 2.50", updates(), "panel")
+            // The simulator's banner: the status's simulated, as the driver sets it.
+            func simulated() -> String { guard case .connected(let b) = m.state else { return "no box" }
+                                         return b.simulated == 0 ? "a box" : b.simulated == UInt32(RANE_SIMULATED_REPLAY) ? "replay" : "simulated" }
+            check("a box", simulated(), "a box")
+            Standin.simulated = UInt32(RANE_SIMULATED); wait(0.8); check("the driver's simulator", simulated(), "simulated")
+            Standin.simulated = UInt32(RANE_SIMULATED_REPLAY); wait(0.8); check("  replaying", simulated(), "replay")
+            Standin.simulated = 0; wait(0.8)
         }
         // The app's own read unanswered: the sensitivities asked again every 2 s while the window can be seen, and never
         // while it can't; the power row is the driver's status all along.
