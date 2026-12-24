@@ -195,7 +195,7 @@ enum ControlPanelTest {
         m.setThru(deck: 1, on: false); wait(0.3); check("a deck switched: what it says", m.notice ?? "nothing", "nothing")
         check("and it switched", "\(Standin.source)", "[0, 1, 0]")
         Standin.answers = false
-        for (deck, name) in ["Aux", "The left deck", "The right deck"].enumerated() {
+        for (deck, name) in ["Aux (1/2)", "Left Deck (3/4)", "Right Deck (5/6)"].enumerated() {
             m.setThru(deck: deck, on: true); check("deck \(deck) not switched", m.notice ?? "nothing", "\(name) wasn't switched: the SL 3 didn't take the command.")
         }
         wait(3); m.setThru(deck: 0, on: true); wait(2.5); check("a newer message keeps its own 5 s", m.notice == nil ? "gone" : "shown", "shown")
@@ -209,7 +209,7 @@ enum ControlPanelTest {
             return PanelView.warnings(b).joined(separator: " | ")
         }
         check("input lost 3 times, and dropouts", said(3, 40),
-              "The Mac missed input from the SL 3 3 times since it was connected. Each time the decks' input was silent for a moment. If it keeps happening, quit other apps, then try another USB port.")
+              "The Mac missed input from the SL 3 3 times since it was connected. Each time the SL 3's input was silent for a moment. If it keeps happening, quit other apps, then try another USB port.")
         check("input lost once, with its time", String(said(1, 0, at: Date()).prefix(76)),
               "The Mac missed input from the SL 3 once since it was connected, last at \(Date().formatted(date: .omitted, time: .shortened).prefix(4))")
         check("dropouts only", String(said(0, 2).prefix(45)), "Input dropped out 2 times since the SL 3 was ")

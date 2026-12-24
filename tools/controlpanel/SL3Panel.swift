@@ -37,7 +37,6 @@ let boxModels = (0..<rane_model_count()).map { i in BoxModel(
     // With no firmware running, the box is the EZ-USB's default device: it passes no audio until its firmware is written
     // again.
     loaderTitle: "The SL 3's firmware isn't running", loaderText: "It passes no audio until its firmware is restored.",
-    called: ["Aux", "the left deck", "the right deck"],
     reportNotice: nil,
     // The phono sensitivities, which only the box's control bytes hold (not the driver's status).
     readOwn: { dev in SL3Controls.sensitivities(dev) },
