@@ -111,6 +111,8 @@ enum {
     SL3_CMD_DBG_LOSE       = 0xF9,   /* [5..6] ms, big-endian: the next capture request skips this many USB frames, once */
     SL3_CMD_DBG_CAPDEPTH   = 0xF0,   /* [5..6] n, big-endian: the next streams' capture requests in flight (0: the driver's own) */
     SL3_CMD_DBG_CAPLEAD    = 0xF1,   /* [5] n: the next streams' first capture request this many frames ahead (0: the driver's 32) */
+    SL3_CMD_DBG_FAULT      = 0xFA,   /* close the box as after an exception (usb_fault): the next use opens it again */
+    SL3_CMD_DBG_RELIST     = 0xFB,   /* set the device up again (relist_device), as a new input safety offset does */
     SL3_CMD_DBG_PLAYDEPTH  = 0xFC,   /* [5..6] n, big-endian: the next streams' playback transfers queued (0: the driver's own) */
     SL3_CMD_DBG_CFGSAFETY  = 0xF2,   /* [5] 1: a new input safety offset reaches the HAL by a configuration change, the device
                                         staying listed; 0: by taking it out of the list (relist_device) */
@@ -2913,6 +2915,19 @@ static OSStatus dbg_command(const uint8_t *c, CFIndex len) {
     /* Every command needs at least its first argument byte, [5]. */
     if (len < 6) return kAudioHardwareBadPropertySizeError;
     switch (c[0]) {
+        case SL3_CMD_DBG_FAULT:
+            /* As an exception in a USB call would (usb_guard), under g_mutex, as usb_open_hid and StartIO call it. */
+            pthread_mutex_lock(&g_mutex);
+            bool was_open = g_dev != nil;
+            if (was_open) usb_fault();
+            pthread_mutex_unlock(&g_mutex);
+            DBG_LOG("DBG %{public}s", was_open ? "the box closed as after a USB exception: the next use opens it again" : "no box open to close");
+            return 0;
+        case SL3_CMD_DBG_RELIST:
+            /* On the hot-plug queue, where the driver relists the device; with nothing streaming, as relist_device needs. */
+            dispatch_async(g_hotplug_q, ^{ relist_device(); });
+            DBG_LOG("DBG the device set up again (nothing happens while a stream runs)");
+            return 0;
         case SL3_CMD_DBG_STALL:
             if (len < 7) return kAudioHardwareBadPropertySizeError;
             atomic_store(&dbg_stall_ms, ((uint32_t)c[5] << 8) | c[6]);
