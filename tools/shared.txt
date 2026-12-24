@@ -109,7 +109,7 @@ tools/test-reports.inc.m                           whole    96686df4513377e2d5cb
 tools/RaneApiCore.inc.m                            whole    c4d7fabda95e239c3fd7e30bdf1e260d all
 tools/check-api-exports.sh                         whole    8a5f07fb074252fec915189c6a63a4e7 all
 tools/mark-old-releases.sh                         whole    91a2e8ed48f4d3883bf62455b312f6da all
-tools/lifecycle.sh                                 whole    454945089004571e7974875901507ecb all
+tools/lifecycle.sh                                 whole    93db9e7f6f055b378716c18b073995b3 all
 tools/controlpanel/build-app.sh                    body     bb3cd8eea4c7a16f17ed168873f25ed0 all
 
 # The shared bodies, and the names each one's device block sets.
