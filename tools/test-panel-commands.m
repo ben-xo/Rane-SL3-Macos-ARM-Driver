@@ -1,6 +1,7 @@
 /*
  * test-panel-commands.m — each of sl3panel's commands: what it prints, its exit status and what it sends the box
  * (make paneltest). It builds the panel's own source with CoreAudio's calls and the box replaced: no box, no CoreAudio.
+ * The running and counting of cases is shared (tools/test-panel-commands.inc.m).
  */
 #import <Foundation/Foundation.h>
 #import <CoreAudio/CoreAudio.h>
@@ -81,24 +82,13 @@ static kern_return_t t_release(io_object_t o) { (void)o; return 0; }
 #include "sl3panel.m"
 #undef main
 
-static int bad, cases;
-/* Run a command line; its exit status, and everything it printed to either output holding `want`. */
-static void check(const char *line, int rc, const char *want) {
-    char words[128]; const char *argv[8] = { "sl3panel" }; int argc = 1;
-    snprintf(words, sizeof words, "%s", line);
-    for (char *w = strtok(words, " "); w && argc < 8; w = strtok(NULL, " ")) argv[argc++] = w;
-    fflush(stdout); fflush(stderr);
-    char path[] = "/tmp/test-panel-commands.XXXXXX"; int f = mkstemp(path), out = dup(1), err = dup(2);
-    unlink(path); dup2(f, 1); dup2(f, 2);
-    int got = panel_main(argc, argv);
-    fflush(stdout); fflush(stderr); dup2(out, 1); dup2(err, 2); close(out); close(err);
-    static char all[8192]; ssize_t n = pread(f, all, sizeof all - 1, 0); close(f); all[n > 0 ? n : 0] = 0;
-    cases++;
-    if (got != rc || !strstr(all, want)) { bad++; printf("FAIL  sl3panel %s: exit %d, wanted %d and \"%s\" in:\n%s", line, got, rc, want, all); }
-}
+#define PANEL_NAME "sl3panel"
+#include "test-panel-commands.inc.m"
+
+/* The control bytes written since the last call: n of them, the last this byte and value. */
 static void sent(const char *what, int n, uint8_t byte, uint8_t value) {
-    cases++;
-    if (b_nsent != n || (n && (b_sent[n - 1][0] != byte || b_sent[n - 1][1] != value))) { bad++; printf("FAIL  %s: %d written, the last %d = %d\n", what, b_nsent, n ? b_sent[n - 1][0] : 0, n ? b_sent[n - 1][1] : 0); }
+    expect(b_nsent == n && (!n || (b_sent[n - 1][0] == byte && b_sent[n - 1][1] == value)),
+           "%s: %d written, the last %d = %d", what, b_nsent, n ? b_sent[n - 1][0] : 0, n ? b_sent[n - 1][1] : 0);
     b_nsent = 0;
 }
 static void box(void) {
@@ -150,7 +140,5 @@ int main(void) {
     box(); b_leaves = true; check("watch 5", 3, "the SL 3 went away");
     /* The input safety offset. */
     box(); check("safety", 0, "1.5 ms"); check("safety 2", 0, "setting: 2 ms"); b_streaming = true; check("safety 3", 1, "Refused");
-    if (bad) { printf("test-panel-commands: FAIL (%d of %d)\n", bad, cases); return 1; }
-    printf("test-panel-commands: PASS (%d checks)\n", cases);
-    return 0;
+    return finish();
 }
