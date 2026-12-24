@@ -2,7 +2,7 @@
 // Sl3Api's own cases (make apicoretest). Needs no box and no driver. The SL 3 refuses 0x45 and 0x13, and Rane's Sl3Api
 // sends neither: a connect reports {1, 0}. Sl3Api has its own names for Rane's calls, mapped here.
 #define API_SOURCE "Sl3Api.m"
-#define STATUS_FILL(st, on) ((st) = (SL3StatusPacket){ .connected = (uint32_t)(on) })
+#define STATUS_FILL(st, on) ((st) = (RaneStatusPacket){ .connected = (uint32_t)(on) })
 #define TEST_REPORT SL3_REPORT_THRU, 0, 0, 0, 4, 1, 0, 1, 1   /* the decks' thru state: aux USB, left thru, right USB */
 #define RH_open                         sl3_open
 #define RH_close                        sl3_close

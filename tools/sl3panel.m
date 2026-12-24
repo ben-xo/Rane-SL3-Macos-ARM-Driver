@@ -42,7 +42,7 @@
 static const char *const kDeckNames[3] = { "aux", "left", "right" };
 static const char *const kDeckLabels[3] = { "Aux       ", "Left Deck ", "Right Deck" };
 
-#include "SL3Status.h"   /* the driver's status packet ('sl3s') */
+#include "RaneStatus.h"   /* the driver's status packet ('sl3s') */
 
 static const char HELP[] =
     "sl3panel: the Rane SL 3's status and controls. It works while Serato or any other app is using the box.\n"
@@ -128,7 +128,7 @@ static bool print_status(AudioObjectID dev) {
         printf("Error: Could not read SL 3 status from CoreAudio HAL.\n");
         return false;
     }
-    SL3StatusPacket s;
+    RaneStatusPacket s;
     memset(&s, 0, sizeof s);
     CFIndex n = CFDataGetLength(d);
     memcpy(&s, CFDataGetBytePtr(d), (size_t)(n < (CFIndex)sizeof s ? n : (CFIndex)sizeof s));

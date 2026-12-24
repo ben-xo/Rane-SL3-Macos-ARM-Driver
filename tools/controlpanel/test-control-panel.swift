@@ -50,7 +50,7 @@ enum Standin {
         case kAudioDevicePropertySafetyOffset: return give(UInt32(72), size, out)
         case kAudioDevicePropertyStreams: return give(AudioObjectID(6), size, out)
         case SL3Driver.propStatus:
-            var p = SL3StatusPacket()
+            var p = RaneStatusPacket()
             if answers { storedKnown = true }   // the driver's settle check reads it once the box answers
             p.connected = 1; p.sample_rate = 48000; p.version_maj = 2; p.version_min = firmware; p.usb_link = 2; p.thru = (1 - source[0], 1 - source[1], 1 - source[2], 0)
             p.in_safety_us = 1500; p.early_read = 1; p.hub_depth = 1; p.ext_power = storedKnown ? (stored ? 2 : 1) : 0

@@ -7,7 +7,7 @@
 #import <IOKit/IOKitLib.h>
 #include <math.h>
 #include "SL3Passthrough.h"
-#include "SL3Status.h"
+#include "RaneStatus.h"
 
 /* The stand-in driver and its box. */
 static bool b_usb, b_driver, b_answers, b_takes_rate, b_takes_sens, b_streaming, b_leaves;
@@ -30,7 +30,7 @@ static OSStatus t_get(AudioObjectID o, const AudioObjectPropertyAddress *a, UInt
             if (b_leaves && ++b_reads > 5) b_driver = false;      /* the box goes while it is watched */
             *(CFDataRef *)d = CFDataCreate(NULL, NULL, 0); return 0;
         case 'sl3s': {
-            SL3StatusPacket s = { .connected = 1, .streaming = b_streaming, .sample_rate = (uint32_t)b_rate, .version_maj = 2, .version_min = b_fw_min,
+            RaneStatusPacket s = { .connected = 1, .streaming = b_streaming, .sample_rate = (uint32_t)b_rate, .version_maj = 2, .version_min = b_fw_min,
                                   .usb_link = 2, .in_safety_us = (uint32_t)b_safety, .early_read = 1, .hub_depth = 1,
                                   .ext_power = b_ext_power };
             *(CFDataRef *)d = CFDataCreate(NULL, (const UInt8 *)&s, sizeof s); return 0;

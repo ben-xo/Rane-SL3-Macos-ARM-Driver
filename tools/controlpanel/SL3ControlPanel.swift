@@ -3,7 +3,7 @@
 // each of its three decks (Aux, Left, Right) the LINE/PHONO switch, the output source (USB audio or analogue
 // thru) and the phono sensitivity; the box's overload flags, the decks' input and output levels, and the
 // output volume. It talks to the SL3Device HAL plug-in through CoreAudio, as sl3panel does:
-//   'sl3s'  the driver's status (SL3StatusPacket, plugin/SL3Status.h)
+//   'sl3s'  the driver's status (RaneStatusPacket, plugin/RaneStatus.h)
 //   'sl3h'  a 64-byte HID command to the box; reading it back returns the box's reply
 //   'sl3m'  the peak level of each input and output channel since the last read
 //   'sl3i'  the input safety offset setting, in microseconds (set with nothing streaming)
@@ -104,13 +104,13 @@ enum SL3Driver {
     }
 
     /// The driver's status packet; a shorter packet (an older driver) is zero-filled.
-    static func status(_ dev: AudioObjectID) -> SL3StatusPacket? {
+    static func status(_ dev: AudioObjectID) -> RaneStatusPacket? {
         var addr = address(propStatus)
         var data: Unmanaged<CFData>?
         var size = UInt32(MemoryLayout<Unmanaged<CFData>?>.size)
         guard AudioObjectGetPropertyData(dev, &addr, 0, nil, &size, &data) == noErr,
               let cf = data?.takeRetainedValue() else { return nil }
-        var packet = SL3StatusPacket()
+        var packet = RaneStatusPacket()
         let bytes = cf as Data
         _ = withUnsafeMutableBytes(of: &packet) { dst in
             bytes.copyBytes(to: dst.bindMemory(to: UInt8.self), count: min(bytes.count, dst.count))

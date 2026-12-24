@@ -8,7 +8,7 @@
  * docs/SL3-AUDIO-ENGINE.md, "Sl3Api"), on top of the SL3Device CoreAudio HAL plug-in's custom
  * properties:
  *   'sl3h'  write a 64-byte HID command; the next read returns the box's reply
- *   'sl3s'  read the driver's status (SL3StatusPacket)
+ *   'sl3s'  read the driver's status (RaneStatusPacket)
  *   'sl3q'  read this process's queued reports (the box's 0x34 / 0x38 / 0x39 and the driver's events)
  * Without the plug-in there is no path to the box: commands fail.
  *
@@ -72,7 +72,7 @@ enum {
 #define SL3_NDECKS           3
 #define SL3_CTL_SOURCE_AT(d) (SL3_CTL_BLOCK + (d) * SL3_CTL_BLOCK_LEN + SL3_CTL_SOURCE)   /* 8, 14, 20 */
 
-#include "SL3Status.h"   /* the driver's status packet ('sl3s') */
+#include "RaneStatus.h"   /* the driver's status packet ('sl3s') */
 
 /* Rane's API types */
 typedef struct { uint32_t w[4]; } sl3_version;
@@ -97,7 +97,7 @@ typedef void (*port_cb_t)(sl3_usb_port_status_t *);
 #define PROP_HID_COMMAND     kSL3PropHIDCommand
 #define PROP_STATUS          kSL3PropStatus
 #define PROP_UNSOL_QUEUE     kSL3PropUnsolQueue
-#define STATUS_T             SL3StatusPacket
+#define STATUS_T             RaneStatusPacket
 #define RH_OK                SL3_OK
 #define RH_ERR_NO_REPLY      SL3_ERR_IO
 #define RH_ERR_NOT_CONNECTED SL3_ERR_IO
@@ -114,7 +114,7 @@ static bool g_instance_made;
 
 /* The driver has the box open. */
 static bool box_connected(void) {
-    SL3StatusPacket st;
+    RaneStatusPacket st;
     return hal_get_status(&st) && st.connected;
 }
 

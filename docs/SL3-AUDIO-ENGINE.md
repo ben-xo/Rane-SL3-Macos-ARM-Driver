@@ -516,8 +516,13 @@ after a box with no firmware, as the SL 3's bcdDevice doesn't tell it), or that 
   queues one (`prop_notify`), so a client listening to `sl3q` reads it at once.
 - **`sl3s`:** the status: the SL 2's fields (connected, streaming, rate, version, serial, LINE/PHONO and thru
   per deck, frame counts, boot mode, debug build, input health), then the SL 3's: the overload flags, the
-  external-power input and the USB state. Fields are only ever added at the end. The serial is the USB serial
-  string, `SL3.01.00` on every SL 3 (the box has no per-unit serial). The driver tells the HAL when the box opens or
+  external-power input and the USB state. Fields are only ever added at the end. Its layout is `plugin/RaneStatus.h`,
+  the same in the four drivers: the SL 2's bytes 0 to 135 (the SL 3's USB link and power supply among them, as 32-bit
+  fields at the SL 2's places), then `status_layout` (`RANE_STATUS_LAYOUT`, 'RST1'), the box's own rate as it last
+  said or was set to, the model's product ID, whether a stand-in runs, the open device's USB registry entry ID, and
+  the SL 3's overload flags at byte 160. A client reads those only in a packet that long with that mark; the driver,
+  Sl3Api, `sl3panel` and the Control Panel build from the one header and are installed together. The serial is the
+  USB serial string, `SL3.01.00` on every SL 3 (the box has no per-unit serial). The driver tells the HAL when the box opens or
   closes and when its boot mode changes (`prop_notify`, after every store of those).
 - `prop_notify` tells the HAL from a queue of its own, as the places these change often hold `g_mutex` inside a HAL
   call and the `sl3s` getter takes it; changes made before it is told share one call; and only while the HAL has the
