@@ -77,6 +77,12 @@ flashargstest:
 	tools/firmware/test-sl3flash-args.sh
 	tools/firmware/test-rane-attached.sh
 
+# lifecycletest: tools/lifecycle.sh's whole run, every step, on stand-ins for the boxes, their drivers and the person at
+# them, about 2 minutes (tools/test-lifecycle.sh); with WITH, for this checkout's box and each of WITH's at once:
+#   make lifecycletest WITH="<SL 3 checkout> <SL 4 checkout>"
+lifecycletest:
+	tools/test-lifecycle.sh $(WITH)
+
 # uidtest: each model's device and model UIDs, built by the shared rule from plugin/SL3Models.h, against the last
 # release's: users' settings are kept under them (tools/test-model-uids.c)
 uidtest:
@@ -160,7 +166,7 @@ controlpanel:
 # hosttests: every test that needs no box and is safe with one attached (the driver's code on stand-ins, the panels, the kit, the
 # flasher's arguments), each ending PASS or FAIL. make package runs them first, so no package is built from a tree that fails one.
 # (flashstandintest and flashimagetest aren't among them: they refuse while a Rane device is attached.)
-hosttests: mixtest flashargstest dumpargstest kittest reporttest faulttest apicoretest paneltest controlpaneltest pitest uidtest
+hosttests: mixtest flashargstest dumpargstest kittest reporttest faulttest apicoretest paneltest controlpaneltest pitest uidtest lifecycletest
 
 # apicoretest: Sl3Api on the shared Api core (tools/RaneApiCore.inc.m), against a stand-in driver and box: handles, the
 # port status at connect with neither 0x45 nor 0x13, reports to each handle, the box going and coming back
@@ -223,4 +229,4 @@ clean:
 	rm -f SL3Device Sl3Api sl3panel sl3apitest sl3dump sl3flash
 	rm -rf tools/latency/bin "SL 3 Control Panel.app" build
 
-.PHONY: uidtest pitest apicoretest dumpargstest hosttests all plugin check-kernel-buffers check-txlists macos-calls install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together lifecycle clean mixtest reporttest faulttest paneltest controlpaneltest kittest
+.PHONY: lifecycletest uidtest pitest apicoretest dumpargstest hosttests all plugin check-kernel-buffers check-txlists macos-calls install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together lifecycle clean mixtest reporttest faulttest paneltest controlpaneltest kittest

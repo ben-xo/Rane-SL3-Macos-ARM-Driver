@@ -119,7 +119,8 @@ tools/test-reports.inc.m                           whole    96686df4513377e2d5cb
 tools/RaneApiCore.inc.m                            whole    c4d7fabda95e239c3fd7e30bdf1e260d all
 tools/check-api-exports.sh                         whole    8a5f07fb074252fec915189c6a63a4e7 all
 tools/mark-old-releases.sh                         whole    91a2e8ed48f4d3883bf62455b312f6da all
-tools/lifecycle.sh                                 whole    71dedae2a6683a19d5e9aa757087e18f all
+tools/lifecycle.sh                                 whole    f627ed156002de8dca9ea9ab4a57311b all
+tools/test-lifecycle.sh                            whole    7f9f2bbbb510b71de0924c82a3a8eb16 all
 tools/controlpanel/build-app.sh                    body     bb3cd8eea4c7a16f17ed168873f25ed0 all
 tools/controlpanel/Info.plist                      marked   5d6d5ea24598c483aad19025e0407f97 all
 
