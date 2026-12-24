@@ -10,7 +10,7 @@ set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
-clang -fobjc-arc -O0 -DSL3FLASH_ARGS_ONLY -DSL3_VERSION=\"args-test\" -I"$ROOT/tools" \
+clang -fobjc-arc -O0 -Wall -Werror -DSL3FLASH_ARGS_ONLY -DSL3_VERSION=\"args-test\" -I"$ROOT/tools" \
     -framework Foundation -framework CoreAudio -framework IOKit -framework IOUSBHost \
     "$ROOT/tools/firmware/sl3flash.m" "$ROOT/tools/SL3Passthrough.m" -o "$T/sl3flash" || { echo "FAIL: build"; exit 1; }
 
