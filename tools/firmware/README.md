@@ -7,6 +7,9 @@ bootable (a firmware update that didn't finish) the box comes up as the EZ-USB's
 with the SL 3's vendor and product IDs but no strings and no audio. A healthy box runs as "SL 3"
 and answers firmware version 2.50.
 
+Every firmware Rane released for the SL 3, where each came from, and how owners were offered it:
+[`docs/FIRMWARE-HISTORY.md`](../../docs/FIRMWARE-HISTORY.md).
+
 The firmware is Rane's and is **not** included here. You extract it from **your own** copy of
 Rane's SL 3 driver, `RaneSL3_2.0.1f2.pkg`, with `extract-sl3-firmware.py`; `.gitignore` keeps the
 extracted images out of the repository. (Serato DJ Pro 2.5.5 carries that package among its

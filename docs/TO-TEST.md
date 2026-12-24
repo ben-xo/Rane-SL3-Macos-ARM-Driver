@@ -45,6 +45,9 @@ tested").
   an interrupted update.
 - `Installer/Update-Firmware.command`, and the Control Panel's "Update Firmware…" and "Restore Firmware…", writing
   a box end to end (FW-03).
+- The update to 2.50 from 2.30, and from 1.09, on an owner's box: `sl3flash --check` first, then the update in an
+  approved run plan. Only the update from 2.31 has run (`docs/FIRMWARE-HISTORY.md`, "What owners were offered, and
+  how").
 
 ### Timings
 
