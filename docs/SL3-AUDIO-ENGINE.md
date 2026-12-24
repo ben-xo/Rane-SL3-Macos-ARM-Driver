@@ -1464,6 +1464,17 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest`: a box asked for before its arrival is neither searched for nor opened; the arrival of the
       device that is open connects it if it wasn't, and does nothing if it was. The "new device while the old one is
       open" case now tests the comparison (its two IDs differ).
+73. **A box unplugged during a relist: the HAL was told the device left a second time.**
+    - Symptom: none heard. Unplugged within the half second a relist takes (after a connect on USB 2, a safety-offset
+      change, or a restart while streaming), the HAL got a second DeviceList change, and an IsAlive change for a device it
+      had already dropped (the "object is not valid" case `notify_device_list_changed` avoids); the log said "Device set
+      up again" for a device that wasn't.
+    - Cause: the relist's delayed block told the HAL unconditionally. Found by the lifecycle bug review (L3), with a
+      probe. From the SL 2's 4786f76 (its entry 124).
+    - Fix: the block ends with `hal_sync()`, which tells the HAL only if the listing changed (and applies the offset when
+      it lists the device), and logs "set up again" only if the device is listed.
+    - Test: `make faulttest`: a box unplugged during a relist, the HAL told once (fails before); and a box that restarts
+      while streaming, the device out at once and back half a second later, its clients counted from zero.
 
 ## Testing
 
