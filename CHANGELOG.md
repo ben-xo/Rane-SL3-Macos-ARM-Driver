@@ -9,6 +9,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 - `sl3flash` and `sl3dump` answer `--help` (what they do, each option and the exit statuses) and `--version`, without looking for a box; `sl3dump` refuses an option it doesn't know instead of taking it for the file name.
 
 ### Changed
+- The SL 3 Control Panel names each pair of channels as the driver names them in Audio MIDI Setup: "Aux (1/2)", "Left Deck (3/4)" and "Right Deck (5/6)", in its meters and thru switches alike.
 - Sl3Api no longer polls the driver: it learns of the SL 3 arriving and going from macOS's USB notifications, as Rane's did, and of its reports and connection from the driver, which now says when they change. Serato DJ Pro 2.5.5 and other clients hear "unplugged" only when the SL 3 is, not when the driver reopens it, coreaudiod restarts or one read fails.
 - The driver's status (`sl3s`) takes the layout the four Rane drivers share (`plugin/RaneStatus.h`, replacing `plugin/SL3Status.h`): the USB link and power supply move to the SL 2's places as 32-bit fields, the overload flags to byte 160, and the status adds the box's rate, the model, whether a stand-in runs and the open device; the driver, Sl3Api, sl3panel and the Control Panel read it together, as the package installs them.
 - `extract-sl3-firmware.py` finds the firmware images by their contents, so it also takes Rane's Mac packages from 1.3.4f1 to 2.0.0b3, which carry the same firmware 2.50 at other offsets.

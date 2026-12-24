@@ -63,11 +63,9 @@
 
 static const char *const kSL3InNames[] = { SL3_IN_NAMES(RANE_STR) };
 static const char *const kSL3OutNames[] = { SL3_OUT_NAMES(RANE_STR) };
-static const char *const kSL3PairNames[] = { "Aux", "Left deck", "Right deck" };
 static const double kSL3Rates[] = { SL3_RATE_1, SL3_RATE_2 };
 _Static_assert(sizeof kSL3InNames / sizeof *kSL3InNames == SL3_NCH && sizeof kSL3OutNames / sizeof *kSL3OutNames == SL3_NCH,
                "a name for each channel");
-_Static_assert(sizeof kSL3PairNames / sizeof *kSL3PairNames == SL3_NCH / 2, "a name for each pair");
 _Static_assert(SL3_FRAME_BYTES == SL3_NCH * 3 && SL3_PKT_MAX == 7 * SL3_FRAME_BYTES, "7 frames of 6 packed samples a packet");
 
 static const RaneModel kRaneModels[] = {
@@ -77,7 +75,7 @@ static const RaneModel kRaneModels[] = {
       .name = SL3_NAME, .product = SL3_PRODUCT, .uid = NULL, .out_names = kSL3OutNames, .in_names = kSL3InNames,
       .usb_ports = SL3_USB_PORTS, .fw_maj = SL3_FW_LATEST_MAJ, .fw_min = SL3_FW_LATEST_MIN,
       .title = SL3_NAME, .rates = kSL3Rates, .nrates = sizeof kSL3Rates / sizeof *kSL3Rates, .rate_owner = SL3_RATE_OWNER,
-      .thru_pairs = SL3_THRU_PAIRS, .thru_base = SL3_THRU_BASE, .thru_stride = SL3_THRU_STRIDE, .pair_names = kSL3PairNames,
+      .thru_pairs = SL3_THRU_PAIRS, .thru_base = SL3_THRU_BASE, .thru_stride = SL3_THRU_STRIDE,
       .phono_switches = SL3_PHONO_SWITCHES, .reports_power = SL3_REPORTS_POWER, .overload_flags = SL3_OVERLOAD_FLAGS,
       .flasher_proven = SL3_FLASHER_PROVEN },
 };
