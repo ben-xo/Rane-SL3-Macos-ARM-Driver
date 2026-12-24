@@ -67,7 +67,13 @@ static OSStatus stub_set(AudioObjectID o, const AudioObjectPropertyAddress *a, U
 static _Atomic int port_calls[2], port_status[2], thru_calls[2], thru_left[2];
 static void port_a(sl3_usb_port_status_t *p) { atomic_fetch_add(&port_calls[0], 1); port_status[0] = (int)p->status; }
 static void port_b(sl3_usb_port_status_t *p) { atomic_fetch_add(&port_calls[1], 1); port_status[1] = (int)p->status; }
-static void thru_a(sl3_thrustate_status_data *t) { atomic_fetch_add(&thru_calls[0], 1); thru_left[0] = t->left; }
+static _Atomic int thru_slow;   // handle a's thru callback takes 100 ms, and says when it has begun
+static _Atomic int thru_a_began;
+static void thru_a(sl3_thrustate_status_data *t) {
+    atomic_store(&thru_a_began, 1);
+    if (atomic_load(&thru_slow)) usleep(100 * 1000);
+    atomic_fetch_add(&thru_calls[0], 1); thru_left[0] = t->left;
+}
 static void thru_b(sl3_thrustate_status_data *t) { atomic_fetch_add(&thru_calls[1], 1); thru_left[1] = t->left; }
 
 static int failed;
@@ -121,6 +127,22 @@ int main(void) { @autoreleasepool {
     void *c = sl3_open();
     check("a new open after the last close: handle 3, never reused", c == (void *)3);
     sl3_close(c);
+    // A handle closed while another's callback is running: none of its callbacks runs once its close has returned.
+    a = sl3_open(); b = sl3_open();
+    sl3_set_thrustate_callback(a, (void *)thru_a);
+    sl3_set_thrustate_callback(b, (void *)thru_b);
+    settle();
+    atomic_store(&thru_slow, 1); atomic_store(&thru_a_began, 0);
+    int b_before = thru_calls[1];
+    @synchronized (queue) { [queue appendBytes:r length:sizeof r]; }
+    while (!atomic_load(&thru_a_began)) usleep(1000);
+    sl3_close(b);
+    int b_at_close = thru_calls[1];
+    settle();
+    atomic_store(&thru_slow, 0);
+    check("a handle closed while another's callback runs: none of its callbacks after its close returns",
+          b_at_close == thru_calls[1] && b_at_close >= b_before);
+    sl3_close(a);
     printf("test-api-core: %s\n", failed ? "FAIL" : "PASS");
     return failed != 0;
 } }
