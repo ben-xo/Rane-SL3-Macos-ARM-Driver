@@ -1,0 +1,33 @@
+# Rane's Sl3Api 2.0.1f2: its exported C functions and the five C++ functions of its API, by Rane's C++ names (nm -gU
+# of its x86_64 slice). Names only. tools/check-api-exports.sh checks this build against it.
+__Z15RaneOpenPrivatei
+__Z16sl3_open_privatei
+__Z32sl3_get_last_buffer_millisecondsv
+__Z33sl3_private_last_connection_errorv
+__Z8RaneOpenv
+_sl3_close
+_sl3_driver_timer
+_sl3_get_api_version
+_sl3_get_audio_controls
+_sl3_get_buffer_millisecs
+_sl3_get_driver_version
+_sl3_get_firmware_embedded_version
+_sl3_get_firmware_version
+_sl3_get_overload_status
+_sl3_get_parameter
+_sl3_get_product_id
+_sl3_get_status
+_sl3_get_usb_port_status
+_sl3_get_vendor_id
+_sl3_is_C0_device
+_sl3_open
+_sl3_set_alt_product_id
+_sl3_set_audio_controls
+_sl3_set_buffer_millisecs
+_sl3_set_overload_callback
+_sl3_set_parameter
+_sl3_set_phonoswitch_callback
+_sl3_set_thrustate_callback
+_sl3_set_update_firmware
+_sl3_set_update_firmware_from_embedded
+_sl3_set_usb_port_status_callback

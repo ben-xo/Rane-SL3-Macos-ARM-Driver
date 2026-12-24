@@ -52,6 +52,7 @@ install: plugin
 
 api:
 	$(CC) $(ARCH) -dynamiclib $(CFLAGS) -install_name /Library/Frameworks/Sl3Api.framework/Versions/A/Sl3Api -current_version $(VERSION) -compatibility_version 1.0.0 -framework Foundation -framework CoreAudio -framework IOKit -Iplugin tools/Sl3Api.m -o Sl3Api
+	tools/check-api-exports.sh Sl3Api tools/api-exports/Sl3Api.txt
 	tools/check-macos-calls.sh Sl3Api
 
 panel:

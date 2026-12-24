@@ -530,6 +530,9 @@ after a box with no firmware, as the SL 3's bcdDevice doesn't tell it), or that 
   codes: 0 ok, 1 the reply was for another command, 2 unknown parameter, 4 no box / no driver / no reply,
   8 a handle that isn't open or a bad argument. (Rane's Sl3Api has no separate "not connected" code: the
   SL2Api's 12 doesn't exist here.) Handles are 1, 2, 3… never reused; callbacks are per handle.
+- It exports Rane's names and no others: the 26 C functions and five C++ functions of Rane's Sl3Api 2.0.1f2's API
+  (`tools/api-exports/Sl3Api.txt`, from `nm -gU` of its x86_64 slice). `make api` checks each slice against that list
+  (`tools/check-api-exports.sh`, shared with the other Apis).
 - Serato 2.5.5 imports seven: `sl3_open` (once, when it sees the box on USB; it never calls `sl3_close`),
   `sl3_close`, `sl3_driver_timer` (its genuine-hardware check: an 8-byte `0x37` challenge, compared with its
   own computation; it ignores the return code and doesn't retry), `sl3_get_usb_port_status` (it reads only the

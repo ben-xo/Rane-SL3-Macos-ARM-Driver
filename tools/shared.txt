@@ -99,6 +99,7 @@ plugin/engine/models.inc.m                         whole    33b890ae40ff409488b1
 tools/test-faults.inc.m                            whole    8bb74884bb870c4601b644e3b3ff51e2 all
 tools/test-reports.inc.m                           whole    96686df4513377e2d5cbaa28610e3f32 all
 tools/RaneApiCore.inc.m                            whole    28b3efa7fcdae47a1d73f12bad4a229f all
+tools/check-api-exports.sh                         whole    8a5f07fb074252fec915189c6a63a4e7 all
 tools/controlpanel/build-app.sh                    body     8c63f63e346927acb8d5c8f06999780f all
 
 # The shared bodies, and the names each one's device block sets.
