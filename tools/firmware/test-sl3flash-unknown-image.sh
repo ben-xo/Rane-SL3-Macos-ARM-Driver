@@ -45,7 +45,7 @@ head -c 16384 /dev/zero > "$T/eeprom"; : > "$T/wrote"
 
 # The crafted copy: one payload byte past the EEPROM identity flipped, the header's CRC-32 recomputed.
 mkdir "$T/fw"
-python3 -I - "$SRC/sl3_final_firmware.bin" "$T/fw/sl3_final_firmware.bin" > "$T/craft.out" 2>&1 <<'EOF'
+if python3 -I - "$SRC/sl3_final_firmware.bin" "$T/fw/sl3_final_firmware.bin" > "$T/craft.out" 2>&1 <<'EOF'
 import hashlib, struct, sys, zlib
 RANE_HDR = 0x40
 data = bytearray(open(sys.argv[1], "rb").read())
@@ -58,7 +58,7 @@ data[0x3C:0x40] = struct.pack(">I", zlib.crc32(bytes(data[RANE_HDR:])) & 0xFFFFF
 open(sys.argv[2], "wb").write(data)
 print("crafted sha256 " + hashlib.sha256(data).hexdigest())
 EOF
-if [ $? = 0 ]; then
+then
     pass "a copy of Rane's image with one byte changed and its CRC recomputed ($(grep crafted "$T/craft.out" | cut -c16-31)…)"
 else
     fail "couldn't make the crafted copy: $(tail -1 "$T/craft.out")"
@@ -83,4 +83,4 @@ if [ -f "$T/fw/sl3_final_firmware.bin" ]; then
     fi
 fi
 
-[ $fails = 0 ] && echo "test-sl3flash-unknown-image: PASS" || { echo "test-sl3flash-unknown-image: FAIL ($fails)"; exit 1; }
+if [ $fails = 0 ]; then echo "test-sl3flash-unknown-image: PASS"; else echo "test-sl3flash-unknown-image: FAIL ($fails)"; exit 1; fi
