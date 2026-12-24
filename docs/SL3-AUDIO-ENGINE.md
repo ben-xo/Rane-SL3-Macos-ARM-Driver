@@ -526,7 +526,10 @@ after a box with no firmware, as the SL 3's bcdDevice doesn't tell it), or that 
   closes and when its boot mode changes (`prop_notify`, after every store of those).
 - `prop_notify` tells the HAL from a queue of its own, as the places these change often hold `g_mutex` inside a HAL
   call and the `sl3s` getter takes it; changes made before it is told share one call; and only while the HAL has the
-  device listed (before then, and while it is out of the list, a client finds the change when the list changes).
+  device listed (before then, and while it is out of the list, a client finds the change when the list changes). A
+  driver whose device has a settings property that clients read, written apart from the status, tells of it the same way
+  (`PROP_SETTINGS`, `PROP_NOTIFY_SETTINGS`): the SL 3 has none. `sl3i`'s value in use is in the status, and `sl3d` is
+  only written, by Sl3Api.
 - **`sl3i`:** the input safety offset setting, in microseconds. Writing it is refused while a stream runs.
 - **`sl3m`:** level meters per client process: the peak of each of the 6 inputs as captured and 6 outputs as
   sent (after the volume) since that client's last read.
