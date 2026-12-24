@@ -28,11 +28,11 @@ echo "test-sl3flash-unknown-image: its output is kept in ${LOG#"$ROOT"/}"
 exec > >(tee "$LOG") 2>&1
 SRC=${1:-/Library/Audio/Plug-Ins/HAL/SL3Device.firmware}
 
-# Never with a Rane USB device attached (review lens 40), and not when that can't be told.
-. "$ROOT/tools/firmware/rane-attached.sh"
-no_rane_attached test-sl3flash-unknown-image || exit 1
-
-[ -f "$SRC/sl3_final_firmware.bin" ] || { echo "no sl3_final_firmware.bin in $SRC: install Rane's images first (tools/firmware/sl3-firmware-install.sh)"; exit 2; }
+# Never with a Rane USB device attached (review lens 40), and not when that can't be told; nor without Rane's installed
+# image. Then it doesn't run, and says so where make package's last line shows it.
+. "$ROOT/tools/firmware/rane-attached.sh" || exit 1
+if ! why=$(no_rane_attached "test-sl3flash-unknown-image" 2>&1); then why=${why#test-sl3flash-unknown-image: }; not_run_here flashimagetest "${why%%: not running*}"; exit 0; fi
+[ -f "$SRC/sl3_final_firmware.bin" ] || { not_run_here flashimagetest "no sl3_final_firmware.bin in $SRC (tools/firmware/sl3-firmware-install.sh installs Rane's images)"; exit 0; }
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 fails=0

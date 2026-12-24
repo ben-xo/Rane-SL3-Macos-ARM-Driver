@@ -19,7 +19,9 @@ if [ "${1:-}" != --build ]; then
     echo "test-sl3flash-standin: its output is kept in ${LOG#"$ROOT"/}"
     exec > >(tee "$LOG") 2>&1
 fi
-. "$ROOT/tools/firmware/rane-attached.sh" && no_rane_attached "test-sl3flash-standin" || exit 1
+# With a Rane device attached (or the USB tree unread) it doesn't run, and says so where make package's last line shows it.
+. "$ROOT/tools/firmware/rane-attached.sh" || exit 1
+if ! why=$(no_rane_attached "test-sl3flash-standin" 2>&1); then why=${why#test-sl3flash-standin: }; not_run_here flashstandintest "${why%%: not running*}"; exit 0; fi
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 fails=0

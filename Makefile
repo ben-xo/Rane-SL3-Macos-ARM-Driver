@@ -127,13 +127,14 @@ dumpargstest:
 
 # flashimagetest: sl3flash refuses an image that isn't Rane's known build, with a copy of the installed image
 # changed here (tools/firmware/test-sl3flash-unknown-image.sh), on a build whose box is a stand-in. It runs
-# --update, so only with no Rane device attached: the lens-40 guard stops it otherwise.
+# --update, so it isn't run while a Rane device is attached, nor without Rane's installed image, and says so. In
+# hosttests.
 flashimagetest:
 	tools/firmware/test-sl3flash-unknown-image.sh
 
 # flashstandintest: every way out of sl3flash, its last line and what it would send, on a build whose box is a
-# stand-in. It runs the writing paths, so it refuses while a Rane device is attached
-# (tools/firmware/test-sl3flash-standin.sh).
+# stand-in. It runs the writing paths, so it isn't run while a Rane device is attached, and says so
+# (tools/firmware/test-sl3flash-standin.sh). In hosttests.
 flashstandintest:
 	tools/firmware/test-sl3flash-standin.sh
 
@@ -190,8 +191,13 @@ controlpanel:
 # end-user scripts' messages, the instructions in both languages). Installs nothing.
 # hosttests: every test that needs no box and is safe with one attached (the driver's code on stand-ins, the panels, the kit, the
 # flasher's arguments), each ending PASS or FAIL. make package runs them first, so no package is built from a tree that fails one.
-# (flashstandintest and flashimagetest aren't among them: they refuse while a Rane device is attached.)
-hosttests: mixtest flashargstest dumpargstest kittest reporttest faulttest apicoretest paneltest controlpaneltest pitest uidtest lifecycletest
+# flashstandintest and flashimagetest refuse while a Rane device is attached (flashimagetest, too, without Rane's installed
+# image): then each says so, and check-package's last line names it ("PASS (not run: ...)"), from
+# build/hosttests-not-run.txt, which hosttests empties first.
+hosttests: hosttests-begin flashstandintest flashimagetest mixtest flashargstest dumpargstest kittest reporttest faulttest apicoretest paneltest controlpaneltest pitest uidtest lifecycletest
+
+hosttests-begin:
+	@rm -f build/hosttests-not-run.txt
 
 # apicoretest: Sl3Api on the shared Api core (tools/RaneApiCore.inc.m), against a stand-in driver and box: handles, the
 # port status at connect with neither 0x45 nor 0x13, reports to each handle, the box going and coming back
@@ -254,4 +260,4 @@ clean:
 	rm -f SL3Device Sl3Api sl3panel sl3apitest sl3dump sl3flash
 	rm -rf tools/latency/bin "SL 3 Control Panel.app" build
 
-.PHONY: analyze lifecycletest uidtest pitest apicoretest dumpargstest hosttests all plugin check-kernel-buffers check-txlists macos-calls install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together lifecycle clean mixtest reporttest faulttest paneltest controlpaneltest kittest
+.PHONY: hosttests-begin analyze lifecycletest uidtest pitest apicoretest dumpargstest hosttests all plugin check-kernel-buffers check-txlists macos-calls install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together lifecycle clean mixtest reporttest faulttest paneltest controlpaneltest kittest
