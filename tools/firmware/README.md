@@ -72,7 +72,7 @@ The protocol is in `docs/SL3-COMMANDS.md` ("Firmware storage and update", and th
 the box back answering 2.50; `sl3dump --verify` then matched Rane's image, and the phono sensitivities
 were kept. Keep a SOIC-8 clip and a programmer at hand: a box that no longer enumerates at all can only be
 recovered by writing the EEPROM chip directly (from `eeprom-image-sl3.bin`, or from the backup `sl3flash`
-saved).
+saved): **`RECOVERY.md`**, not yet tried on an SL 3; tools: `extract-sl3-firmware.py`, `pi/pi-eeprom.py`.
 
 ## Usage
 
@@ -98,6 +98,10 @@ through the same driver channel.
   CRC-32 and the SHA-256 of the known build. Produces the final image and the bootstrap (for
   `sl3flash`) and `eeprom-image-sl3.bin` (for `sl3dump --verify`, or the chip).
 - `sl3flash.m` — the over-USB flasher.
+- `RECOVERY.md` — writing the EEPROM chip directly, with a SOIC-8 clip and a Raspberry Pi, for a box that no longer
+  enumerates.
+- `pi/pi-eeprom.py` — safety-gated read / write / verify of the EEPROM from a Pi; `pi/test-pi-eeprom.py` checks
+  its guards against a simulated chip (`make pitest`).
 - `sl3-firmware-install.sh` — install firmware images next to the HAL driver for `sl3flash`.
 - `test-sl3flash-args.sh` — `sl3flash`'s argument rules, on a build that stops after parsing them, so it
   reads no image and touches no device (`make flashargstest`).

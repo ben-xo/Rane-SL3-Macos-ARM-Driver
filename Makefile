@@ -77,6 +77,11 @@ flashargstest:
 	tools/firmware/test-sl3flash-args.sh
 	tools/firmware/test-rane-attached.sh
 
+# pitest: the EEPROM recovery's Pi script (tools/firmware/pi/pi-eeprom.py): read, verify, write and its refusals, against
+# a simulated 24-series chip: no Pi, no box (tools/firmware/pi/test-pi-eeprom.py)
+pitest:
+	python3 tools/firmware/pi/test-pi-eeprom.py
+
 # dumpargstest: sl3dump's argument rules, --help and --version, on a build that stops after parsing them: looks for no
 # device (tools/test-sl3dump-args.sh)
 dumpargstest:
@@ -148,7 +153,7 @@ controlpanel:
 # hosttests: every test that needs no box and is safe with one attached (the driver's code on stand-ins, the panels, the kit, the
 # flasher's arguments), each ending PASS or FAIL. make package runs them first, so no package is built from a tree that fails one.
 # (flashstandintest and flashimagetest aren't among them: they refuse while a Rane device is attached.)
-hosttests: mixtest flashargstest dumpargstest kittest reporttest faulttest apicoretest paneltest controlpaneltest
+hosttests: mixtest flashargstest dumpargstest kittest reporttest faulttest apicoretest paneltest controlpaneltest pitest
 
 # apicoretest: Sl3Api on the shared Api core (tools/RaneApiCore.inc.m), against a stand-in driver and box: handles, the
 # port status at connect with neither 0x45 nor 0x13, reports to each handle, the box going and coming back
@@ -211,4 +216,4 @@ clean:
 	rm -f SL3Device Sl3Api sl3panel sl3apitest sl3dump sl3flash
 	rm -rf tools/latency/bin "SL 3 Control Panel.app" build
 
-.PHONY: apicoretest dumpargstest hosttests all plugin check-kernel-buffers check-txlists macos-calls install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together lifecycle clean mixtest reporttest faulttest paneltest controlpaneltest kittest
+.PHONY: pitest apicoretest dumpargstest hosttests all plugin check-kernel-buffers check-txlists macos-calls install api panel dump flash flashargstest flashimagetest flashstandintest controlpanel package apitest latency hwtest validate validate-together lifecycle clean mixtest reporttest faulttest paneltest controlpaneltest kittest

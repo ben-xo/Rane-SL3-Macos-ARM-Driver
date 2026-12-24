@@ -5,6 +5,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 ## [Unreleased]
 
 ### Added
+- An EEPROM recovery guide, `tools/firmware/RECOVERY.md`, and its Raspberry Pi script, `tools/firmware/pi/pi-eeprom.py`, shared with the SL 2 driver: writing the boot EEPROM directly with a SOIC-8 clip, for an SL 3 that no longer enumerates; it writes and verifies only the firmware image's bytes, so the phono sensitivities are kept. Not yet tried on an SL 3: the chip's part is inferred from the size the firmware reads.
 - `sl3flash` and `sl3dump` answer `--help` (what they do, each option and the exit statuses) and `--version`, without looking for a box; `sl3dump` refuses an option it doesn't know instead of taking it for the file name.
 
 ### Changed
