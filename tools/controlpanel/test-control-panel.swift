@@ -199,17 +199,21 @@ enum ControlPanelTest {
         m.setThru(deck: 1, on: false); wait(0.3); check("a deck switched: what it says", m.notice ?? "nothing", "nothing")
         check("and it switched", "\(Standin.source)", "[0, 1, 0]")
         // Another model of the driver attached, with more channels, then the first again, the window laid out each time:
-        // the meters sized for the model shown (a meter past the end of its levels traps).
-        Boxes.all = [boxModels[0], biggerModel()]
-        let window = NSHostingView(rootView: PanelView(model: m))
-        func swapTo(_ i: Int) -> String {
-            Standin.model = i; Standin.deviceID += 1; wait(0.8)
-            window.frame = NSRect(origin: .zero, size: window.fittingSize); window.layoutSubtreeIfNeeded()
-            return "\(thisBox.name), \(m.meters.levels.count) levels"
+        // the meters sized for the model shown (a meter past the end of its levels traps). The window goes at the end of
+        // the pool: kept (as an autoreleased object is, until this function returns), it would draw every meter again in
+        // the checks after, and the meters' CPU check would count both windows.
+        autoreleasepool {
+            Boxes.all = [boxModels[0], biggerModel()]
+            let window = NSHostingView(rootView: PanelView(model: m))
+            @MainActor func swapTo(_ i: Int) -> String {
+                Standin.model = i; Standin.deviceID += 1; wait(0.8)
+                window.frame = NSRect(origin: .zero, size: window.fittingSize); window.layoutSubtreeIfNeeded()
+                return "\(thisBox.name), \(m.meters.levels.count) levels"
+            }
+            check("a bigger model attached", swapTo(1), "\(Boxes.all[1].name), \(Boxes.all[1].meterChannels) levels")
+            check("  then the first again", swapTo(0), "\(Boxes.all[0].name), \(Boxes.all[0].meterChannels) levels")
+            Boxes.all = boxModels
         }
-        check("a bigger model attached", swapTo(1), "\(Boxes.all[1].name), \(Boxes.all[1].meterChannels) levels")
-        check("  then the first again", swapTo(0), "\(Boxes.all[0].name), \(Boxes.all[0].meterChannels) levels")
-        Boxes.all = boxModels
         Standin.answers = false
         for (deck, name) in ["Aux (1/2)", "Left Deck (3/4)", "Right Deck (5/6)"].enumerated() {
             m.setThru(deck: deck, on: true); check("deck \(deck) not switched", m.notice ?? "nothing", "\(name) wasn't switched: the SL 3 didn't take the command.")
@@ -387,13 +391,14 @@ enum ControlPanelTest {
         print("driver path \(b.driverBundlePath)")
         print("plugin bundle \(b.pluginBundleID)")
     }
-    /// A stand-in second model of the driver: the first's row with 8 channels each way, as four pairs, and its own UID.
+    /// A stand-in second model of the driver: the first's row with twice its channels each way, in pairs, and its own UID.
     static func biggerModel() -> BoxModel {
         var row = rane_model_at(0).pointee
-        let names = (0..<8).map { c in "Pair \(c / 2 + 1) In \(c % 2 == 0 ? "L" : "R")" }
+        let count = 2 * Int(max(row.nch_in, row.nch_out))
+        let names = (0..<count).map { c in "Pair \(c / 2 + 1) In \(c % 2 == 0 ? "L" : "R")" }
         let list = UnsafeMutablePointer<UnsafePointer<CChar>?>.allocate(capacity: names.count)
         for (i, n) in names.enumerated() { list[i] = UnsafePointer(strdup(n)) }
-        row.nch_in = 8; row.nch_out = 8; row.in_names = UnsafePointer(list); row.out_names = UnsafePointer(list)
+        row.nch_in = UInt8(count); row.nch_out = UInt8(count); row.in_names = UnsafePointer(list); row.out_names = UnsafePointer(list)
         row.title = UnsafePointer(strdup("SL Big")); row.uid = UnsafePointer(strdup("big"))
         let b = thisBox
         return BoxModel(row, family: b.family, driverID: String(cString: kDriverID), pluginBundleID: b.pluginBundleID,
