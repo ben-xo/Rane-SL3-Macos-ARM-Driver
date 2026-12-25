@@ -18,6 +18,8 @@
 #define kSL3PropMeters       'sl3m'   /* CFDataRef (12 Float32: peak level of inputs 1-6, then outputs 1-6) */
 #define kSL3PropAppDecks     'sl3d'   /* CFNumberRef: set by Sl3Api inside Serato, which expects its decks back (app_decks); reads 1 from then until they go on thru */
 #define kSL3PropInSafety     'sl3i'   /* CFNumberRef (int): the input safety offset setting in us; set with nothing streaming */
+#define kSL3PropSettings     'sl3c'   /* CFDataRef: read, each deck's phono sensitivity step (0-15: 2.5 + 0.5 n mV), as the driver last
+                                         read the box's control bytes; written, [deck, step]: that deck's set. Announced when one changes */
 #define kSL3PropThru         'sl3t'   /* CFDataRef: read, each deck's thru (1 = analogue thru, 0 = USB audio), as the status has it;
                                          written, [deck, 1 or 0]: that deck set by hand. Announced when a deck changes */
 

@@ -125,6 +125,9 @@ enum {
 };
 #define SL3_NDECKS           SL3_THRU_PAIRS
 #define SL3_CTL_SOURCE_AT(d) (SL3_CTL_BLOCK + (d) * SL3_CTL_BLOCK_LEN + SL3_CTL_SOURCE)   /* 8, 14, 20 */
+#define SL3_CTL_SENS_AT(d)   (SL3_CTL_BLOCK + (d) * SL3_CTL_BLOCK_LEN + SL3_CTL_SENSITIVITY)   /* 3, 9, 15 */
+_Static_assert(SL3_CTL_SENS_AT(0) == 3 && SL3_CTL_SENS_AT(1) == 9 && SL3_CTL_SENS_AT(2) == 15, "the sensitivities are bytes 3, 9 and 15");
+#define SL3_SENS_MAX         15     /* the highest sensitivity step, 10 mV; the firmware skips a higher one without a word */
 #define SL3_BOOTSTRAP_VERSION 0x0219 /* 0x01's reply from Rane's RAM-loaded EEPROM writer (2.25): no audio */
 #define SL3_BOOTSTRAP_STAMP 0x4AD8F353u   /* and the build stamp beside it (docs/SL3-COMMANDS.md, the 0x01 row) */
 
@@ -469,7 +472,7 @@ static io_iterator_t g_added_iter = 0;
 static io_iterator_t g_removed_iter = 0;
 
 /* Telling the HAL that the report queue or the status changed (engine/usb-close.inc.m), from here and the engine files. */
-enum { PROP_NOTIFY_QUEUE = 1, PROP_NOTIFY_STATUS = 2, PROP_NOTIFY_THRU = 8 };
+enum { PROP_NOTIFY_QUEUE = 1, PROP_NOTIFY_STATUS = 2, PROP_NOTIFY_SETTINGS = 4, PROP_NOTIFY_THRU = 8 };
 static void prop_notify(uint32_t what);
 
 /* Reports for clients ('sl3q'): the box's unsolicited reports and the driver's own events, kept in
@@ -506,12 +509,27 @@ static uint64_t *unsol_cursor(pid_t pid) {
 static void deck_reported(int d, bool thru);   /* engine/deck.inc.m, below */
 static bool port_report(const uint8_t *b);    /* engine/hw-status.inc.m, below */
 
-/* What a report or reply says about the box's state, into the status packet. */
+/* Each deck's phono sensitivity step as the driver last read it (the settings property, 'sl3c'), and whether it has read
+   them on this connection: under ST_LOCK. The box keeps them in its EEPROM, and no report carries them, so the driver reads
+   them with every 0x32 of its own: at the open, in the settle check, and after any 0x33 that covers them. */
+static uint8_t g_sens[SL3_NDECKS];
+static bool g_sens_known;
+
+/* What the driver's own read of the control bytes (0x32) says about the box's state: the switches and the power input into
+   the status packet, the decks through deck_reported, and the sensitivities, announced (PROP_NOTIFY_SETTINGS) when one
+   changes or they first become known on this connection. The one place they are noted. */
 static void note_controls(const uint8_t c[SL3_CONTROLS_LEN]) {
     ST_LOCK();
     for (int d = 0; d < SL3_NDECKS; d++) g_st.phono[d] = c[SL3_CTL_LINE_PHONO + d] ? 1 : 0;
     g_st.ext_power = c[SL3_CTL_EXT_POWER] ? 2 : 1;   /* byte 21: 1 = the power supply is plugged in */
+    bool sens_changed = !g_sens_known;
+    for (int d = 0; d < SL3_NDECKS; d++) {
+        if (g_sens[d] != c[SL3_CTL_SENS_AT(d)]) sens_changed = true;
+        g_sens[d] = c[SL3_CTL_SENS_AT(d)];
+    }
+    g_sens_known = true;
     ST_UNLOCK();
+    if (sens_changed) prop_notify(PROP_NOTIFY_SETTINGS);
     for (int d = 0; d < SL3_NDECKS; d++) deck_reported(d, !c[SL3_CTL_SOURCE_AT(d)]);
 }
 
@@ -1833,7 +1851,9 @@ static bool usb_open_hid_do(bool idle_routing, bool *routed) {
     g_hbuf_out = out;
     pthread_mutex_unlock(&g_hout_mtx);
     memset(g_unknown_reports, 0, sizeof g_unknown_reports);   /* no read is queued on the new pipe yet */
-    ST_LOCK(); g_st.ext_power = 0; ST_UNLOCK();   /* not known on this connection until the box says */
+    /* Not known on this connection until the box says: its power supply, and its sensitivities (forgotten here, not at
+       the close, so a close tells clients nothing: a replug or a fault's reopen reads them again). */
+    ST_LOCK(); g_st.ext_power = 0; g_sens_known = false; ST_UNLOCK();
     hid_read();
     /* The version first: Rane's firmware loader enumerates exactly like the running firmware
        (docs/SL3-COMMANDS.md, "Firmware storage and update"), so only its 0x01 reply tells them apart, and
@@ -2186,6 +2206,7 @@ static void usb_stop_streaming(bool box_attached) {
    drivers, under the names it uses for the properties it tells the HAL about. */
 #define PROP_UNSOL_QUEUE kSL3PropUnsolQueue
 #define PROP_STATUS      kSL3PropStatus
+#define PROP_SETTINGS    kSL3PropSettings
 #define PROP_THRU        kSL3PropThru
 #include "engine/usb-close.inc.m"
 
@@ -2232,6 +2253,46 @@ _Static_assert(DECK_REPORT_ALL == SL3_REPORT_THRU, "DECK_REPORT_ALL is the 0x39 
 #define DECK_REPORT_AT       5
 #define APP_THRU_STORAGE_KEY CFSTR("decks as serato left them")   /* bit 0: the Aux on thru, bit 1: the left deck, bit 2: the right */
 #include "engine/deck.inc.m"
+
+/* Whether a 0x33 [first, count, values] covers a deck's sensitivity (bytes 3, 9, 15), after which the driver reads the
+   control bytes again (box_read_state) to note what the box took: a client's through 'sl3h', or the settings property's. */
+static bool covers_sens(const uint8_t *req) {
+    if (req[0] != SL3_CMD_SET_CONTROLS) return false;
+    for (int d = 0; d < SL3_NDECKS; d++)
+        if (req[5] <= SL3_CTL_SENS_AT(d) && SL3_CTL_SENS_AT(d) < req[5] + req[6]) return true;
+    return false;
+}
+
+/* The settings property (PROP_SETTINGS, 'sl3c'): each deck's phono sensitivity step. Read: SL3_NDECKS bytes, 0-15, as the
+   driver last read them (note_controls), while the box is connected, its firmware runs and they are known on this
+   connection. Written: [deck, step], one 0x33 to that deck's byte, then the control bytes read again, which notes and
+   announces what the box took. The box keeps it in its EEPROM (the firmware writes it there only when it changes). */
+static OSStatus settings_prop_get(CFDataRef *out) {
+    uint8_t v[SL3_NDECKS];
+    bool known;
+    ST_LOCK();
+    known = g_sens_known && atomic_load(&g_hw_connected) && !atomic_load(&g_loader_open);
+    memcpy(v, g_sens, sizeof v);
+    ST_UNLOCK();
+    if (!known) return kAudioHardwareNotRunningError;
+    *out = CFDataCreate(kCFAllocatorDefault, v, SL3_NDECKS);
+    return 0;
+}
+static OSStatus settings_prop_set(CFDataRef cd) {
+    if (!cd || CFGetTypeID(cd) != CFDataGetTypeID() || CFDataGetLength(cd) != 2) return kAudioHardwareBadPropertySizeError;
+    const UInt8 *b = CFDataGetBytePtr(cd);
+    if (b[0] >= SL3_NDECKS || b[1] > SL3_SENS_MAX) return kAudioHardwareIllegalOperationError;
+    pthread_mutex_lock(&g_mutex);
+    OSStatus st = kAudioHardwareNotRunningError;
+    if (atomic_load(&g_box_present) && usb_ensure_hid() && !atomic_load(&g_loader_open)) {
+        const uint8_t pl[3] = { (uint8_t)SL3_CTL_SENS_AT(b[0]), 1, b[1] };
+        st = hid_cmd(SL3_CMD_SET_CONTROLS, pl, sizeof pl, NULL, NULL) ? 0 : kAudioHardwareUnspecifiedError;
+        if (!st) box_read_state();
+        else LOG("The box didn't take the %{public}s deck's phono sensitivity", kDeckNames[b[0]]);
+    }
+    pthread_mutex_unlock(&g_mutex);
+    return st;
+}
 
 
 
@@ -2351,6 +2412,7 @@ static const AudioServerPlugInCustomPropertyInfo kCustomProps[] = {
     { kSL3PropAppDecks,   kAudioServerPlugInCustomPropertyDataTypeCFPropertyList, kAudioServerPlugInCustomPropertyDataTypeNone },
     { kSL3PropInSafety,   kAudioServerPlugInCustomPropertyDataTypeCFPropertyList, kAudioServerPlugInCustomPropertyDataTypeNone },
     { kSL3PropThru,       kAudioServerPlugInCustomPropertyDataTypeCFPropertyList, kAudioServerPlugInCustomPropertyDataTypeNone },
+    { kSL3PropSettings,   kAudioServerPlugInCustomPropertyDataTypeCFPropertyList, kAudioServerPlugInCustomPropertyDataTypeNone },
 };
 #define CUSTOM_PROPS_N (sizeof kCustomProps / sizeof *kCustomProps)
 
@@ -2411,6 +2473,7 @@ static Boolean SL3_HasProperty(AudioServerPlugInDriverRef d, AudioObjectID oid, 
             case kSL3PropAppDecks:
             case kSL3PropInSafety:
             case kSL3PropThru:
+            case kSL3PropSettings:
             case kAudioObjectPropertyCustomPropertyInfoList:
                 return true;
         }
@@ -2447,7 +2510,7 @@ static OSStatus SL3_IsPropertySettable(AudioServerPlugInDriverRef d, AudioObject
     *outSettable = false;
     if (oid == kObjDevice && (addr->mSelector == kAudioDevicePropertyNominalSampleRate || addr->mSelector == kSL3PropHIDCommand ||
                               addr->mSelector == kSL3PropAppDecks || addr->mSelector == kSL3PropInSafety ||
-                              addr->mSelector == kSL3PropThru)) {
+                              addr->mSelector == kSL3PropThru || addr->mSelector == kSL3PropSettings)) {
         *outSettable = true;
     } else if ((oid == kObjStreamIn || oid == kObjStreamOut) &&
                (addr->mSelector == kAudioStreamPropertyVirtualFormat || addr->mSelector == kAudioStreamPropertyPhysicalFormat)) {
@@ -2566,7 +2629,8 @@ static OSStatus SL3_GetPropertyDataSize(AudioServerPlugInDriverRef d, AudioObjec
             case kSL3PropStatus:
             case kSL3PropUnsolQueue:
             case kSL3PropMeters:
-            case kSL3PropThru: *outSize = sizeof(CFDataRef); return 0;
+            case kSL3PropThru:
+            case kSL3PropSettings: *outSize = sizeof(CFDataRef); return 0;
             case kSL3PropAppDecks:
             case kSL3PropInSafety: *outSize = sizeof(CFNumberRef); return 0;
             case kAudioObjectPropertyCustomPropertyInfoList: *outSize = sizeof kCustomProps; return 0;
@@ -2788,6 +2852,12 @@ static OSStatus get_property_data(AudioServerPlugInDriverRef d, AudioObjectID oi
                 if (!st) *outSize = sizeof(CFDataRef);
                 return st;
             }
+            case kSL3PropSettings: {
+                /* Each deck's phono sensitivity step, as the driver last read it. */
+                OSStatus st = settings_prop_get((CFDataRef*)outData);
+                if (!st) *outSize = sizeof(CFDataRef);
+                return st;
+            }
             case kSL3PropInSafety: {
                 /* The input safety offset setting, in us (the status says what the HAL is using). */
                 int us = in_safety_setting();
@@ -3002,6 +3072,11 @@ static OSStatus SL3_SetPropertyData(AudioServerPlugInDriverRef d, AudioObjectID 
         if (inSize != sizeof(CFDataRef) || !inData) return kAudioHardwareBadPropertySizeError;
         return thru_prop_set(*(CFDataRef*)inData);
     }
+    /* 'sl3c': a deck's phono sensitivity, [deck, step 0-15]. */
+    if (oid == kObjDevice && addr->mSelector == kSL3PropSettings) {
+        if (inSize != sizeof(CFDataRef) || !inData) return kAudioHardwareBadPropertySizeError;
+        return settings_prop_set(*(CFDataRef*)inData);
+    }
     /* 'sl3d': Serato asks for its decks back. The value says nothing more. */
     if (oid == kObjDevice && addr->mSelector == kSL3PropAppDecks) {
         if (inSize != sizeof(CFNumberRef) || !inData) return kAudioHardwareBadPropertySizeError;
@@ -3044,7 +3119,10 @@ static OSStatus SL3_SetPropertyData(AudioServerPlugInDriverRef d, AudioObjectID 
             } else {
                 pthread_mutex_lock(&g_mutex);
                 answered = usb_ensure_hid() && hid_cmd(req[0], req + 5, HID_MAX_ARGS, reply, req + 1);
-                if (answered) deck_catch(req);   /* a client's deck: the settle check keeps it */
+                if (answered) {
+                    deck_catch(req);                         /* a client's deck: the settle check keeps it */
+                    if (covers_sens(req)) box_read_state();   /* a client's sensitivity: noted and announced */
+                }
                 pthread_mutex_unlock(&g_mutex);
                 if (reply_refused(reply)) answered = true;   /* the client sees the refusal */
             }

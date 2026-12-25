@@ -503,7 +503,7 @@ after a box with no firmware, as the SL 3's bcdDevice doesn't tell it), or that 
   flags. The `sl3s` status carries them per deck, in the box's order Aux, Left, Right.
 - **Unplugging while streaming**, and **StartIO failing without a box**: as on the SL 2.
 
-### 7. The HID path for clients (`sl3h`, `sl3s`, `sl3q`, `sl3m`, `sl3i`, `sl3d`, `sl3t`)
+### 7. The HID path for clients (`sl3h`, `sl3s`, `sl3q`, `sl3m`, `sl3i`, `sl3d`, `sl3t`, `sl3c`)
 
 - **`sl3h`:** writing a 64-byte command sends it to the box and keeps the reply for the calling process; the
   next read returns it once, and a read never sends anything. The driver tags each request with its own
@@ -528,7 +528,7 @@ after a box with no firmware, as the SL 3's bcdDevice doesn't tell it), or that 
   call and the `sl3s` getter takes it; changes made before it is told share one call; and only while the HAL has the
   device listed (before then, and while it is out of the list, a client finds the change when the list changes). A
   driver whose device has a settings property that clients read, written apart from the status, tells of it the same way
-  (`PROP_SETTINGS`, `PROP_NOTIFY_SETTINGS`): the SL 3 has none. A deck's thru changing is told the same way
+  (`PROP_SETTINGS`, `PROP_NOTIFY_SETTINGS`): the SL 3's is `sl3c`, its phono sensitivities. A deck's thru changing is told the same way
   (`PROP_THRU`, `PROP_NOTIFY_THRU`), for `sl3t`. `sl3i`'s value in use is in the status, and `sl3d` is only written, by
   Sl3Api.
 - **`sl3i`:** the input safety offset setting, in microseconds. Writing it is refused while a stream runs.
@@ -546,6 +546,18 @@ after a box with no firmware, as the SL 3's bcdDevice doesn't tell it), or that 
   of range (illegal), not taken (unspecified). The SL 3 Control Panel switches a deck through it, and listens to it so
   its switches follow a change made elsewhere at once; it reads the decks from the status. Serato and `sl3panel` send
   their own commands over `sl3h`, as with Rane's driver.
+- **`sl3c`:** the phono sensitivities, the settings the SL 3 keeps itself, in its EEPROM (control bytes 3, 9 and 15;
+  step n is 2.5 + 0.5·n mV). No report carries them, so the driver takes them from each `0x32` of its own
+  (`note_controls`, the one place they are noted): at the open, in the settle check, and after any `0x33` that covers
+  bytes 3, 9 or 15 and that the box took, a client's over `sl3h` (`covers_sens`) or one written through `sl3c`. Reading
+  it gives one byte a deck, 0 to 15, while the box is connected, its firmware runs and they are known on this
+  connection; the driver forgets them at the open (not at the close, so a close announces nothing), and a box that
+  doesn't answer the open's `0x32` leaves them unknown. Writing [deck, step] sends one `0x33` to that deck's byte, then
+  reads the control bytes again. The driver tells the HAL when one changes, or when they first become known on a
+  connection. Refusals: no box or Rane's loader open (not running; a read is also refused while they aren't known), a
+  value not 2 bytes (bad size), a deck or step out of range (illegal), not taken (unspecified). The firmware writes
+  bytes 3, 9 and 15 to its EEPROM after any `0x33` where they differ from what it holds, the driver's own deck writes
+  included: so a box whose EEPROM holds a step over 15 (which the firmware reads as 5) has 5 written there once.
 - **No heartbeat.** The driver doesn't send `0x37`. The OpenSL3 driver sent one every 100 ms, believing the
   box plays USB audio only while it gets one; the firmware has no watchdog or timer that could act on it,
   Rane's kext never sends it, and the same belief proved false on the SL 2. `make hwtest`'s glitch test runs

@@ -5,6 +5,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 ## [Unreleased]
 
 ### Added
+- The driver's settings property (`sl3c`): each deck's phono sensitivity, as the driver reads it from the SL 3, set through it a deck at a time, and each change announced, a client's through `sl3h` included, so a client listening to it sees a change at once.
 - The driver's thru property (`sl3t`): a deck set through it as by hand, and each change of a deck's thru announced, so a client listening to it sees a change at once.
 - An EEPROM recovery guide, `tools/firmware/RECOVERY.md`, and its Raspberry Pi script, `tools/firmware/pi/pi-eeprom.py`, shared with the SL 2 driver: writing the boot EEPROM directly with a SOIC-8 clip, for an SL 3 that no longer enumerates; it writes and verifies only the firmware image's bytes, so the phono sensitivities are kept. Not yet tried on an SL 3: the chip's part is inferred from the size the firmware reads.
 - `sl3flash` and `sl3dump` answer `--help` (what they do, each option and the exit statuses) and `--version`, without looking for a box; `sl3dump` refuses an option it doesn't know instead of taking it for the file name.
