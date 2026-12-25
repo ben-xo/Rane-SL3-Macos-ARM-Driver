@@ -9,6 +9,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 - The driver's thru property (`sl3t`): a deck set through it as by hand, and each change of a deck's thru announced, so a client listening to it sees a change at once.
 - An EEPROM recovery guide, `tools/firmware/RECOVERY.md`, and its Raspberry Pi script, `tools/firmware/pi/pi-eeprom.py`, shared with the SL 2 driver: writing the boot EEPROM directly with a SOIC-8 clip, for an SL 3 that no longer enumerates; it writes and verifies only the firmware image's bytes, so the phono sensitivities are kept. Not yet tried on an SL 3: the chip's part is inferred from the size the firmware reads.
 - `sl3flash` and `sl3dump` answer `--help` (what they do, each option and the exit statuses) and `--version`, without looking for a box; `sl3dump` refuses an option it doesn't know instead of taking it for the file name.
+- For developers: `make format` lays out the Swift, to the settings in `.swift-format`; the C and Objective-C are still laid out by hand.
 
 ### Changed
 - The test tools and the download's test kit take the SL 3's facts that its model table holds (its name, USB IDs, rates, channels, decks and switches) from `tools/facts.sh`, which `make facts` writes from the table, instead of keeping copies; the kit and the diagnostic now also recognise an SL 3 at its alternate USB ID (`0x0003`).
