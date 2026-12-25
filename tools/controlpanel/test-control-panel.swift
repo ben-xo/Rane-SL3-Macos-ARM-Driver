@@ -408,7 +408,8 @@ enum ControlPanelTest {
     }
     /// The window's content, laid out in a window that isn't shown.
     @MainActor static func laidOut(power: Bool) -> NSView {
-        Standin.plug(power: power)
+        // The box plugged in again with the supply as asked, unless it's to be drawn with no box (--picture nobox).
+        if Standin.attached { Standin.plug(power: power) }
         let model = PanelModel(); wait(0.3)
         let silent = MeterModel.meterFloorDb
         model.meters.levels = [silent, silent, -6, -9, silent, silent, silent, silent, -2, -14, silent, silent]   // a track playing on the left deck
