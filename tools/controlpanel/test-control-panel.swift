@@ -28,9 +28,6 @@ enum BoxStandin {
         p.ext_power = storedKnown ? (stored ? 2 : 1) : 0
         withUnsafeMutableBytes(of: &p.serial) { $0.copyBytes(from: Array("SL3.01.00".utf8)) }
     }
-    /// A command from the app: it sends the SL 3 none (its decks and sensitivities go through the driver's properties), and
-    /// this box's commands can write to it.
-    static func command(_ c: [UInt8]) -> [UInt8]? { fatalError("sent the box command \(c[0])") }
     /// The driver's settings property, read: each deck's sensitivity, while the box answers and the driver knows them.
     static func property(_ s: AudioObjectPropertySelector) -> [UInt8]? {
         guard s == SL3Settings.property else { return nil }
@@ -111,9 +108,11 @@ enum BoxTest {
             let m = PanelModel(); wait(0.3)
             func shown() -> String { guard case .connected(let b) = m.state else { return "no box" }; return b.own.map { "\($0)" } ?? "none" }
             check("the sensitivities read through the settings property", shown(), "[5, 5, 5]")
+            let sent = Standin.commands
             m.setSensitivity(deck: 1, step: 7)
-            check("  a set: [deck, step] written, nothing said, the new value shown",
-                  "\(BoxStandin.sets), \(m.notice ?? "nothing"), \(shown())", "[[1, 7]], nothing, [5, 7, 5]")
+            check("  a set: [deck, step] written, no command, nothing said, the new value shown",
+                  "\(BoxStandin.sets), \(Standin.commands - sent) commands, \(m.notice ?? "nothing"), \(shown())",
+                  "[[1, 7]], 0 commands, nothing, [5, 7, 5]")
             check("  the settings property heard on the device shown",
                   "\(Standin.listenedOn[SL3Settings.property].map { "\($0)" } ?? "none")", "\(Standin.deviceID)")
             BoxStandin.sens[2] = 12
