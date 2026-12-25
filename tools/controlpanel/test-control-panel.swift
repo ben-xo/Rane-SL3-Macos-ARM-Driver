@@ -1,20 +1,19 @@
 // test-control-panel.swift — the SL 3's part of controlpaneltest: its stand-in box, and its own checks (its power supply
-// row on each firmware, its own read of the phono sensitivities, a deck's output source). The checks every box shares,
-// and the stand-in driver, are in test-panel-core.swift, which test-control-panel.sh builds with this and the app's own
-// source.
+// row on each firmware, its own read of the phono sensitivities, a deck switched through the driver). The checks every
+// box shares, and the stand-in driver, are in test-panel-core.swift, which test-control-panel.sh builds with this and
+// the app's own source.
 
 import CoreAudio
 
-/// The SL 3 behind the stand-in driver: its control bytes, which the app reads (HID 0x32) for the phono sensitivities and
-/// writes (0x33) for a deck's output source; and its power supply, which firmware 2.50 reports by itself and 2.31 doesn't,
-/// so the driver's status keeps what it read as the box connected.
+/// The SL 3 behind the stand-in driver: its control bytes, which the app reads (HID 0x32) for the phono sensitivities; and
+/// its power supply, which firmware 2.50 reports by itself and 2.31 doesn't, so the driver's status keeps what it read as
+/// the box connected.
 enum BoxStandin {
     static var power = false
     static var stored = false               // the driver's copy of the box's power input, in its status
     static var storedKnown = true           // the driver has read it on this connection (0 in its status until then)
     static var panelUnanswered = false      // the box answers the driver but not the app's own 0x32
     static var asked = 0                    // reads of its control bytes it was sent
-    static var source: [UInt8] = [0, 0, 0]  // each deck's output: 1 = USB audio, 0 = thru
 
     /// Firmware 2.50 reports its supply by itself; 2.31 doesn't. (The core's firmware is the newest until a check sets it.)
     static var reportsSupply: Bool { Standin.firmware == (0, 0) || Standin.firmware >= (2, 50) }
@@ -23,17 +22,13 @@ enum BoxStandin {
     /// box answers, the driver's settle check has read it), and its serial number.
     static func status(_ p: inout RaneStatusPacket) {
         if Standin.answers { storedKnown = true }
-        p.thru = (1 - source[0], 1 - source[1], 1 - source[2], 0)
         p.ext_power = storedKnown ? (stored ? 2 : 1) : 0
         withUnsafeMutableBytes(of: &p.serial) { $0.copyBytes(from: Array("SL3.01.00".utf8)) }
     }
     /// A command from the app, and its reply: all zero where the box doesn't answer, as the driver gives then. The app
-    /// may read the control bytes and switch a deck's output, nothing else: this box's other commands can write to it.
+    /// may read the control bytes, nothing else (a deck's output goes through the driver's thru property): this box's
+    /// other commands can write to it.
     static func command(_ c: [UInt8]) -> [UInt8]? {
-        if c[0] == 0x33, c[6] == 1, [8, 14, 20].contains(c[5]), c[7] <= 1 {
-            if Standin.answers { source[Int(c[5] - 8) / 6] = c[7] }
-            return Standin.answers ? Array(c[0..<5]) + [UInt8](repeating: 0, count: 59) : [UInt8](repeating: 0, count: 64)
-        }
         guard c[0] == 0x32 else { fatalError("sent the box command \(c[0])") }
         asked += 1
         var r = [UInt8](repeating: 0, count: 64)
@@ -63,8 +58,6 @@ enum BoxStandin {
 enum BoxTest {
     /// The CPU 100 meter ticks may take: the SL 3's 12 meters take about 15 ms on an Apple silicon Mac.
     static let cpuLimitMs = 40.0
-    /// The facts' thru line, as driver-facts.m prints it: each deck's output-source control byte.
-    static var thruFact: String { "thru control bytes" + thisBox.decks.indices.map { " \(SL3Controls.source($0))" }.joined() }
 
     /// What the firmware row says: out of date (red, with the update) or the latest.
     @MainActor static func outdated(_ m: PanelModel) -> String {
@@ -107,10 +100,10 @@ enum BoxTest {
             BoxStandin.asked = 0; wait(5); check("  times the box is asked again in 5 s", "\(BoxStandin.asked)", "0")
         }
         BoxStandin.panelUnanswered = false
-        // A deck switched: nothing said, and its output-source control byte written.
+        // A deck switched: nothing said, and set through the driver's thru property (the status has it).
         BoxStandin.plug(power: false)
         let m = PanelModel(); wait(0.3)
         m.setThru(deck: 1, on: false); wait(0.3); check("a deck switched: what it says", m.notice ?? "nothing", "nothing")
-        check("and it switched", "\(BoxStandin.source)", "[0, 1, 0]")
+        check("and it switched", "\(Standin.thru.prefix(3))", "[1, 0, 1]")
     }
 }

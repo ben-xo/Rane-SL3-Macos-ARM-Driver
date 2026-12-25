@@ -12,8 +12,6 @@ enum SL3Controls {
     static let length = 22
     /// A deck's phono sensitivity, 0-15 for 2.5 + 0.5 n mV, kept in the box's EEPROM: bytes 3, 9, 15.
     static func sensitivity(_ deck: Int) -> UInt8 { UInt8(3 + 6 * deck) }
-    /// A deck's output source, 1 = USB audio, 0 = analogue thru: bytes 8, 14, 20.
-    static func source(_ deck: Int) -> UInt8 { UInt8(3 + 6 * deck + 5) }
     static let sensitivitySteps = 16
 
     /// Set one control byte. True if the box took it.
@@ -39,9 +37,7 @@ let boxModels = (0..<rane_model_count()).map { i in BoxModel(
     loaderTitle: "The SL 3's firmware isn't running", loaderText: "It passes no audio until its firmware is restored.",
     reportNotice: nil,
     // The phono sensitivities, which only the box's control bytes hold (not the driver's status).
-    readOwn: { dev in SL3Controls.sensitivities(dev) },
-    // A deck's thru is its output-source control byte (0 = thru, 1 = USB audio), not a Hidi note.
-    setThru: { dev, deck, on in SL3Controls.set(dev, SL3Controls.source(deck), on ? 0 : 1) }) }
+    readOwn: { dev in SL3Controls.sensitivities(dev) }) }
 
 extension PanelModel {
     /// Set a deck's phono sensitivity step (0-15), which the box keeps in its EEPROM, then read the control bytes back to
@@ -81,7 +77,7 @@ extension PanelView {
                 // One row per deck.
                 ForEach(thisBox.decks.indices, id: \.self) { deck in
                     GridRow {
-                        Text(thisBox.decks[deck].name)
+                        Text(thisBox.decks[deck])
                         deckInput(box, deck: deck)
                         outputPicker(box, deck: deck)
                         sensitivityPicker(box, deck: deck)
@@ -102,7 +98,7 @@ extension PanelView {
                 // One row per deck.
                 ForEach(thisBox.decks.indices, id: \.self) { deck in
                     HStack(spacing: 12) {
-                        Text(thisBox.decks[deck].name).frame(width: Self.deckGridWidths[0], alignment: .leading)
+                        Text(thisBox.decks[deck]).frame(width: Self.deckGridWidths[0], alignment: .leading)
                         deckInput(box, deck: deck).frame(width: Self.deckGridWidths[1], alignment: .leading)
                         outputPicker(box, deck: deck).frame(width: Self.deckGridWidths[2], alignment: .leading)
                         sensitivityPicker(box, deck: deck)
@@ -123,7 +119,7 @@ extension PanelView {
 
     /// A deck's output source: USB audio or thru.
     private func outputPicker(_ box: BoxState, deck: Int) -> some View {
-        Picker("\(thisBox.decks[deck].name) output", selection: Binding(get: { box.thru[deck] },
+        Picker("\(thisBox.decks[deck]) output", selection: Binding(get: { box.thru[deck] },
                                                                         set: { model.setThru(deck: deck, on: $0) })) {
             Text("USB").tag(false)
             Text("Thru").tag(true)
@@ -137,7 +133,7 @@ extension PanelView {
     @ViewBuilder
     private func sensitivityPicker(_ box: BoxState, deck: Int) -> some View {
         let step = box.own?[deck]
-        Picker("\(thisBox.decks[deck].name) phono sensitivity",
+        Picker("\(thisBox.decks[deck]) phono sensitivity",
                selection: Binding(get: { step ?? -1 }, set: { model.setSensitivity(deck: deck, step: $0) })) {
             if step == nil { Text("—").tag(-1) }
             ForEach(0..<SL3Controls.sensitivitySteps, id: \.self) { n in

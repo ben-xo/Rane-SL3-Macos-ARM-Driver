@@ -45,10 +45,8 @@
 #define SL3_RATE_OWNER       RANE_RATE_HOST
 
 /* Its decks: three, Aux, Left and Right, each with analogue thru, set by its output-source control byte (8, 14, 20)
-   through the driver's own deck code, not a Hidi note. */
+   through the driver's own deck code (its thru property, 'sl3t'). */
 #define SL3_THRU_PAIRS       3
-#define SL3_THRU_BASE        0
-#define SL3_THRU_STRIDE      0
 
 /* What it reports and has: a LINE/PHONO switch per deck (control bytes 0-2, report 0x38); its power supply (control
    byte 21); six overload flags (0x35, report 0x34); one USB port. */
@@ -77,7 +75,7 @@ static const RaneModel kRaneModels[] = {
       .name = SL3_NAME, .product = SL3_PRODUCT, .uid = NULL, .out_names = kSL3OutNames, .in_names = kSL3InNames,
       .usb_ports = SL3_USB_PORTS, .fw_maj = SL3_FW_LATEST_MAJ, .fw_min = SL3_FW_LATEST_MIN,
       .title = SL3_NAME, .rates = kSL3Rates, .nrates = sizeof kSL3Rates / sizeof *kSL3Rates, .rate_owner = SL3_RATE_OWNER,
-      .thru_pairs = SL3_THRU_PAIRS, .thru_base = SL3_THRU_BASE, .thru_stride = SL3_THRU_STRIDE,
+      .thru_pairs = SL3_THRU_PAIRS,
       .phono_switches = SL3_PHONO_SWITCHES, .reports_power = SL3_REPORTS_POWER, .overload_flags = SL3_OVERLOAD_FLAGS,
       .flasher_proven = SL3_FLASHER_PROVEN },
 };

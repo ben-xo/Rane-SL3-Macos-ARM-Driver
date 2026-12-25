@@ -10,6 +10,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 - `sl3flash` and `sl3dump` answer `--help` (what they do, each option and the exit statuses) and `--version`, without looking for a box; `sl3dump` refuses an option it doesn't know instead of taking it for the file name.
 
 ### Changed
+- The SL 3 Control Panel switches a deck's output through the driver (`sl3t`) instead of sending the SL 3 a command of its own, and its switches follow a change Serato or `sl3panel` makes at once, not up to half a second later.
 - The SL 3 Control Panel shows the box's channels in its Audio section: "6 in, 6 out".
 - The SL 3 Control Panel names each pair of channels as the driver names them in Audio MIDI Setup: "Aux (1/2)", "Left Deck (3/4)" and "Right Deck (5/6)", in its meters and thru switches alike.
 - Sl3Api no longer polls the driver: it learns of the SL 3 arriving and going from macOS's USB notifications, as Rane's did, and of its reports and connection from the driver, which now says when they change. Serato DJ Pro 2.5.5 and other clients hear "unplugged" only when the SL 3 is, not when the driver reopens it, coreaudiod restarts or one read fails.

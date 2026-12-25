@@ -543,8 +543,9 @@ after a box with no firmware, as the SL 3's bcdDevice doesn't tell it), or that 
   does: `deck_write` (its output-source control byte, with `0x33`), then `deck_manual` (entry 84). The status waits for
   the box's report. The driver tells the HAL when a deck's value changes (`deck_status`): the box's report, the driver's
   own setting. Refusals: no box or Rane's loader open (not running), a value not 2 bytes (bad size), a deck or value out
-  of range (illegal), not taken (unspecified). Serato and `sl3panel` send their own commands over `sl3h`, as with Rane's
-  driver.
+  of range (illegal), not taken (unspecified). The SL 3 Control Panel switches a deck through it, and listens to it so
+  its switches follow a change made elsewhere at once; it reads the decks from the status. Serato and `sl3panel` send
+  their own commands over `sl3h`, as with Rane's driver.
 - **No heartbeat.** The driver doesn't send `0x37`. The OpenSL3 driver sent one every 100 ms, believing the
   box plays USB audio only while it gets one; the firmware has no watchdog or timer that could act on it,
   Rane's kext never sends it, and the same belief proved false on the SL 2. `make hwtest`'s glitch test runs

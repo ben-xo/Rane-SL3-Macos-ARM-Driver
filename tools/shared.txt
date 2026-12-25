@@ -107,7 +107,7 @@ plugin/engine/clock-track.inc.m                    whole    46ac404586742ce2ee59
 plugin/engine/deck.inc.m                           whole    34ab21dc6048d4de65e31bf98465f04a sl2,sl3,sl4
 plugin/engine/models.inc.m                         whole    9939edb1f74c6e968b47e9c46362868e all
 plugin/RaneStatus.h                                whole    7361f101e6828d802d1ee03114264523 all
-plugin/RaneModel.h                                 whole    2f40b66c3ec19f76b71d333ed27ab525 all
+plugin/RaneModel.h                                 whole    b44020c581bfa522b1d353cf18c8a656 all
 plugin/Device-Info.plist                           marked   0f39ef9cad7b28be572ba06ab23b1dee all
 plugin/engine/samples.h                            whole    c2c15e9f76762a6083c30287c89fbee0 all
 tools/test-faults.inc.m                            whole    4768b067d453d760d1dcf999f8733351 all
@@ -125,8 +125,8 @@ tools/test-hwtest.sh                               body     94922e56f51663194fbc
 tools/standin-box.sh                               whole    cf34640373a3147bd99089f0e208c745 all
 tools/test-together.sh                             whole    10d4df27e1ad1b4dfff71724b218e8c3 all
 tools/controlpanel/build-app.sh                    body     9f5457eb524998e863331b7d099e9d46 all
-tools/controlpanel/RanePanel.swift                 whole    e903a855ab1855480b9a5ada74690187 all
-tools/controlpanel/test-panel-core.swift           whole    1bb10088642faf2bf3bd0159897fcc32 all
+tools/controlpanel/RanePanel.swift                 whole    53026c93f3eb3392bd89ba701cae1e00 all
+tools/controlpanel/test-panel-core.swift           whole    d3f9425da2bb544945c4a627cb22f279 all
 tools/controlpanel/Info.plist                      marked   5d6d5ea24598c483aad19025e0407f97 all
 
 # The shared bodies, and the names each one's device block sets.
