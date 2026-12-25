@@ -10,13 +10,13 @@ import CoreAudio
 /// keeps what it read as the box connected. The app sends it no command of its own.
 enum BoxStandin {
     static var power = false
-    static var stored = false               // the driver's copy of the box's power input, in its status
-    static var storedKnown = true           // the driver has read it on this connection (0 in its status until then)
-    static var sens: [UInt8] = [5, 5, 5]    // each deck's phono sensitivity step, as the driver read it
-    static var sensUnknown = false          // the driver doesn't know them: the settings property is refused
-    static var takes = true                 // the box takes a sensitivity set
-    static var reads = 0                    // reads of the settings property
-    static var sets: [[UInt8]] = []         // what the app wrote to it
+    static var stored = false   // the driver's copy of the box's power input, in its status
+    static var storedKnown = true   // the driver has read it on this connection (0 in its status until then)
+    static var sens: [UInt8] = [5, 5, 5]   // each deck's phono sensitivity step, as the driver read it
+    static var sensUnknown = false   // the driver doesn't know them: the settings property is refused
+    static var takes = true   // the box takes a sensitivity set
+    static var reads = 0   // reads of the settings property
+    static var sets: [[UInt8]] = []   // what the app wrote to it
 
     /// Firmware 2.50 reports its supply by itself; 2.31 doesn't. (The core's firmware is the newest until a check sets it.)
     static var reportsSupply: Bool { Standin.firmware == (0, 0) || Standin.firmware >= (2, 50) }
@@ -110,11 +110,13 @@ enum BoxTest {
             check("the sensitivities read through the settings property", shown(), "[5, 5, 5]")
             let sent = Standin.commands
             m.setSensitivity(deck: 1, step: 7)
-            check("  a set: [deck, step] written, no command, nothing said, the new value shown",
-                  "\(BoxStandin.sets), \(Standin.commands - sent) commands, \(m.notice ?? "nothing"), \(shown())",
-                  "[[1, 7]], 0 commands, nothing, [5, 7, 5]")
-            check("  the settings property heard on the device shown",
-                  "\(Standin.listenedOn[SL3Settings.property].map { "\($0)" } ?? "none")", "\(Standin.deviceID)")
+            check(
+                "  a set: [deck, step] written, no command, nothing said, the new value shown",
+                "\(BoxStandin.sets), \(Standin.commands - sent) commands, \(m.notice ?? "nothing"), \(shown())",
+                "[[1, 7]], 0 commands, nothing, [5, 7, 5]")
+            check(
+                "  the settings property heard on the device shown",
+                "\(Standin.listenedOn[SL3Settings.property].map { "\($0)" } ?? "none")", "\(Standin.deviceID)")
             BoxStandin.sens[2] = 12
             var addr = Driver.address(SL3Settings.property)
             Standin.listeners[SL3Settings.property]?(1, &addr); wait(0.05)
@@ -122,8 +124,9 @@ enum BoxTest {
             BoxStandin.takes = false
             m.setSensitivity(deck: 0, step: 3)
             BoxStandin.takes = true
-            check("  one the box doesn't take: said, and the value as the box has it", "\(m.notice ?? "nothing"), \(shown())",
-                  "The phono sensitivity of \(thisBox.decks[0]) wasn't set: the \(thisBox.name) didn't take the command., [5, 7, 12]")
+            check(
+                "  one the box doesn't take: said, and the value as the box has it", "\(m.notice ?? "nothing"), \(shown())",
+                "The phono sensitivity of \(thisBox.decks[0]) wasn't set: the \(thisBox.name) didn't take the command., [5, 7, 12]")
             BoxStandin.sens = [5, 5, 5]
         }
         // A deck switched: nothing said, and set through the driver's thru property (the status has it).

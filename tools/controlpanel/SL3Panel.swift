@@ -17,7 +17,8 @@ enum SL3Settings {
         var data: Unmanaged<CFData>?
         var size = UInt32(MemoryLayout<Unmanaged<CFData>?>.size)
         guard AudioObjectGetPropertyData(dev, &addr, 0, nil, &size, &data) == noErr,
-              let bytes = data?.takeRetainedValue() as Data?, bytes.count == thisBox.decks.count else { return nil }
+            let bytes = data?.takeRetainedValue() as Data?, bytes.count == thisBox.decks.count
+        else { return nil }
         return bytes.map { Int($0) }
     }
     /// Set a deck's phono sensitivity step ([deck, step]). True if the box took it.
@@ -34,16 +35,18 @@ enum SL3Settings {
 /// From the driver's model row (plugin/SL3Models.h, through SL3Panel-Bridging.h), with the driver's own names, which
 /// tools/device.sh (APP_NAME, DRIVER_PATH) and the plug-in's Info.plist (its bundle ID) also hold, and the panel's wording.
 /// controlpaneltest compares the result with what the driver serves (driver-facts.m).
-let boxModels = (0..<rane_model_count()).map { i in BoxModel(
-    rane_model_at(i).pointee, family: "SL 3",
-    driverID: String(cString: kDriverID), pluginBundleID: "io.github.pepeleedj.sl3device",
-    driverBundlePath: "/Library/Audio/Plug-Ins/HAL/SL3Device.driver", propertyPrefix: "sl3", vendorID: Int(SL3_VID),
-    // With no firmware running, the box is the EZ-USB's default device: it passes no audio until its firmware is written
-    // again.
-    loaderTitle: "The SL 3's firmware isn't running", loaderText: "It passes no audio until its firmware is restored.",
-    reportNotice: nil,
-    // The phono sensitivities: the driver's settings property, not its status; it announces a change ('sl3c').
-    readOwn: { dev in SL3Settings.sensitivities(dev) }, ownProperty: "c") }
+let boxModels = (0..<rane_model_count()).map { i in
+    BoxModel(
+        rane_model_at(i).pointee, family: "SL 3",
+        driverID: String(cString: kDriverID), pluginBundleID: "io.github.pepeleedj.sl3device",
+        driverBundlePath: "/Library/Audio/Plug-Ins/HAL/SL3Device.driver", propertyPrefix: "sl3", vendorID: Int(SL3_VID),
+        // With no firmware running, the box is the EZ-USB's default device: it passes no audio until its firmware is written
+        // again.
+        loaderTitle: "The SL 3's firmware isn't running", loaderText: "It passes no audio until its firmware is restored.",
+        reportNotice: nil,
+        // The phono sensitivities: the driver's settings property, not its status; it announces a change ('sl3c').
+        readOwn: { dev in SL3Settings.sensitivities(dev) }, ownProperty: "c")
+}
 
 extension PanelModel {
     /// Set a deck's phono sensitivity step (0-15), which the box keeps in its EEPROM, then show what the box has. Say so if
@@ -60,8 +63,10 @@ extension PanelModel {
 extension PanelView {
     /// The SL 3's own section: its Decks, as a table that holds the thru switches (deckTable).
     func boxSections(_ box: BoxState) -> some View {
-        decksSection(box, switches: false,
-                     footer: "Input is each deck's LINE / PHONO switch on the box. The box keeps each deck's phono sensitivity itself, in its memory.") {
+        decksSection(
+            box, switches: false,
+            footer: "Input is each deck's LINE / PHONO switch on the box. The box keeps each deck's phono sensitivity itself, in its memory."
+        ) {
             deckTable(box)
         }
     }
@@ -127,8 +132,12 @@ extension PanelView {
 
     /// A deck's output source: USB audio or thru.
     private func outputPicker(_ box: BoxState, deck: Int) -> some View {
-        Picker("\(thisBox.decks[deck]) output", selection: Binding(get: { box.thru[deck] },
-                                                                        set: { model.setThru(deck: deck, on: $0) })) {
+        Picker(
+            "\(thisBox.decks[deck]) output",
+            selection: Binding(
+                get: { box.thru[deck] },
+                set: { model.setThru(deck: deck, on: $0) })
+        ) {
             Text("USB").tag(false)
             Text("Thru").tag(true)
         }
@@ -141,8 +150,10 @@ extension PanelView {
     @ViewBuilder
     private func sensitivityPicker(_ box: BoxState, deck: Int) -> some View {
         let step = box.own?[deck]
-        Picker("\(thisBox.decks[deck]) phono sensitivity",
-               selection: Binding(get: { step ?? -1 }, set: { model.setSensitivity(deck: deck, step: $0) })) {
+        Picker(
+            "\(thisBox.decks[deck]) phono sensitivity",
+            selection: Binding(get: { step ?? -1 }, set: { model.setSensitivity(deck: deck, step: $0) })
+        ) {
             if step == nil { Text("—").tag(-1) }
             ForEach(0..<SL3Settings.sensitivitySteps, id: \.self) { n in
                 Text(String(format: "%.1f mV", 2.5 + 0.5 * Double(n))).tag(n)
