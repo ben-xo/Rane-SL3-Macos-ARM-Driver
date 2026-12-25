@@ -1612,6 +1612,26 @@ setting or early read (44), and the heartbeat below.
       device's removal is "gone"; a restart's new device first gives `{0, 0}` then its port; the listeners follow a list
       change and read what was queued meanwhile; a handle closed in the `{0, 0}` callback from IOKit doesn't deadlock;
       nothing asked with no handle open. On a box: `tools/lifecycle.sh`'s listen step, at the 1 January sitting.
+84. **A deck switched by hand could be switched back by the driver's own paths.**
+    - Symptom: none seen on a box; each window is short. A deck the DJ switched through a client (Serato, `sl3panel thru`
+      or `usb`) went back to how the driver had it:
+      - when switched while the settle check, after a connect or a wake, was reading the box's state;
+      - when switched before an owed retry, up to 2 s after the box refused a setting;
+      - when switched between a replug mid-stream and its stream's restart, up to 5 s.
+    - Cause: a client's command updated only the routing the driver knows (`deck_catch`), and three automatic paths keep
+      their own copy of the decks and write it back. The settle check compares the status with its copy from before its
+      read, and a setting by hand didn't count as one made meanwhile (`g_thru_sets`). The owed retries put back
+      `g_owed_thru`. A replug's restart puts back `g_resume_thru`. Ben's rule: "First onto the stream and last dj off the
+      stream are the only times modes are set or reset automatically. All other settings are manual." Found by the
+      fresh-eyes probe of the thru property's plan (12-25), as the property would have the same gaps. From the SL 2's
+      9af9873.
+    - Fix: one place for a setting by hand, `deck_manual` (shared `plugin/engine/deck.inc.m`), which `deck_catch` calls.
+      It updates every copy: the routing the driver knows, the owed decks, a replug's decks and the settle check's count
+      of settings.
+    - Test: `make reporttest` (shared `tools/test-reports.inc.m`), each through `deck_catch`: a deck set by hand during
+      the settle check, before the owed retry, and before a replug's stream restarts is kept. Each FAILs on the earlier
+      `deck.inc.m`. Release driver: only `deck_catch` changes, function by function in both slices (the rest differ
+      only in addresses).
 
 ## Testing
 
