@@ -126,8 +126,6 @@ enum BoxTest {
             check("  one the box doesn't take: said, and the value as the box has it", "\(m.notice ?? "nothing"), \(shown())",
                   "The phono sensitivity of \(thisBox.decks[0]) wasn't set: the \(thisBox.name) didn't take the command., [5, 7, 12]")
             BoxStandin.sens = [5, 5, 5]
-            // The notice keeps this panel for its 5 s: let it go, so this panel doesn't listen for the shared checks' device.
-            wait(5.2)
         }
         // A deck switched: nothing said, and set through the driver's thru property (the status has it).
         BoxStandin.plug(power: false)
