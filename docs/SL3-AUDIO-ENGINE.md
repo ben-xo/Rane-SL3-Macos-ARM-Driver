@@ -557,7 +557,9 @@ after a box with no firmware, as the SL 3's bcdDevice doesn't tell it), or that 
   connection. Refusals: no box or Rane's loader open (not running; a read is also refused while they aren't known), a
   value not 2 bytes (bad size), a deck or step out of range (illegal), not taken (unspecified). The firmware writes
   bytes 3, 9 and 15 to its EEPROM after any `0x33` where they differ from what it holds, the driver's own deck writes
-  included: so a box whose EEPROM holds a step over 15 (which the firmware reads as 5) has 5 written there once.
+  included: so a box whose EEPROM holds a step over 15 (which the firmware reads as 5) has 5 written there once. The
+  SL 3 Control Panel reads and sets the sensitivities through it, and listens to it so its pickers follow a change made
+  elsewhere (Rane's control panel, `sl3panel sens`) at once.
 - **No heartbeat.** The driver doesn't send `0x37`. The OpenSL3 driver sent one every 100 ms, believing the
   box plays USB audio only while it gets one; the firmware has no watchdog or timer that could act on it,
   Rane's kext never sends it, and the same belief proved false on the SL 2. `make hwtest`'s glitch test runs

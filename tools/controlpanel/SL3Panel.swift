@@ -4,24 +4,30 @@
 import CoreAudio
 import SwiftUI
 
-/// The SL 3's control bytes (HID 0x32 reads all 22, 0x33 [first, count, values...] writes a range): a block of six per
-/// deck, in the box's order Aux, Left, Right (docs/SL3-COMMANDS.md, "Control bytes"; the driver's SL3_CTL_*).
-enum SL3Controls {
-    static let cmdGet: UInt8 = 0x32   // reply [5..26] the 22 control bytes
-    static let cmdSet: UInt8 = 0x33   // [5] first index, [6] count, [7...] values
-    static let length = 22
-    /// A deck's phono sensitivity, 0-15 for 2.5 + 0.5 n mV, kept in the box's EEPROM: bytes 3, 9, 15.
-    static func sensitivity(_ deck: Int) -> UInt8 { UInt8(3 + 6 * deck) }
+/// The SL 3's settings, through the driver's settings property ('sl3c'): each deck's phono sensitivity step, 0-15 for
+/// 2.5 + 0.5 n mV, which the box keeps in its EEPROM (its control bytes 3, 9, 15). The driver reads them from the box and
+/// announces a change, so the panel sends the box no command of its own.
+enum SL3Settings {
+    static let property = Driver.fourCC(thisBox.propertyPrefix + "c")
     static let sensitivitySteps = 16
 
-    /// Set one control byte. True if the box took it.
-    static func set(_ dev: AudioObjectID, _ index: UInt8, _ value: UInt8) -> Bool {
-        Driver.command(dev, cmdSet, [index, 1, value]) != nil
-    }
-    /// Each deck's phono sensitivity step, from the box's control bytes; nil if it didn't answer.
+    /// Each deck's phono sensitivity step, as the driver last read it; nil if it doesn't know them.
     static func sensitivities(_ dev: AudioObjectID) -> [Int]? {
-        guard let reply = Driver.command(dev, cmdGet), reply.count >= 5 + length else { return nil }
-        return thisBox.decks.indices.map { Int(reply[5 + Int(sensitivity($0))]) }
+        var addr = Driver.address(property)
+        var data: Unmanaged<CFData>?
+        var size = UInt32(MemoryLayout<Unmanaged<CFData>?>.size)
+        guard AudioObjectGetPropertyData(dev, &addr, 0, nil, &size, &data) == noErr,
+              let bytes = data?.takeRetainedValue() as Data?, bytes.count == thisBox.decks.count else { return nil }
+        return bytes.map { Int($0) }
+    }
+    /// Set a deck's phono sensitivity step ([deck, step]). True if the box took it.
+    static func setSensitivity(_ dev: AudioObjectID, deck: Int, step: Int) -> Bool {
+        var addr = Driver.address(property)
+        let cfIn = Data([UInt8(deck), UInt8(step)]) as CFData
+        var ref = Unmanaged.passUnretained(cfIn)   // the property's value is the CFDataRef itself
+        return withExtendedLifetime(cfIn) {
+            AudioObjectSetPropertyData(dev, &addr, 0, nil, UInt32(MemoryLayout<Unmanaged<CFData>>.size), &ref)
+        } == noErr
     }
 }
 
@@ -36,15 +42,17 @@ let boxModels = (0..<rane_model_count()).map { i in BoxModel(
     // again.
     loaderTitle: "The SL 3's firmware isn't running", loaderText: "It passes no audio until its firmware is restored.",
     reportNotice: nil,
-    // The phono sensitivities, which only the box's control bytes hold (not the driver's status).
-    readOwn: { dev in SL3Controls.sensitivities(dev) }) }
+    // The phono sensitivities: the driver's settings property, not its status; it announces a change ('sl3c').
+    readOwn: { dev in SL3Settings.sensitivities(dev) }, ownProperty: "c") }
 
 extension PanelModel {
-    /// Set a deck's phono sensitivity step (0-15), which the box keeps in its EEPROM, then read the control bytes back to
-    /// show what the box took.
+    /// Set a deck's phono sensitivity step (0-15), which the box keeps in its EEPROM, then show what the box has. Say so if
+    /// it didn't take it, as the picker then only goes back.
     func setSensitivity(deck: Int, step: Int) {
-        guard let dev = device, (0..<SL3Controls.sensitivitySteps).contains(step) else { return }
-        _ = SL3Controls.set(dev, SL3Controls.sensitivity(deck), UInt8(step))
+        guard let dev = device, (0..<SL3Settings.sensitivitySteps).contains(step) else { return }
+        if !SL3Settings.setSensitivity(dev, deck: deck, step: step) {
+            show("The phono sensitivity of \(thisBox.decks[deck]) wasn't set: the \(thisBox.name) didn't take the command.")
+        }
         readOwnAgain()
     }
 }
@@ -136,7 +144,7 @@ extension PanelView {
         Picker("\(thisBox.decks[deck]) phono sensitivity",
                selection: Binding(get: { step ?? -1 }, set: { model.setSensitivity(deck: deck, step: $0) })) {
             if step == nil { Text("—").tag(-1) }
-            ForEach(0..<SL3Controls.sensitivitySteps, id: \.self) { n in
+            ForEach(0..<SL3Settings.sensitivitySteps, id: \.self) { n in
                 Text(String(format: "%.1f mV", 2.5 + 0.5 * Double(n))).tag(n)
             }
         }

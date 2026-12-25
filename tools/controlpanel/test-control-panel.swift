@@ -1,19 +1,22 @@
 // test-control-panel.swift — the SL 3's part of controlpaneltest: its stand-in box, and its own checks (its power supply
-// row on each firmware, its own read of the phono sensitivities, a deck switched through the driver). The checks every
-// box shares, and the stand-in driver, are in test-panel-core.swift, which test-control-panel.sh builds with this and
-// the app's own source.
+// row on each firmware, its phono sensitivities through the driver's settings property, a deck switched through the
+// driver). The checks every box shares, and the stand-in driver, are in test-panel-core.swift, which
+// test-control-panel.sh builds with this and the app's own source.
 
 import CoreAudio
 
-/// The SL 3 behind the stand-in driver: its control bytes, which the app reads (HID 0x32) for the phono sensitivities; and
-/// its power supply, which firmware 2.50 reports by itself and 2.31 doesn't, so the driver's status keeps what it read as
-/// the box connected.
+/// The SL 3 behind the stand-in driver: its phono sensitivities, which the driver serves and sets through its settings
+/// property ('sl3c'); and its power supply, which firmware 2.50 reports by itself and 2.31 doesn't, so the driver's status
+/// keeps what it read as the box connected. The app sends it no command of its own.
 enum BoxStandin {
     static var power = false
     static var stored = false               // the driver's copy of the box's power input, in its status
     static var storedKnown = true           // the driver has read it on this connection (0 in its status until then)
-    static var panelUnanswered = false      // the box answers the driver but not the app's own 0x32
-    static var asked = 0                    // reads of its control bytes it was sent
+    static var sens: [UInt8] = [5, 5, 5]    // each deck's phono sensitivity step, as the driver read it
+    static var sensUnknown = false          // the driver doesn't know them: the settings property is refused
+    static var takes = true                 // the box takes a sensitivity set
+    static var reads = 0                    // reads of the settings property
+    static var sets: [[UInt8]] = []         // what the app wrote to it
 
     /// Firmware 2.50 reports its supply by itself; 2.31 doesn't. (The core's firmware is the newest until a check sets it.)
     static var reportsSupply: Bool { Standin.firmware == (0, 0) || Standin.firmware >= (2, 50) }
@@ -25,24 +28,24 @@ enum BoxStandin {
         p.ext_power = storedKnown ? (stored ? 2 : 1) : 0
         withUnsafeMutableBytes(of: &p.serial) { $0.copyBytes(from: Array("SL3.01.00".utf8)) }
     }
-    /// A command from the app, and its reply: all zero where the box doesn't answer, as the driver gives then. The app
-    /// may read the control bytes, nothing else (a deck's output goes through the driver's thru property): this box's
-    /// other commands can write to it.
-    static func command(_ c: [UInt8]) -> [UInt8]? {
-        guard c[0] == 0x32 else { fatalError("sent the box command \(c[0])") }
-        asked += 1
-        var r = [UInt8](repeating: 0, count: 64)
-        if Standin.answers && !panelUnanswered {
-            r.replaceSubrange(0..<5, with: c[0..<5])
-            for deck in 0..<3 { r[5 + 3 + 6 * deck] = 5 }
-            r[5 + 21] = power ? 1 : 0
-        }
-        return r
+    /// A command from the app: it sends the SL 3 none (its decks and sensitivities go through the driver's properties), and
+    /// this box's commands can write to it.
+    static func command(_ c: [UInt8]) -> [UInt8]? { fatalError("sent the box command \(c[0])") }
+    /// The driver's settings property, read: each deck's sensitivity, while the box answers and the driver knows them.
+    static func property(_ s: AudioObjectPropertySelector) -> [UInt8]? {
+        guard s == SL3Settings.property else { return nil }
+        reads += 1
+        return Standin.answers && !sensUnknown ? sens : nil
     }
-    /// Another of the driver's properties: the SL 3's has none the app reads beyond the shared ones.
-    static func property(_ s: AudioObjectPropertySelector) -> [UInt8]? { nil }
-    /// ... nor any the app writes.
-    static func set(_ s: AudioObjectPropertySelector, _ value: UnsafeRawPointer) -> OSStatus? { nil }
+    /// ... and written, [deck, step]: taken while the box takes it, and then read again, as the driver does.
+    static func set(_ s: AudioObjectPropertySelector, _ value: UnsafeRawPointer) -> OSStatus? {
+        guard s == SL3Settings.property else { return nil }
+        let v = [UInt8](value.load(as: Unmanaged<CFData>.self).takeUnretainedValue() as Data)
+        sets.append(v)
+        guard Standin.answers && takes, v.count == 2, v[0] < 3, v[1] < 16 else { return kAudioHardwareUnspecifiedError }
+        sens[Int(v[0])] = v[1]
+        return noErr
+    }
     /// The driver has the box's output volume.
     static let volume = true
     /// Back on USB, with the supply in or out: the driver reads the box's state as it connects.
@@ -84,22 +87,48 @@ enum BoxTest {
             check("\(name): the firmware shown as out of date", outdated(m), BoxStandin.reportsSupply ? "latest" : "out of date")
             BoxStandin.supply(false); wait(0.8); check("\(name): plugged out while open", row(m), "No")
             BoxStandin.supply(true); wait(0.8); check("\(name): plugged in again", row(m), known)
-            BoxStandin.asked = 0; wait(5); check("\(name): the box asked again", "\(BoxStandin.asked)", "0")
+            BoxStandin.reads = 0; wait(5); check("\(name): the settings property read again in 5 s", "\(BoxStandin.reads)", "0")
             Standin.unplug(); wait(0.8); check("\(name): the box unplugged", row(m), "no box")
             BoxStandin.plug(power: false); wait(0.8); check("\(name): back, with the supply out", row(m), "No")
             Standin.answers = false; Standin.unplug(); wait(0.8); BoxStandin.plug(power: true); wait(0.8); check("\(name): back, the box not answering", row(m), "—")
             Standin.answers = true; wait(2.8); check("\(name): then answering", row(m), "Yes")
         }
-        // The app's own read unanswered: the box has settled once the driver says it's connected, so the panel says it
-        // didn't answer, and doesn't ask it again on a timer; the power row is the driver's status all along.
-        Standin.firmware = thisBox.latestFirmware; Standin.answers = true; BoxStandin.plug(power: true); BoxStandin.panelUnanswered = true
+        // The sensitivities not known to the driver: the box has settled once the driver says it's connected, so the panel
+        // says it didn't answer, and doesn't read them again on a timer; the power row is the driver's status all along.
+        Standin.firmware = thisBox.latestFirmware; Standin.answers = true; BoxStandin.plug(power: true); BoxStandin.sensUnknown = true
         do {
             let m = PanelModel(); m.visible = { true }; wait(0.3)
-            check("the app's own read unanswered, the driver's status says", row(m), "Yes")
+            check("the sensitivities not known to the driver, the driver's status says", row(m), "Yes")
             check("  the notice", m.notice ?? "no notice", "The \(thisBox.name) didn't answer when its settings were read. Unplug it and plug it in again.")
-            BoxStandin.asked = 0; wait(5); check("  times the box is asked again in 5 s", "\(BoxStandin.asked)", "0")
+            BoxStandin.reads = 0; wait(5); check("  times the settings property is read again in 5 s", "\(BoxStandin.reads)", "0")
         }
-        BoxStandin.panelUnanswered = false
+        BoxStandin.sensUnknown = false
+        // The sensitivities through the driver's settings property: read as the box connects; a set writes [deck, step],
+        // with no command, and shows what the box has; a change the driver announces (a client's, Rane's control panel's)
+        // shows at once; one the box doesn't take is said.
+        do {
+            BoxStandin.sens = [5, 5, 5]; BoxStandin.sets = []; BoxStandin.plug(power: false)
+            let m = PanelModel(); wait(0.3)
+            func shown() -> String { guard case .connected(let b) = m.state else { return "no box" }; return b.own.map { "\($0)" } ?? "none" }
+            check("the sensitivities read through the settings property", shown(), "[5, 5, 5]")
+            m.setSensitivity(deck: 1, step: 7)
+            check("  a set: [deck, step] written, nothing said, the new value shown",
+                  "\(BoxStandin.sets), \(m.notice ?? "nothing"), \(shown())", "[[1, 7]], nothing, [5, 7, 5]")
+            check("  the settings property heard on the device shown",
+                  "\(Standin.listenedOn[SL3Settings.property].map { "\($0)" } ?? "none")", "\(Standin.deviceID)")
+            BoxStandin.sens[2] = 12
+            var addr = Driver.address(SL3Settings.property)
+            Standin.listeners[SL3Settings.property]?(1, &addr); wait(0.05)
+            check("  a change the driver announces: shown at once", shown(), "[5, 7, 12]")
+            BoxStandin.takes = false
+            m.setSensitivity(deck: 0, step: 3)
+            BoxStandin.takes = true
+            check("  one the box doesn't take: said, and the value as the box has it", "\(m.notice ?? "nothing"), \(shown())",
+                  "The phono sensitivity of \(thisBox.decks[0]) wasn't set: the \(thisBox.name) didn't take the command., [5, 7, 12]")
+            BoxStandin.sens = [5, 5, 5]
+            // The notice keeps this panel for its 5 s: let it go, so this panel doesn't listen for the shared checks' device.
+            wait(5.2)
+        }
         // A deck switched: nothing said, and set through the driver's thru property (the status has it).
         BoxStandin.plug(power: false)
         let m = PanelModel(); wait(0.3)
