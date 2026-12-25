@@ -503,7 +503,7 @@ after a box with no firmware, as the SL 3's bcdDevice doesn't tell it), or that 
   flags. The `sl3s` status carries them per deck, in the box's order Aux, Left, Right.
 - **Unplugging while streaming**, and **StartIO failing without a box**: as on the SL 2.
 
-### 7. The HID path for clients (`sl3h`, `sl3s`, `sl3q`, `sl3m`, `sl3i`, `sl3d`)
+### 7. The HID path for clients (`sl3h`, `sl3s`, `sl3q`, `sl3m`, `sl3i`, `sl3d`, `sl3t`)
 
 - **`sl3h`:** writing a 64-byte command sends it to the box and keeps the reply for the calling process; the
   next read returns it once, and a read never sends anything. The driver tags each request with its own
@@ -528,8 +528,9 @@ after a box with no firmware, as the SL 3's bcdDevice doesn't tell it), or that 
   call and the `sl3s` getter takes it; changes made before it is told share one call; and only while the HAL has the
   device listed (before then, and while it is out of the list, a client finds the change when the list changes). A
   driver whose device has a settings property that clients read, written apart from the status, tells of it the same way
-  (`PROP_SETTINGS`, `PROP_NOTIFY_SETTINGS`): the SL 3 has none. `sl3i`'s value in use is in the status, and `sl3d` is
-  only written, by Sl3Api.
+  (`PROP_SETTINGS`, `PROP_NOTIFY_SETTINGS`): the SL 3 has none. A deck's thru changing is told the same way
+  (`PROP_THRU`, `PROP_NOTIFY_THRU`), for `sl3t`. `sl3i`'s value in use is in the status, and `sl3d` is only written, by
+  Sl3Api.
 - **`sl3i`:** the input safety offset setting, in microseconds. Writing it is refused while a stream runs.
 - **`sl3m`:** level meters per client process: the peak of each of the 6 inputs as captured and 6 outputs as
   sent (after the volume) since that client's last read.
@@ -537,6 +538,13 @@ after a box with no firmware, as the SL 3's bcdDevice doesn't tell it), or that 
   (`ask_for_decks`). A write puts the decks back as Serato left them, from the plug-in's storage, unless a stream has
   already set them, and keeps them so when Serato's stream starts (`app_decks`; bug catalogue entry 45). A read returns 1
   from that write until the decks go back on thru, 0 otherwise.
+- **`sl3t`:** the decks' thru. Reading it gives each deck's thru as the status has it, one byte a deck (1 analogue thru,
+  0 USB audio), while the box is connected. Writing [deck, 1 or 0] sets that deck by hand, as a client's own command
+  does: `deck_write` (its output-source control byte, with `0x33`), then `deck_manual` (entry 84). The status waits for
+  the box's report. The driver tells the HAL when a deck's value changes (`deck_status`): the box's report, the driver's
+  own setting. Refusals: no box or Rane's loader open (not running), a value not 2 bytes (bad size), a deck or value out
+  of range (illegal), not taken (unspecified). Serato and `sl3panel` send their own commands over `sl3h`, as with Rane's
+  driver.
 - **No heartbeat.** The driver doesn't send `0x37`. The OpenSL3 driver sent one every 100 ms, believing the
   box plays USB audio only while it gets one; the firmware has no watchdog or timer that could act on it,
   Rane's kext never sends it, and the same belief proved false on the SL 2. `make hwtest`'s glitch test runs

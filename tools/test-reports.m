@@ -4,7 +4,7 @@
 // none.
 #define DRIVER_SOURCE "SL3Device.m"
 #define DRIVER(fn)    SL3_##fn
-#define OWN_PROPS     kSL3PropHIDCommand, kSL3PropStatus, kSL3PropUnsolQueue, kSL3PropMeters, kSL3PropAppDecks, kSL3PropInSafety
+#define OWN_PROPS     kSL3PropHIDCommand, kSL3PropStatus, kSL3PropUnsolQueue, kSL3PropMeters, kSL3PropAppDecks, kSL3PropInSafety, kSL3PropThru
 #define KEEP_ALSO     ""
 static void box_cases(void);
 #include "test-reports.inc.m"
