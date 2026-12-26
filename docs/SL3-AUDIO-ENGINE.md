@@ -425,7 +425,9 @@ host owns the rate (`RATE_BY_BOX 0`).
   firmware and answers `0x01` with 2.25: the driver reports it as boot mode, sends it nothing at connect, and
   won't stream from it.
 - **Opening the box at connect**, as on the SL 2: open once and keep it; look again for the HID interface
-  every 100 ms for up to a second; retry a refused first open.
+  every 100 ms for up to a second; retry a refused first open. A step refused once that interface is open (a pipe,
+  clearing its halt, a buffer, the first read) ends the open and undoes it, so the next try starts from scratch
+  (`usb_open_hid`; entry 85).
 - **At connect, with nothing streaming,** the three decks are put on analogue thru, or as before a replug
   mid-stream, and the box is given the driver's rate. (The box powers up with every deck on USB audio on USB
   power alone (input PD4 high), and with the Aux deck on USB audio and the Left and Right decks on thru on
@@ -1325,11 +1327,11 @@ setting or early read (44), and the heartbeat below.
       no buffer was allocated, no read queued and no status read: every command failed until an unplug.
     - Cause: `usb_open_hid_do` took the box for open when the device, the HID interface and both pipes were there; the
       buffers come after the pipes.
-    - Fix: the box is open only once the open has got to the end (`g_hw_connected`); an open that failed part way is
-      finished by the next call, which keeps what it has and does the rest. Found by the four drivers' lifecycle
-      comparison (the same code in all four).
-    - Test: `make faulttest`: the stand-in's first buffer allocation fails (nil); the open fails with its pipes there and
-      no input buffer, and the next allocates both, queues the read and marks the box connected (on the code before, FAIL).
+    - Fix: the box is open only once the open has got to the end (`g_hw_connected`). An open that failed part way is
+      undone, and the next starts from scratch (entry 85). Found by the four drivers' lifecycle comparison (the same code
+      in all four).
+    - Test: `make faulttest`: each of the stand-in's two buffer allocations fails in turn (nil); the open fails, and the
+      next allocates both, queues the read and marks the box connected.
     - Ported from the SL 2's `a88a09f` (its entry 111).
 62. **Retries and settle checks ran against whichever box was attached by then, and a settle check could open one.**
     - Symptom: [read; no case seen on a box] after an unplug and a replug within 2 s, the first connection's settle check
@@ -1623,6 +1625,25 @@ setting or early read (44), and the heartbeat below.
       the settle check, before the owed retry, and before a replug's stream restarts is kept. Each FAILs on the earlier
       `deck.inc.m`. Release driver: only `deck_catch` changes, function by function in both slices (the rest differ
       only in addresses).
+85. **A USB call refused as the box was opened was ignored, and the box taken for open.**
+    - Symptom: [read; no case seen on a box] a refused halt clear or first read was passed over: the open went on, no reply
+      could arrive, and the box counted as connected with no version, serial or status. A refused configuration or pipe
+      ended the open with no line in the log. And after a refused try at taking the HID interface back from another driver,
+      the driver didn't try again until a replug.
+    - Cause: the results of `configureWithValue:` and `clearStallWithError:` weren't read; a refused first read was left to
+      the retry that serves an open box (`hid_read`), 100 ms later; and `g_hid_reconfigured` was set before the
+      configuration was. An open that failed kept its HID interface for the next try, which can't work on an interface
+      that has gone (setting the configuration again ends the interfaces open on it).
+    - Fix: a refused step ends the open, with a line in the log saying which. Once the HID interface is open,
+      `usb_open_hid` then undoes it all (`usb_release_hid`), and the next try, 100 ms later at connect, starts from scratch.
+      While that interface is still to come, the device is kept, as before. The box accepts a halt clear on both HID
+      endpoints, on firmware 2.50 and 2.31 and in Rane's loader [read: their disassembly], so checking the result refuses
+      no working box. A read refused later, on an open box, is still tried again. Found by DJTTN, in a patch for the SL 4
+      driver; the same code in all four.
+    - Test: `make faulttest`, where the stand-in now refuses calls as well as throwing: each pipe, halt clear and buffer and
+      the first read refused in turn; a refused configuration, then a HID interface that appears late; and an interface
+      held by another driver with the configuration refused (each fails on the code before).
+    - Ported from the SL 2's `a57244d` (its entry 138).
 
 ## Testing
 

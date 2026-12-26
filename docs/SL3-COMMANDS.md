@@ -132,6 +132,9 @@ string is a constant, `"SL3.01.00"`, in the descriptor (same on every box).
   Every other class or vendor request on EP0 stalls (so do the UAC 2.0 clock requests, which the
   descriptors' shape suggests; also reported: #2, on 2.50, where GET CUR and GET RANGE on clock 5 failed
   with EPIPE on Linux).
+- **Clearing an endpoint's halt** (the standard `CLEAR_FEATURE(ENDPOINT_HALT)`) is accepted on both HID endpoints, `0x01`
+  and `0x81`: the firmware clears the endpoint's stall bit, resets its data toggle (`TOGCTL`) and acknowledges (2.50 and
+  2.31 `0x1736`, Rane's loader `0x10D2`). Any other endpoint feature stalls. The driver relies on it at every open.
 - **`0x0a`** gates nothing by itself, but the dispatcher only runs while configured, so a host never
   sees 0.
 - **EEPROM commands.** The running firmware implements `0x02`/`0x03`/`0x16`/`0x17` exactly like the
