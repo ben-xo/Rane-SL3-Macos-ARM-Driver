@@ -43,9 +43,17 @@ SPUSBDataType`; Linux `lsusb | grep 1cc5`):
 | What you see | State | Fix |
 |---|---|---|
 | "Rane SL 3", running its firmware | healthy | nothing to do |
-| VID `1cc5`/PID `0001` with no name or other strings (bootloader mode; a running SL 3 also has `bcdDevice 0x0000`) | C0: identity only, no firmware | `sl3flash` can write the firmware over USB — **or** reflash the EEPROM (below) |
-| The Cypress default device, `04b4:8613` | no or blank EEPROM | `sl3flash --blank-fx2` can take it as the SL 3 over USB — **or** reflash the EEPROM (below) |
+| No name, `idVendor` 7365 and `idProduct` 1 (`1cc5:0001`) | C0: identity only, no firmware | `Update-Firmware.command`, or `sl3flash --update`, should write the firmware over USB |
+| A blank FX2: `idVendor` 1204 and `idProduct` 34323 (`04b4:8613`) | no or blank EEPROM | `sl3flash --update --blank-fx2` should take it as the SL 3 over USB (see below) |
 | A device with no VID/PID that never finishes enumerating | **bricked** (C2 + garbage) | **reflash the EEPROM directly** (below) — USB recovery can't reach it |
+
+`ioreg` gives the IDs in decimal, as above. A box with no firmware has no name, so a search for "rane" finds
+nothing. A running SL 3 has the same IDs, and `bcdDevice 0x0000` too: its name is what tells it.
+
+`--blank-fx2` takes any FX2 with a blank EEPROM, whatever it belongs to: be sure it's the SL 3, and connect
+only that one.
+
+Neither has been tried on an SL 3 with no firmware. If they don't work, reflash the EEPROM (below).
 <!-- } -->
 
 The direct-EEPROM reflash below fixes *all* of these and is the surest route, but comes at your own risk, as there is a non-zero risk of damaging your hardware if you do not follow the procedure with care.
