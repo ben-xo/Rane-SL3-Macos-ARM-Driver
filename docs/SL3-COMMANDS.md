@@ -26,7 +26,9 @@ Source: the two images as embedded in Rane's `Sl3Api.framework` 2.0.1f2
 (`tools/firmware/extract-sl3-firmware.py` extracts them from your own copy), disassembled as 8051
 code; and Rane's kext `Sl3Driver.10.9.kext`, `Sl3Api` and control panel from the same package.
 Addresses are 8051 CODE addresses in the running firmware unless marked "boot". "Read" means taken
-from the code; "inferred" means a conclusion from how the code uses something. The OpenSL3 project
+from the code; "inferred" means a conclusion from how the code uses something. What has no mark is read
+directly from the code; "medium confidence" marks what was read but also depends on an inference about the
+hardware, or on the separate analysis of Rane's kext. The OpenSL3 project
 observed the transport, `0x31`, `0x32`/`0x33` and the thru bytes. What this project has since seen on
 an SL 3 (running firmware 2.31, then 2.50) is marked "observed" or "measured", mostly in "Firmware 2.31"
 below; `docs/SL3-AUDIO-ENGINE.md` ("Results") lists what has been confirmed on the hardware, and
@@ -110,7 +112,8 @@ string is a constant, `"SL3.01.00"`, in the descriptor (same on every box).
   `0x0804` on it and copies the result back. The routine is shaped like XXTEA (btea) with two 32-bit
   words: delta `0x9E3779B9` (inline constant at `0x0823`), `e = (sum >> 2) & 3`, 32 rounds
   (`0x0839`; 6 + 52/2). The key was not extracted. The routine works only on XDATA scratch
-  `0x2801–0x2827`; it touches no port, no USB register, no flag and does not talk to the DSP. **There
+  `0x2801–0x2827`; it touches no port, no USB register, no flag and does not talk to the DSP, so the DSP
+  cannot know about `0x37` either. **There
   is no watchdog**: no timer, counter or flag is reset by `0x37` or by EP1 traffic in general, and no
   code path changes the audio state on a timeout. The firmware's only time bases are the SOF counter
   that schedules the overload poll and busy-wait delays. A host need not send `0x37` at all, and
@@ -137,7 +140,7 @@ string is a constant, `"SL3.01.00"`, in the descriptor (same on every box).
 ## Unsolicited reports (device → host)
 
 Sent from `0x059D` when EP1 IN is free and no command is waiting, highest priority first. Each has
-`[1..3] = 00 00 00` and `[4]` = a report number (in place of a tag):
+`[1..3] = 00 00 00` and `[4]` = a report number (in place of a tag). There are no others:
 
 | report | `[4]` | payload | sent when |
 |--------|-------|---------|-----------|
@@ -180,7 +183,9 @@ a power cycle; the firmware does not do that. To check on the hardware. One box 
 `0x30` after a plug-in, before anything sent `0x31` [reported by an SL 3 user, #2], so the rate's reset is open.)
 
 The 6-byte blocks 3–8, 9–14 and 15–20 are the **Aux, Left deck and Right deck** blocks (Rane's prefPane,
-`readDeviceSettings`; the panel never touches bytes 4–7 of a block, whose meaning stays unknown).
+`readDeviceSettings`; the panel never touches bytes 4–7 of a block, whose meaning stays unknown). The names
+are the panel's [read, medium confidence]; those of the switches (0–2) and the output routing (8, 14, 20) are
+[measured] too (`docs/SL3-AUDIO-ENGINE.md`, "Confirmed on the hardware").
 So the firmware's special cases read naturally: the box powers up with every deck on USB audio on USB
 power alone (input PD4 high), and with the Aux deck on USB audio and the Left and Right decks on thru on
 external power (PD4 low) [read: `0x2274` tests PD4 after the defaults are loaded from table `0x242C`, which
@@ -217,7 +222,8 @@ Inferred, consistent with the OpenSL3 project's probing: PD1 low = analog thru o
 (this is the state with no driver, because macOS leaves the box unconfigured, and when the box is
 unpowered); PD1 high = each deck follows its byte 8/14/20. So a host that sets a deck to USB and
 then stops streaming leaves that deck silent until it writes 0 there or the box is suspended or
-unplugged — the 8051 has no timeout that would undo it.
+unplugged — the 8051 has no timeout that would undo it. That, and not the missing `0x37`, explains decks that
+go silent when a host stops and its heartbeat with it (medium confidence).
 
 ## Audio streaming
 
@@ -242,8 +248,9 @@ unplugged — the 8051 has no timeout that would undo it.
   are decided by the DSP/FIFO side and cannot be read from the 8051 code; Rane's prefPane labels the
   channels **1/2 Aux, 3/4 Left deck, 5/6 Right deck** (the order of the control blocks too). Measured
   with a loopback cable on each deck: 1 = Aux L, 3 = Left Deck L, 5 = Right Deck L. The same order of pairs, on output and input, is
-  reported on a second box (#2). Whether any byte is constant is unknown from the
-  firmware, and Rane's kext checks none. The DSP56300 is a 24-bit machine, so there is no reason to expect a
+  reported on a second box (#2).
+- **No constant byte can be relied on** in a capture frame [read, medium confidence; check a capture]. Whether
+  any byte is constant is unknown from the firmware, and Rane's kext checks none. The DSP56300 is a 24-bit machine, so there is no reason to expect a
   constant padding byte (the 3-byte subslot leaves no room for one, unlike the SL 2's 4-byte
   slots); treat "detect arrival via a zero byte" as unavailable on the SL3.
 
@@ -266,13 +273,14 @@ unplugged — the 8051 has no timeout that would undo it.
   32` (VID, PID, version 2.50) at `0x20`, the payload length at `0x38` (`00 00 38 C0`, 0x38C0) and the
   payload's CRC-32 at `0x3C`, both big-endian (`extract-sl3-firmware.py` and `sl3flash` check both on the
   final image, and Rane's 2.50 image matches).
-- **A box with a `C0` boot byte** (after `0x17`, or a failed update) enumerates as the FX2's built-in
+- **A box with a `C0` boot byte** (after `0x17`, or a failed update; Rane's "C0 device") enumerates as the FX2's built-in
   default device, using the VID/PID/DID from the EEPROM header: **`1CC5:0001`, bcdDevice `0x0000`**,
   with Cypress's default descriptors (vendor class, no string descriptors, one interface with
   alternate settings and bulk/iso endpoints) and the FX2 `0xA0` RAM-load vendor request. So
   VID/PID/bcdDevice are the same as the running firmware's; the absence of strings and of the
   4-interface configuration is the difference (inferred from FX2 behaviour; not observed).
-- **The bootstrap** is loaded into RAM over `0xA0` by the host. It re-enumerates with **exactly the
+- **The bootstrap** is an EEPROM writer for boxes whose EEPROM is marked `C0` or corrupt, loaded into RAM over
+  `0xA0` by the host. It re-enumerates with **exactly the
   same descriptors as the running firmware** (`1CC5:0001`, bcdDevice 0, the same strings including
   serial `"SL3.01.00"`, the same 4-interface configuration; boot `0x0D00`, `0x0D2E`), keeps the DSP in
   reset (PD2 low), and accepts the same EP1 commands minus `0x1a`/`0x1b` and the `0x39` report.
@@ -319,7 +327,7 @@ output source is confirmed with a `0x39` report (six reports for six changes in 
 ## Rane's kext and Sl3Api
 
 From `Sl3Driver.10.9.kext`, `Sl3Api`, the prefPane and `Sl3SettingsService` (addresses are those
-x86_64 binaries'). Read unless marked. Sl3Api's exports in full are in `docs/SL3-AUDIO-ENGINE.md`,
+x86_64 binaries'). Read, with medium confidence, unless marked. Sl3Api's exports in full are in `docs/SL3-AUDIO-ENGINE.md`,
 "Sl3Api".
 
 - **Framing** (`DoHidRequest` 0x1d14): `[0]` opcode, `[1..4]` a counter used as tag (little-endian),
@@ -334,7 +342,7 @@ x86_64 binaries'). Read unless marked. Sl3Api's exports in full are in `docs/SL3
 - **Nothing is sent at stream start, stream stop, close, terminate or sleep.** The kext never touches
   control bytes 8/14/20; routing is set only by the prefPane or Serato through Sl3Api. Both
   streaming interfaces are put in alt 1 at init and never set back to alt 0.
-- **No `0x37` in the kext.** `DoTimerAction` (0x1c8e) only estimates the USB frame clock. `0x37` is sent
+- **No `0x37` in the kext**, and no other periodic traffic. `DoTimerAction` (0x1c8e) only estimates the USB frame clock. `0x37` is sent
   by Sl3Api's `sl3_driver_timer` whenever its caller (Serato) calls it; that period was not traced.
 - **User client** (`sMethods` 0xaeb0): 0 Open, 1 Close, 2 HID send (60-byte struct → opcode + bytes
   5..63, no opcode filtering), 3 SetParameter (rate), 4 IsC0Device, 5 VendorId, 6 ProductId,
@@ -370,59 +378,7 @@ x86_64 binaries'). Read unless marked. Sl3Api's exports in full are in `docs/SL3
 - **Settings service** persists only the buffer size and a first-run latency flag, never control
   bytes.
 
-## Answers to the questions this analysis set out with
-
-Confidence: **high** = read directly from code; **medium** = read, but depends on an inference
-about hardware or on the separate kext analysis; **low** = inference.
-
-1. **Command table** — above (high). Opcodes: `00 01 02 03 06 0a 16 17 1a 1b 30 31 32 33 35 36 37`;
-   everything else → `0xFF`. ⚠ EEPROM writes: `0x02`, `0x16`, `0x17`, and `0x33` (settings bytes
-   `0x3FC0–2` only, on change). ⚠ Non-bootable: `0x17` (and any `0x02` to address 0). ⚠ Bootable +
-   restart: `0x16` (no enable check). ⚠ Re-enumerate: `0x1a` (PID `0003`), `0x1b` (PID `0001`).
-   Version is **`0x01`**, not `0x10`: `[5]=02 [6]=32` (v2.50), `[7..10]` build stamp (high).
-   There is **no serial command** (`0x04` does not exist; the serial string is the constant
-   "SL3.01.00") and **no port-status command**. USB speed/state is **`0x0a`** `[5]` = 0/1/2. **`0x03`
-   is an EEPROM read**, not device info: at address 0 byte `[7]` is the boot byte, and Rane's "C0
-   device" is a box whose boot byte is `C0`. **`0x17` is "mark non-bootable and enable writes"** —
-   never send it (high).
-2. **Unsolicited reports** — `0x34` (overload, 6 flags, polled from the DSP every 10 ms), `0x38`
-   (PHONO/LINE switches = control bytes 0–2), `0x39` (routing bytes 8/14/20 + extPower byte 21); no
-   others (high). Layout `[1..3]=0`, `[4]` = 1/2/3. Enabled by `0x36` with `[5]` ≠ 0, disabled by
-   `[5]` = 0; the other bytes (Rane's kext sends `ff ff ff ff`) are the tag and ignored.
-   Reports raised while disabled are dropped; the enable resets on every (re)connection (high).
-3. **`0x37` heartbeat** — **no watchdog** in the 8051: the handler and its XXTEA-like routine touch only
-   scratch RAM, there is no timer interrupt, and nothing changes the audio state on a timeout (high).
-   The DSP cannot know about `0x37` either, since the 8051 sends it nothing for it (high). Reply = 8
-   bytes computed from the challenge (key not extracted); nothing from the host is required (high).
-   Rane's kext never sends it; Sl3Api sends it only when Serato calls `sl3_driver_timer` (medium).
-   The "silent when the heartbeat stops" observation is explained by the routing bytes staying at USB
-   while no audio is streamed (medium).
-4. **Control bytes** — 0–2: PHONO/LINE input type for Aux/Left/Right, physical switches PD5–PD7,
-   reported only (high; names medium). 3/9/15: phono sensitivity 0–15 per block, the **only** bytes
-   stored in EEPROM (high; name medium). 4/6 (0–127, default 96) and 5/7 (0/1) per block: passed to the
-   DSP only, unused by Rane's panel, meaning **unknown**. 8/14/20: Aux/Left/Right routing, 1 = USB,
-   0 = analog (medium). Blocks: 3–8 Aux, 9–14 Left, 15–20 Right (medium). 21: input PD4, "extPower",
-   read-only (high for behaviour, medium for name). All except 3/9/15, and the sample rate, reset at
-   power-up — contradicting earlier probing notes (high).
-5. **Streaming** — 24-bit in 3-byte little-endian subslots, 6 channels, 18-byte frames, both
-   directions (high); 5/6 frames per microframe at 44.1 kHz; channel pairs 1/2 Aux, 3/4 Left deck,
-   5/6 Right deck (medium, from Rane's labels). No constant byte can be relied on: the slot has no
-   padding and nothing in firmware or kext suggests one (medium; check a capture). Nothing besides
-   alt 1 is needed from the firmware's side; audio also requires a high-speed SET_CONFIGURATION, which
-   powers the audio side (PD1) and enables the DSP (high). Rane's kext sets 48 kHz with `0x31` at start;
-   the box itself starts at 44.1 kHz (high).
-6. **Firmware storage and boot** — the firmware (8051 code + DSP program) is in the box's I2C EEPROM
-   and boots by itself (high). The bootstrap is a RAM-loaded EEPROM writer for boxes whose EEPROM is
-   marked `C0` or corrupt (high). A `C0` box enumerates as the FX2 default device with `1CC5:0001`,
-   bcdDevice `0000` and no strings (medium: FX2 behaviour plus the header bytes). The running bootstrap
-   enumerates exactly like the running firmware (high); `0x01` (`02 19` vs `02 32`) is the only way to
-   tell them apart. Rane's kext tells "C0 mode" by the missing vendor HID interface, not by
-   descriptor values (medium).
-7. **Kext behaviour** — at start `36 … 01` and `31 BB 80` (48 kHz); `0x31` again on rate change and on
-   wake; nothing at stream start/stop/close/sleep; no periodic traffic (no `0x37`); never touches the
-   thru/USB bytes (medium; from the kext analysis).
-
-### Corrections to earlier notes on this box
+## Corrections to earlier notes on this box
 
 The OpenSL3 project's protocol notes (this repository's `docs/PROTOCOL.md` until this document
 replaced it) were worked out by probing. Where the firmware says otherwise:
