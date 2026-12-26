@@ -51,6 +51,6 @@ tested").
 
 ### Timings
 
-- The whole test kit, on an SL 3 (`docs/COMMUNITY-TESTING.md`; README.txt and LEEME.txt give none until then).
+- The whole test kit, on an SL 3 (`docs/COMMUNITY-TESTING.md`; README.md gives none until then).
 - `Diagnostic-Capture.command` with an SL 3 attached (`docs/COMMUNITY-TESTING.md`, "Timings").
 <!-- } -->
