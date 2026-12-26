@@ -7,7 +7,7 @@
 > ID `0x0003` until it is power-cycled. `0x33` also writes the EEPROM, but only three settings bytes
 > (`0x3FC0`–`0x3FC2`), and only when they change.
 >
-> **`0x17` is not a version query** (earlier notes on this box guessed so): sending it to a working
+> **`0x17` is not a version query** (the OpenSL3 project's notes guessed so): sending it to a working
 > box makes it unbootable at the next power cycle. The firmware version is `0x01`.
 >
 > Any program on the Mac can send any command through the HAL driver's `'sl3h'` property (below):
@@ -29,7 +29,9 @@ Addresses are 8051 CODE addresses in the running firmware unless marked "boot". 
 from the code; "inferred" means a conclusion from how the code uses something. What has no mark is read
 directly from the code; "medium confidence" marks what was read but also depends on an inference about the
 hardware, or on the separate analysis of Rane's kext. The OpenSL3 project
-observed the transport, `0x31`, `0x32`/`0x33` and the thru bytes. What this project has since seen on
+observed the transport, `0x31`, `0x32`/`0x33` and the thru bytes. Its protocol notes (this repository's
+`docs/PROTOCOL.md` until this document replaced it) were worked out by probing; where the firmware says
+otherwise, this document says so. What this project has since seen on
 an SL 3 (running firmware 2.31, then 2.50) is marked "observed" or "measured", mostly in "Firmware 2.31"
 below; `docs/SL3-AUDIO-ENGINE.md` ("Results") lists what has been confirmed on the hardware, and
 `make hwtest` checks the parts the driver relies on.
@@ -178,7 +180,7 @@ indices 0 and 1 are skipped; a value above the index's maximum is skipped silent
 says what was skipped. After the loop **all of indices 0–20 are resent to the DSP**, and then
 `0x102C` compares bytes 3/9/15 with EEPROM `0x3FC0–0x3FC2` and rewrites any that differ. So
 indices 3, 9 and 15 survive a power cycle; **every other control byte, and the sample rate, are
-reset at power-up** (`0x2259`). (Earlier probing notes said the control bytes and the rate survive
+reset at power-up** (`0x2259`). (The OpenSL3 project's notes said the control bytes and the rate survive
 a power cycle; the firmware does not do that. To check on the hardware. One box on 2.50 read 48000 from
 `0x30` after a plug-in, before anything sent `0x31` [reported by an SL 3 user, #2], so the rate's reset is open.)
 
@@ -247,7 +249,8 @@ go silent when a host stops and its heartbeat with it (medium confidence).
   high-speed SET_CONFIGURATION (above); no vendor command is needed. Channel order and jack mapping
   are decided by the DSP/FIFO side and cannot be read from the 8051 code; Rane's prefPane labels the
   channels **1/2 Aux, 3/4 Left deck, 5/6 Right deck** (the order of the control blocks too). Measured
-  with a loopback cable on each deck: 1 = Aux L, 3 = Left Deck L, 5 = Right Deck L. The same order of pairs, on output and input, is
+  with a loopback cable on each deck: 1 = Aux L, 3 = Left Deck L, 5 = Right Deck L (the right-hand
+  channels 2, 4 and 6 not yet checked by themselves). The same order of pairs, on output and input, is
   reported on a second box (#2).
 - **No constant byte can be relied on** in a capture frame [read, medium confidence; check a capture]. Whether
   any byte is constant is unknown from the firmware, and Rane's kext checks none. The DSP56300 is a 24-bit machine, so there is no reason to expect a

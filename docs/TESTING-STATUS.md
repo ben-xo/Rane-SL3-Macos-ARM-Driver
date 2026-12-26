@@ -30,7 +30,7 @@ app.
 | One SL 3, firmware 2.50, an Apple silicon Mac on macOS 27 | **Works**: 1.5.0 passed every automatic and hands-on test on it before release, with Serato DJ Pro 2.5.5 |
 | The same SL 3 on an Intel Mac with USB 2 only (a 2010 MacBook Air), macOS 12 | **Works** in 1.5.0: every hands-on test, the test kit and Serato DJ Pro 2.5.5, with the longer input safety offset the driver picks there |
 | A second SL 3, firmware 2.50, a Mac mini (Apple silicon) on macOS 26, through two USB hubs | **Works** with 1.4.4: a tone heard clear and steady with no dropouts, and the automatic tests it could run without a loopback cable passed |
-| The Aux and Right decks | **Work**: each deck's channels checked with a loopback cable (1 = Aux L, 3 = Left Deck L, 5 = Right Deck L), and the same order reported by an SL 3 owner |
+| The Aux and Right decks | **Work**: each deck's left channel checked with a loopback cable (1 = Aux L, 3 = Left Deck L, 5 = Right Deck L), and the same order reported by an SL 3 owner |
 
 The driver is made for firmware 2.50, Rane's last for the SL 3. If your SL 3 runs an older one, the SL 3 Control
 Panel offers the update to 2.50.
@@ -61,7 +61,7 @@ Serato DJ Pro 2.5.5 if you want to test DVS (later versions don't support the SL
   known yet;
 - on an older Mac with USB 2 only (no USB 3 ports), heavy background work can cause brief input dropouts:
   close other apps while you play. The driver already gives the input more time there; a longer delay doesn't
-  help;
+  help (measured with an SL 2);
 - on a USB 1.1 port or hub the SL 3 has no audio: at that speed it offers only its control interface. Use a USB 2
   or USB 3 port;
 - the installer removes Rane's own SL 3 driver and its control panel pane: this driver replaces them. It

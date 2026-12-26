@@ -26,6 +26,8 @@ tested").
   (`docs/SL3-AUDIO-ENGINE.md`, "Design", the clock).
 - A validate run on the 1.5.1 branch: hwtest's glitch, restart and thru tests (bug catalogue entries 43, 44, 46,
   47 and 48).
+- The settle check after a slow DSP boot at connect (firmware 2.31): the driver's "had lost the decks' routing: put back"
+  line, with the routing and the rate put back. So far it has done so after a Mac sleep.
 - What a clean stream's debug counters show, the packet count among them (bug catalogue entry 38).
 - The clock read from frame numbers on a box (`sl3dbg oldclock 1`; bug catalogue entry 40).
 - `sl3dbg stall 100`, then `150`, during a stream: no "N ms not captured", no playback restart (bug catalogue

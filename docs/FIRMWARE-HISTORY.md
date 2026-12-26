@@ -74,7 +74,7 @@ driver, ASIO 1.3.5f2, carries 2.50.
   waits for a host to load code into it (inferred from the EZ-USB's documented behaviour; not seen on a box).
 - **Rane's bootstrap: 2.25.** One build, 6,605 bytes, the same in every SL 3 package, Mac and Windows, 2011 to 2016.
   Rane's software loads it into a box with no firmware to write the firmware. It enumerates exactly as the firmware
-  does, and answers HID `0x01` with 2.25 (measured).
+  does, and answers HID `0x01` with 2.25 [read].
 
 ### What owners were offered, and how
 
