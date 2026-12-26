@@ -1385,7 +1385,7 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest`: with a stand-in box open, a new device's arrival (a service with a product name, as the
       running firmware has) sends no command and starts no connection (on the code before, the routing went to the open
       box). The removal's half needs a device still attached, which the stand-in can't report: on a box, restart it while
-      streaming (1 January list).
+      streaming (`docs/TO-TEST.md`).
     - Ported from the SL 2's `8ae8028` (its entry 115).
 66. **After a replug, the offset the HAL had read for the previous setup was compared with the new one's.**
     - Symptom: [inferred; no case seen on a box] after the box moved between a USB 2 and a USB 3 port, the relist check after
@@ -1435,7 +1435,7 @@ setting or early read (44), and the heartbeat below.
     - Test: `make apicoretest`: two handles, 1 and 2, each with its callbacks; `{1, 0}` at connect, with neither `0x45`
       nor `0x13` sent; `sl3_get_usb_port_status` `{1, 0}`; a `0x39` report decoded to each handle once; the box going
       (`{0, 0}`) and coming back; closing; handle 3 after the last close. With the core asking `0x45`, the connect case
-      FAILs. Serato DJ Pro 2.5.5 and `sl3apitest` on the box: the 1 January sitting.
+      FAILs. Serato DJ Pro 2.5.5 and `sl3apitest` on the box: `docs/TO-TEST.md`.
 70. **The samples were converted by code of each driver's own, in four forms.**
     - Symptom: none: the same conversions, written four times over (the SL 2's and SL 4's word for word, the SL 3's
       and the Sixty's by their formats), so a fix to one reached the others only by hand.
@@ -1602,7 +1602,7 @@ setting or early read (44), and the heartbeat below.
     - Test: `make apicoretest`: a failed status read and a reopen of the same device tell nothing; only the told
       device's removal is "gone"; a restart's new device first gives `{0, 0}` then its port; the listeners follow a list
       change and read what was queued meanwhile; a handle closed in the `{0, 0}` callback from IOKit doesn't deadlock;
-      nothing asked with no handle open. On a box: `tools/lifecycle.sh`'s listen step, at the 1 January sitting.
+      nothing asked with no handle open. On a box: `tools/lifecycle.sh`'s listen step (`docs/TO-TEST.md`).
 84. **A deck switched by hand could be switched back by the driver's own paths.**
     - Symptom: none seen on a box; each window is short. A deck the DJ switched through a client (Serato, `sl3panel thru`
       or `usb`) went back to how the driver had it:

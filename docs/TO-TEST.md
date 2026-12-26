@@ -17,7 +17,8 @@ tested").
   a 120 s glitch test at 6 ms under memory load (`memload`, both threads), and Serato DJ Pro 2.5.5 under that load
   (`docs/SL3-AUDIO-ENGINE.md`, the USB 2 part of the input safety offset).
 - On that Mac: hwtest's restarts with no "Capture enqueue refused" (bug catalogue entry 52); `sl3dbg stall 150`
-  with no playback restart (entry 53); `sl3panel safety 1.5`, then `sl3panel status` and the Control Panel's
+  with no playback restart (entry 53); `sl3panel status` straight after a connect: "Early Read" not "not judged yet"
+  (entry 55); `sl3panel safety 1.5`, then `sl3panel status` and the Control Panel's
   warning, then `sl3panel safety 6` (entry 58).
 
 ### The driver
@@ -33,6 +34,9 @@ tested").
 - `sl3dbg stall 100`, then `150`, during a stream: no "N ms not captured", no playback restart (bug catalogue
   entries 50 and 51).
 - A replug with coreaudiod's log open: no "the object is not valid" line (bug catalogue entry 60).
+- A box that restarts while streaming: its clients start again (bug catalogue entry 65).
+- Serato DJ Pro 2.5.5 and `sl3apitest` with this Sl3Api, and `tools/lifecycle.sh`'s listen step (bug catalogue entries
+  69 and 83).
 - The input safety offset by a configuration change, the device staying listed (`sl3dbg cfgsafety 1`;
   `docs/SL3-AUDIO-ENGINE.md`, "Still open").
 - The Control Panel while a box is plugged in: "The SL 3 isn't ready" shows for no more than a moment while the
