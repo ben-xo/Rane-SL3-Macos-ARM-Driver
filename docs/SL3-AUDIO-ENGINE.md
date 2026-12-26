@@ -1327,7 +1327,7 @@ setting or early read (44), and the heartbeat below.
       buffers come after the pipes.
     - Fix: the box is open only once the open has got to the end (`g_hw_connected`); an open that failed part way is
       finished by the next call, which keeps what it has and does the rest. Found by the four drivers' lifecycle
-      comparison (SL 4 trace, hazard J6; the same code in all four).
+      comparison (the same code in all four).
     - Test: `make faulttest`: the stand-in's first buffer allocation fails (nil); the open fails with its pipes there and
       no input buffer, and the next allocates both, queues the read and marks the box connected (on the code before, FAIL).
     - Ported from the SL 2's `a88a09f` (its entry 111).
