@@ -300,9 +300,10 @@ Which tests each kind of change needs:
   does, and one summary to paste.
 - Build both `make plugin` and `make plugin DEBUG=1`; build every tool you touched.
 <!-- per-device { -->
-- Flasher changes: `make flashargstest` checks `sl3flash`'s argument rules on a build that stops after
-  parsing them, so it reads no image and touches no device, and is safe with a box attached. `make
-  flashimagetest` checks that `sl3flash` refuses an image that isn't Rane's known build, from the installed
+- Flasher changes: `make flashargstest` (sl3flash's argument rules, on a build that stops after parsing
+  them: it reads no image and touches no device, so it's safe with a box attached), and `make flashstandintest`
+  (every way out of sl3flash on a stand-in box; it runs the writing paths, so it refuses while a Rane device is
+  attached). `make flashimagetest` checks that `sl3flash` refuses an image that isn't Rane's known build, from the installed
   firmware image, on a build whose box is a stand-in; it runs `--update`, so only with no Rane device attached
   (it refuses otherwise).
 - The community test kit (`tools/kit/`) is for testers, not a gate. It asks only the auto and guided rows of
