@@ -132,7 +132,7 @@ On an SL 3 (firmware 2.31), 128-frame buffer:
 - `rtlat "SL 3" 3 3 20 48` (Serato's 48 frames at 48 kHz): "DVS round trip est. 8.5 ms".
 - `dptest.sh 30` (debug build): "0 glitches" idle and loaded, `memload`'s GB/s for the loaded run, then PASS.
 - The debug build's `DBG dp` counters (`logq.sh`): late 0, unscheduled flat after start-up, enqueue refused
-  0, resyncs 0, sent − captured within ±2, rewritten samples 0. Its `DBG early read` lines: completion
+  0, resyncs 0, sent − captured within ±2 of the reserve (2), rewritten samples 0. Its `DBG early read` lines: completion
   found 0 different, SILENCE (not captured yet) 0, least margin above 0.5 ms.
 - `DBG capture packet sizes`: 5 and 6 frames at 44.1 kHz; at 48 kHz 6, with about 0.5% of 5s and 7s.
 - The fault hooks (debug build). The sizes of the gaps are the SL 2's [measured on an SL 2]; on an SL 3, hwtest's
@@ -143,5 +143,5 @@ On an SL 3 (firmware 2.31), 128-frame buffer:
     the driver logs "Capture: N ms not captured", and the stream carries on.
   - `sl3dbg stall 150`: no gap (on USB 2, with no early read, the input reaches the HAL late, as silence).
     `sl3dbg stall 20`: no gap (the early capture read covers it).
-  - `sl3dbg errpkts 20`: a gap of about 3 ms, sent − captured within ±2.
+  - `sl3dbg errpkts 20`: a gap of about 3 ms, sent − captured within ±2 of the reserve (2).
 <!-- } -->

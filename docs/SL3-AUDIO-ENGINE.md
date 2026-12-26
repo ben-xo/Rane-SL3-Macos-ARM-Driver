@@ -317,9 +317,10 @@ includes.
 - Sizes are fixed when a transfer is queued, up to 256 ms before it plays, so they cannot be copied from
   capture packets.
 - They are predicted from the clock tracker's rate and steered so that the cumulative frames sent through
-  each USB frame equal the cumulative frames captured through it (`dp_track_capture`, over about 1 s). The
+  each USB frame stay `DP_RESERVE` (2) ahead of the cumulative frames captured through it (`dp_track_capture`,
+  over about 1 s): the box's playback reserve, which a stream's first packets carry as silence (entry 47). The
   captured count includes silence-filled frames (see Capture).
-- The SL 2 accepts predicted sizes, and the sent − captured difference stays within ±2 frames. Rane's SL 3
+- The SL 2 accepts predicted sizes. The sent − captured difference stays within ±2 frames of the reserve. Rane's SL 3
   kext copied each capture packet's size to the next OUT packet; the SL 3 accepts predicted sizes too
   (measured on firmware 2.31 and 2.50: sent − captured within 2, `dptest.sh`).
 
@@ -1668,7 +1669,7 @@ repository's history holds the OpenSL3 driver this one replaced, and the OpenSL3
 - `enqueue refused 0`;
 - `resyncs 0`;
 - `playback packets failed on USB 0` of those completed (the result line only);
-- sent − captured within ±2;
+- sent − captured within ±2 of the reserve (2);
 - `rewritten samples 0`;
 - `capture packet errors` rarely above 0;
 - `DBG early read`: `completion found 0 different`, `SILENCE (not captured yet) 0`, and a least margin
