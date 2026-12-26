@@ -5,6 +5,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 ## [Unreleased]
 
 ### Added
+- `CREDITS.md` names the project's contributors and testers. The README links to it, the installer's last page thanks them by name, and the test report form says that whoever sends one is added unless they'd rather not be.
 - The SL 3 Control Panel's About box shows the app's version and links to the project's page on GitHub.
 - The driver's settings property (`sl3c`): each deck's phono sensitivity, as the driver reads it from the SL 3, set through it a deck at a time, and each change announced, a client's through `sl3h` included, so a client listening to it sees a change at once.
 - The driver's thru property (`sl3t`): a deck set through it as by hand, and each change of a deck's thru announced, so a client listening to it sees a change at once.

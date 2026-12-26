@@ -248,6 +248,7 @@ Para trabajar en el código: [CONTRIBUTING.md][contributing] (en inglés).
 * **Motor de audio de baja latencia (del driver de la SL 2), controles de volumen/mute,
   `SL 3 Control Panel.app`, herramientas de firmware, pruebas de hardware y documentación del
   protocolo:** **Ben XO** — GitHub: [@ben-xo][benxo-github] · Instagram: [@benxo][benxo]
+* **Colaboradores y testers / Contributors and testers:** [CREDITS.md][credits]
 * **Base User-Space CoreAudio HAL Plugin (`OpenSL3`):** Basado en el proyecto open-source
   [OpenSL3][opensl3] bajo licencia [GPL-3.0-or-later][license].
 * *Disclaimer:* Proyecto independiente no afiliado con Rane ni Serato. "Rane", "SL3" y "Serato" son
@@ -267,4 +268,5 @@ Para trabajar en el código: [CONTRIBUTING.md][contributing] (en inglés).
 [report]: https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/issues/new/choose
 [testing]: https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/blob/main/docs/COMMUNITY-TESTING.md
 [contributing]: https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/blob/main/CONTRIBUTING.md
+[credits]: https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/blob/main/CREDITS.md
 [license]: https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver/blob/main/LICENSE
