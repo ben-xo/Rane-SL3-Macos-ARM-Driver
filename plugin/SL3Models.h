@@ -29,7 +29,7 @@
 #define SL3_PID              0x0001
 #define SL3_ALT_PID          0x0003
 #define SL3_NAME             "SL 3"        /* the audio device's name */
-#define SL3_PRODUCT          "Rane SL 3"   /* the USB product string and model name */
+#define SL3_PRODUCT          "Rane SL 3"   /* the model's name, in the log (its USB product string is "SL 3") */
 
 /* Its audio: six channels each way, packed 24-bit samples (3 bytes, no pad), 7 frames a microframe. */
 #define SL3_NCH              6
