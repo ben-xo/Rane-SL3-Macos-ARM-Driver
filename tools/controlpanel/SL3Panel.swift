@@ -33,13 +33,14 @@ enum SL3Settings {
 }
 
 /// From the driver's model row (plugin/SL3Models.h, through SL3Panel-Bridging.h), with the driver's own names, which
-/// tools/device.sh (APP_NAME, DRIVER_PATH) and the plug-in's Info.plist (its bundle ID) also hold, and the panel's wording.
+/// tools/device.sh (APP_NAME, DRIVER_PATH, REPO) and the plug-in's Info.plist (its bundle ID) also hold, and the panel's wording.
 /// controlpaneltest compares the result with what the driver serves (driver-facts.m).
 let boxModels = (0..<rane_model_count()).map { i in
     BoxModel(
         rane_model_at(i).pointee, family: "SL 3",
         driverID: String(cString: kDriverID), pluginBundleID: "io.github.pepeleedj.sl3device",
-        driverBundlePath: "/Library/Audio/Plug-Ins/HAL/SL3Device.driver", propertyPrefix: "sl3", vendorID: Int(SL3_VID),
+        driverBundlePath: "/Library/Audio/Plug-Ins/HAL/SL3Device.driver", propertyPrefix: "sl3",
+        projectPage: URL(string: "https://github.com/pepeleedj/Rane-SL3-Macos-ARM-Driver")!, vendorID: Int(SL3_VID),
         // With no firmware running, the box is the EZ-USB's default device: it passes no audio until its firmware is written
         // again.
         loaderTitle: "The SL 3's firmware isn't running", loaderText: "It passes no audio until its firmware is restored.",
