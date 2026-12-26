@@ -1190,7 +1190,7 @@ setting or early read (44), and the heartbeat below.
       about 60 to 170 ms]. The input safety offset can't cover it: the input was never collected.
     - Fix: 256 requests on a USB 3 (XHCI) controller (`CAP_NXF`), well inside what the xHCI specification allows (isochronous
       transfers up to 895 ms ahead, its section 4.11.2.5, as Linux's `xhci_get_isoc_frame_id()` has it; Apple's driver may take
-      less); 64 on an EHCI one (`CAP_NXF_EHCI`), which refuses a request 63 frames ahead (ledger I11). A request refused for a
+      less); 64 on an EHCI one (`CAP_NXF_EHCI`), taken then to refuse a request 63 frames ahead (it doesn't: entry 52). A request refused for a
       frame more than 64 ahead (`CAP_FAR`) waits until it is 64 ahead and asks for that frame again, logged once a stream, so a
       controller that takes less keeps what it takes.
     - Test: `make faulttest`: 256 requests queued, those a stand-in refuses as too far ahead asked for once more and taken; 64 on
@@ -1215,7 +1215,7 @@ setting or early read (44), and the heartbeat below.
 52. **On a USB 2 controller, a stream's stop could log "Capture enqueue refused … 63 ahead", and hwtest's restarts failed on it.**
     - Symptom: on the 2010 MacBook Air (EHCI, macOS 12.7.6) with an SL 3, 5 such lines in the 87 streams of its 1.5.0 test run, each
       0.01 to 0.07 s before "Streaming stopped" [measured: 2026-12-17]; with an SL 2 on the same Mac, 7 in 143 streams, and hwtest's
-      "restarts" failed when one fell in its streams (ledger I11).
+      "restarts" failed when one fell in its streams.
     - Cause: the stop turns the stream off (`g_io_running`), then aborts the pipes; a capture completion already running re-queued
       its request into that window, and the abort refused it. Every refusal came at the end of its stream; "63 ahead" was just a
       steady-state request's distance [measured]. Not a limit of the controller: on the SL 2, with debug hooks, it took capture 96
@@ -1670,7 +1670,7 @@ repository's history holds the OpenSL3 driver this one replaced, and the OpenSL3
   a gap and a "not captured" line.
 - `errpkts <n>`: treat the next n capture packets as errored.
 - `capdepth <n>`, `caplead <n>`, `playdepth <n>`: the next streams' capture requests in flight, how far ahead the first is,
-  and the playback transfers queued (0: the driver's own), for finding a controller's limits (ledger I11). The debug build
+  and the playback transfers queued (0: the driver's own), for finding a controller's limits (bug catalogue entry 52). The debug build
   logs each capture refusal with how far ahead it was, the requests in flight and how late the completion before it was handled.
 - `lose <ms>`: the next capture request skips that many USB frames, so that much input is lost as after a long stall (the
   "not captured" line, silence, Input Lost), with playback and the USB queue untouched. The gap comes where the capture
