@@ -1,5 +1,7 @@
 CC = clang
-ARCH = -arch arm64 -arch x86_64
+# CC_BOTH: clang for both architectures in one command. Apple's clang leaves four empty folders in TMPDIR each time it
+# does that (none for one architecture), so here TMPDIR is build/tmp, which make clean removes with build/.
+CC_BOTH = mkdir -p build/tmp && TMPDIR=build/tmp $(CC) -arch arm64 -arch x86_64
 VERSION ?= $(shell tr -d '[:space:]' < VERSION)
 ifeq ($(VERSION),)
 $(error no version: VERSION is missing or empty)
@@ -30,7 +32,7 @@ all: plugin api panel dump flash controlpanel
 # -fobjc-arc-exceptions: the driver catches exceptions from USB calls and carries on (usb_guard), so what the
 # interrupted function held has to be released too, or a leaked interface would keep the box busy
 plugin:
-	$(CC) $(ARCH) -bundle $(CFLAGS) -fobjc-arc-exceptions $(PLUGIN_DEFS) -framework Foundation -framework CoreAudio -framework IOKit -framework IOUSBHost plugin/SL3Device.m -o SL3Device
+	$(CC_BOTH) -bundle $(CFLAGS) -fobjc-arc-exceptions $(PLUGIN_DEFS) -framework Foundation -framework CoreAudio -framework IOKit -framework IOUSBHost plugin/SL3Device.m -o SL3Device
 	tools/check-kernel-buffers.sh SL3Device
 	tools/check-macos-calls.sh SL3Device
 
@@ -78,7 +80,7 @@ check-txlists:
 # that Mac, and runs there (tools/macos-calls.m)
 macos-calls:
 	@mkdir -p build
-	$(CC) $(ARCH) -fobjc-arc -O2 $(WARN) -mmacosx-version-min=12.0 -framework Foundation tools/macos-calls.m -o build/macos-calls
+	$(CC_BOTH) -fobjc-arc -O2 $(WARN) -mmacosx-version-min=12.0 -framework Foundation tools/macos-calls.m -o build/macos-calls
 
 # build the driver and install it into the installed driver bundle, then restart coreaudiod
 # (tools/install-sl3.sh; asks for administrator approval). The release package must be installed first.
@@ -87,20 +89,20 @@ install: plugin
 	sudo tools/install-sl3.sh
 
 api:
-	$(CC) $(ARCH) -dynamiclib $(CFLAGS) -install_name /Library/Frameworks/Sl3Api.framework/Versions/A/Sl3Api -current_version $(VERSION) -compatibility_version 1.0.0 -framework Foundation -framework CoreAudio -framework IOKit -Iplugin tools/Sl3Api.m -o Sl3Api
+	$(CC_BOTH) -dynamiclib $(CFLAGS) -install_name /Library/Frameworks/Sl3Api.framework/Versions/A/Sl3Api -current_version $(VERSION) -compatibility_version 1.0.0 -framework Foundation -framework CoreAudio -framework IOKit -Iplugin tools/Sl3Api.m -o Sl3Api
 	tools/check-api-exports.sh Sl3Api tools/api-exports/Sl3Api.txt
 	tools/check-macos-calls.sh Sl3Api
 
 panel:
-	$(CC) $(ARCH) $(CFLAGS) -framework Foundation -framework CoreAudio -framework IOKit -Itools -Iplugin tools/sl3panel.m tools/SL3Passthrough.m -o sl3panel
+	$(CC_BOTH) $(CFLAGS) -framework Foundation -framework CoreAudio -framework IOKit -Itools -Iplugin tools/sl3panel.m tools/SL3Passthrough.m -o sl3panel
 	tools/check-macos-calls.sh sl3panel
 
 dump:
-	$(CC) $(ARCH) $(CFLAGS) -Itools -framework Foundation -framework CoreAudio tools/sl3dump.m tools/SL3Passthrough.m -o sl3dump
+	$(CC_BOTH) $(CFLAGS) -Itools -framework Foundation -framework CoreAudio tools/sl3dump.m tools/SL3Passthrough.m -o sl3dump
 	tools/check-macos-calls.sh sl3dump
 
 flash:
-	$(CC) $(ARCH) $(CFLAGS) -Itools -framework Foundation -framework CoreAudio -framework IOKit -framework IOUSBHost tools/firmware/sl3flash.m tools/SL3Passthrough.m -o sl3flash
+	$(CC_BOTH) $(CFLAGS) -Itools -framework Foundation -framework CoreAudio -framework IOKit -framework IOUSBHost tools/firmware/sl3flash.m tools/SL3Passthrough.m -o sl3flash
 	tools/check-macos-calls.sh sl3flash
 
 # flashargstest: sl3flash's argument rules (exactly one action, and the options that go with it), on a
@@ -256,7 +258,7 @@ format:
 
 # sl3apitest: checks Sl3Api as Serato DJ Pro 2.5.5 uses it (run the x86_64 slice with arch -x86_64)
 apitest:
-	$(CC) $(ARCH) -O2 $(WARN) $(OLDEST) tools/sl3apitest.c -o sl3apitest
+	$(CC_BOTH) -O2 $(WARN) $(OLDEST) tools/sl3apitest.c -o sl3apitest
 	tools/check-macos-calls.sh sl3apitest
 
 # latency and glitch test tools (tools/latency/README.md), built into tools/latency/bin
@@ -266,7 +268,7 @@ latency: $(addprefix tools/latency/bin/,$(LATENCY_TOOLS))
 
 tools/latency/bin/%: tools/latency/%.c tools/latency/common.h tools/latency/run.h
 	@mkdir -p tools/latency/bin
-	$(CC) $(ARCH) -O2 $(WARN) $(OLDEST) -framework CoreAudio -framework CoreFoundation -framework AudioToolbox $< -o $@
+	$(CC_BOTH) -O2 $(WARN) $(OLDEST) -framework CoreAudio -framework CoreFoundation -framework AudioToolbox $< -o $@
 
 # a whole validation pass in one window (tools/validate.sh, docs/TEST-DESIGN.md goal 1a): it installs the
 # debug build and then the release package itself (it asks for administrator approval once), captures the
