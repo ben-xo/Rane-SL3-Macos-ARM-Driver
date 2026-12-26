@@ -377,15 +377,3 @@ x86_64 binaries'). Read, with medium confidence, unless marked. Sl3Api's exports
   (2.50) is greater than the `0x01` reply. Rane's header check value is a big-endian CRC32.
 - **Settings service** persists only the buffer size and a first-run latency flag, never control
   bytes.
-
-## Corrections to earlier notes on this box
-
-The OpenSL3 project's protocol notes (this repository's `docs/PROTOCOL.md` until this document
-replaced it) were worked out by probing. Where the firmware says otherwise:
-
-- `0x17` is not a version query; it makes the box unbootable (⚠). `0x03` is an EEPROM read.
-- The rate and the control bytes are **not** kept over a power cycle, except bytes 3/9/15.
-- Index 21 is not set by host writes (`0x33` cannot reach it); it follows input PD4 (external power).
-- Index 2 cannot be set by the host; indices 0–2 are the three PHONO/LINE switches.
-- `0x34`/`0x38`/`0x39` layouts are now known (above); there is no USB-port-status report.
-- The box needs no `0x37` heartbeat to play USB audio.
