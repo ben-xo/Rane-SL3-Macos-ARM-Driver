@@ -1644,6 +1644,17 @@ setting or early read (44), and the heartbeat below.
       the first read refused in turn; a refused configuration, then a HID interface that appears late; and an interface
       held by another driver with the configuration refused (each fails on the code before).
     - Ported from the SL 2's `a57244d` (its entry 138).
+86. **A refused streaming setting was logged as "Failed to open Isoch pipes".**
+    - Symptom: [read; no case seen on a box] when macOS or the box refused an audio interface's alternate setting 1, which
+      has the isochronous endpoint, the stream didn't start and the log said only that. Which interface it was, and that
+      the setting was refused rather than the endpoint missing, was lost.
+    - Cause: the results of `selectAlternateSetting:` weren't read; the pipe asked for next wasn't there.
+    - Fix: `open_isoch_pipe` selects the setting and opens the pipe, and logs which of the two failed, on which interface.
+      As before, the audio interfaces are let go and the box stays open. Found by DJTTN, in the same patch as entry
+      85's.
+    - Test: `make faulttest`: the playback and the capture setting refused in turn: StartIO fails, the log names the
+      interface, and the next stream starts on the same open box (fails before).
+    - Ported from the SL 2's `5f3112c` (its entry 139).
 
 ## Testing
 

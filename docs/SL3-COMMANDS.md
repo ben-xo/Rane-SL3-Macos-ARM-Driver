@@ -135,6 +135,9 @@ string is a constant, `"SL3.01.00"`, in the descriptor (same on every box).
 - **Clearing an endpoint's halt** (the standard `CLEAR_FEATURE(ENDPOINT_HALT)`) is accepted on both HID endpoints, `0x01`
   and `0x81`: the firmware clears the endpoint's stall bit, resets its data toggle (`TOGCTL`) and acknowledges (2.50 and
   2.31 `0x1736`, Rane's loader `0x10D2`). Any other endpoint feature stalls. The driver relies on it at every open.
+- **`SET_CONFIGURATION`** (0 and 1) **and `SET_INTERFACE`** (alternate settings 0 and 1 of the audio interfaces, 1 and 2)
+  are always acknowledged, on 2.50, on 2.31 and in the loader: the dispatcher doesn't look at what their handlers return
+  (2.50 `0x1681`, `0x1687`).
 - **`0x0a`** gates nothing by itself, but the dispatcher only runs while configured, so a host never
   sees 0.
 - **EEPROM commands.** The running firmware implements `0x02`/`0x03`/`0x16`/`0x17` exactly like the

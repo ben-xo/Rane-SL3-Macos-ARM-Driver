@@ -34,6 +34,8 @@ tested").
 - `sl3dbg stall 100`, then `150`, during a stream: no "N ms not captured", no playback restart (bug catalogue
   entries 50 and 51).
 - A replug with coreaudiod's log open: no "the object is not valid" line (bug catalogue entry 60).
+- A connect, an unplug and replug, and a stream's start: no "was refused" line in the driver's log (bug catalogue
+  entries 85 and 86).
 - A box that restarts while streaming: its clients start again (bug catalogue entry 65).
 - Serato DJ Pro 2.5.5 and `sl3apitest` with this Sl3Api, and `tools/lifecycle.sh`'s listen step (bug catalogue entries
   69 and 83).
