@@ -2,8 +2,8 @@
 
 Every firmware Rane released for the box, where it came from, which one is best, and how owners were offered
 it. It is the background to "Work toward the best available firmware" in `AGENTS.md`: the drivers and panels
-build toward the best firmware Rane released, and offer the update to a box that runs older. The structure and the method are the same in the four Rane
-drivers; each driver's block below is its own box's.
+build toward the best firmware Rane released, and offer the update to a box that runs older. The structure and
+the method are the same in the four Rane drivers; this copy covers this driver's devices.
 
 Facts only: versions, packages, dates and where they were found. The firmware itself, Rane's code and its keys
 are not in this repository and never go in it (`CONTRIBUTING.md`, section 11).
@@ -31,9 +31,6 @@ are not in this repository and never go in it (`CONTRIBUTING.md`, section 11).
 - **Package:** Rane's name for the driver package that carries it, or the application that does.
 - **Platform:** the system the package installs on.
 - **Date, Source:** when it was released, and where that is known from.
-- **Loader:** what runs in the box when it has no firmware to run, and the bootstrap Rane's software loads into
-  it to write firmware. Neither is firmware an owner chooses; both are listed so a version seen in the driver's
-  log can be placed.
 
 <!-- per-device { -->
 ## The SL 3
@@ -68,6 +65,9 @@ Windows, carries it, and none carries anything newer. Unlike the SL 2's, it reac
 driver, ASIO 1.3.5f2, carries 2.50.
 
 ### The loader
+
+What runs in the box when it has no firmware to run, and the bootstrap Rane's software loads into it to write
+firmware. Neither is firmware an owner chooses; both are listed so a version seen in the driver's log can be placed.
 
 - **No firmware:** a box whose EEPROM isn't marked bootable (after an update that didn't finish) enumerates as the
   EZ-USB's default device, with the same IDs and bcdDevice (`0x0000`) as the running firmware but no strings, and
