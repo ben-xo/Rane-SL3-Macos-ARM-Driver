@@ -5,10 +5,10 @@
 AGENTS.md                                          marked   21f69cdc8bb1a8ae3482b7e31e643ead all
 CONTRIBUTING.md                                    marked   d999457fe4922aab544f5797f4be2d5b all
 docs/TO-TEST.md                                    marked   75c0624750dfad54b687ee0f31520591 all
-docs/FIRMWARE-HISTORY.md                           marked   bf1653bf0fb4454cbaa8d52f0737cf89 all
 docs/RELEASING.md                                  marked   8ee6f992db2498f0c8edf6a20ae1db79 all
 docs/TESTING-STATUS.md                             marked   15de9b09bd33de4d56f1e747dc6a88af all
 docs/COMMUNITY-TESTING.md                          marked   bcfd985d7a5c7cbf9ecdc8f78e1313ae all
+docs/FIRMWARE-HISTORY.md                           marked   bf1653bf0fb4454cbaa8d52f0737cf89 all
 docs/PLATFORM.md                                   marked   163bfdb037a71a33f3a1271a56c2501d all
 tools/latency/README.md                            marked   4b0bfec3f3940e74446c789cacd2bff1 all
 #
@@ -41,6 +41,11 @@ tools/restart-audio.sh                             whole    0ad856fe6b44e6bff82d
 tools/stoplog.sh                                   whole    acc05380b992a47e5b96ebc99f7d48ad all
 tools/together.sh                                  whole    2fb6261530b20193440bdbad6c1472b5 all
 tools/sections.sh                                  whole    d54fb0f5fc66fd6f8e1e4157d60a0652 all
+tools/lifecycle.sh                                 whole    80b5da4d08cbecc99e09611ee8b2f732 all
+tools/test-lifecycle.sh                            whole    ae5072cf99670da0165595d9bad0b3d0 all
+tools/test-hwtest.sh                               body     f3bf87d30ee954bc287ac0f287f50594 all
+tools/standin-box.sh                               whole    db6354fb223dff46ee0671049cc86c76 all
+tools/test-together.sh                             whole    b45bb4bb8aabf214b6bdeaf85cfe164e all
 tools/validate-together.sh                         whole    6ad2a0e8f77b3a7922354136f8c9cfd8 all
 tools/timings.sh                                   whole    f31f81ae5676a740bead7a17d335c274 all
 tools/latency/driver-host.sh                       whole    bbda3ed2df5761be82e9d7809ac60040 all
@@ -61,10 +66,11 @@ tools/latency/devprobe.c                           whole    83e588b85a56744407a9
 tools/latency/logq.sh                              whole    dd1c020a5bd2b267f3ede51364f15cdd all
 tools/firmware/rane-attached.sh                    whole    13fb01763308cb968cdf9519da6ab0f0 all
 tools/firmware/test-rane-attached.sh               whole    b240865cf924aac810b5fd075689bc44 all
-tools/firmware/RECOVERY.md                         marked   b6cd9d210032243168705b4a73db0928 sl2,sl3
-tools/firmware/pi/pi-eeprom.py                     body     fa422485cfc9b961e3cd99be81dd3e92 sl2,sl3
-tools/firmware/pi/test-pi-eeprom.py                whole    a78aff302cdd92cf47719c4f6bd562b4 sl2,sl3
-tools/firmware/fx2flash.inc.m                      whole    013041e15137fec1ebfb55a8be7cbc71 sl2,sl3
+tools/firmware/armflash.h                          whole    d8cd213432686df34d9119bcf7018649 sl4,sixty
+tools/firmware/armflash.inc.m                      whole    a83291aeb7e3f9797c677e3dc3d3e287 sl4,sixty
+tools/firmware/test-armflash-standin.h             whole    dc9651dfbfccf80b78cfd4e70c0f23e8 sl4,sixty
+tools/firmware/test-armflash-standin.inc.m         whole    59909fad06033beec7085c415639e29b sl4,sixty
+tools/firmware/test-BOXflash-standin.sh            body     6acd0860cd44c402246c5569d18ed0a3 sl4,sixty
 tools/check-kernel-buffers.sh                      whole    008a2a9f09841260f46d8ca885a4264b all
 # tools/latency/volctl.c: the SL drivers only: it sets the device's volume, which the Sixty-series driver has none of.
 tools/latency/volctl.c                             whole    44a3b30c3234007e50cf0edddfee48be sl2,sl3,sl4
@@ -84,9 +90,9 @@ Installer/Español/Panel-de-Control.command        whole    adad3ae15f44c26ec151
 Installer/Español/Pruebas.command                 whole    2b5ae9ea040c64222910c7b33ee14458 all
 Installer/Español/Actualizar-Firmware.command     whole    b5c72e85c3fb0204efddca2909afac25 sl2,sl3
 Installer/Install.command                          body     3b35fb4f1d738634d0863885dcf3b95c all
-Installer/Update-Firmware.command                  body     7920d49471ed7b5024f664ac8822edbd sl2,sl3
 Installer/Uninstall.command                        body     71c09fc768a576a2b0ea139186b7d6f7 all
 Installer/Control-Panel.command                    body     f1a82e42193fec52d400ae257c74ed82 all
+Installer/Update-Firmware.command                  body     7920d49471ed7b5024f664ac8822edbd sl2,sl3
 Installer/package/scripts/preinstall               body     743464a133efdce9939a84bd3cb37304 all
 Installer/package/scripts/postinstall              whole    4199bf5e2df380c1f4b71a4cc1d2361f all
 Installer/package/Distribution.xml                 whole    ad845571b698b13c2d354aa6eca74bb1 all
@@ -97,38 +103,37 @@ tools/install-BOX.sh                               whole    89774cfc8594b1a5e33b
 plugin/engine/clock.inc.m                          whole    a2cb5ecddb100fae03a545f3bb7f19a5 all
 plugin/engine/frame-clock.inc.m                    whole    1e9a555b20b24cce7350b4947cefcf11 all
 plugin/engine/usb-close.inc.m                      whole    f2549c8fc3b043764afaac5571409986 all
-plugin/engine/lifecycle.inc.m                      whole    82591d25a0b8319f4f8af233d11e84a4 all
-plugin/engine/hw-status.inc.m                      whole    b558c5034e28bd55b8bcf093738396b1 all
-plugin/engine/hid-rules.inc.m                      whole    96334fa6d76ba46670708d40492ee1e6 all
-plugin/engine/rate.inc.m                           whole    3a39faa64aadead15aaaf37ab64f605b all
-# plugin/engine/volume.inc.m: the SL drivers only: the Sixty-series driver has no volume controls of its own.
-plugin/engine/volume.inc.m                         whole    89c49a1a663f4bf65a0dea1a01128a80 sl2,sl3,sl4
-plugin/engine/capture-progress.inc.m               whole    091a786b58c3893413fb46b9e90c9a87 all
-plugin/engine/playback-start.inc.m                 whole    135e8d696e14ade6ba0700aee3efba00 all
-plugin/engine/clock-track.inc.m                    whole    46ac404586742ce2ee59fcfb35e17bd8 all
-# plugin/engine/deck.inc.m: the SL drivers only: their decks' analogue thru; a Sixty-series mixer has no thru.
-plugin/engine/deck.inc.m                           whole    34ab21dc6048d4de65e31bf98465f04a sl2,sl3,sl4
 plugin/engine/models.inc.m                         whole    9939edb1f74c6e968b47e9c46362868e all
 plugin/RaneStatus.h                                whole    7361f101e6828d802d1ee03114264523 all
 plugin/RaneModel.h                                 whole    b44020c581bfa522b1d353cf18c8a656 all
 plugin/Device-Info.plist                           marked   0f39ef9cad7b28be572ba06ab23b1dee all
-plugin/engine/samples.h                            whole    c2c15e9f76762a6083c30287c89fbee0 all
+plugin/engine/lifecycle.inc.m                      whole    82591d25a0b8319f4f8af233d11e84a4 all
+plugin/engine/hw-status.inc.m                      whole    b558c5034e28bd55b8bcf093738396b1 all
+plugin/engine/hid-rules.inc.m                      whole    96334fa6d76ba46670708d40492ee1e6 all
+plugin/engine/rate.inc.m                           whole    3a39faa64aadead15aaaf37ab64f605b all
+# plugin/engine/deck.inc.m: the SL drivers only: their decks' analogue thru; a Sixty-series mixer has no thru.
+plugin/engine/deck.inc.m                           whole    34ab21dc6048d4de65e31bf98465f04a sl2,sl3,sl4
+# plugin/engine/volume.inc.m: the SL drivers only: the Sixty-series driver has no volume controls of its own.
+plugin/engine/volume.inc.m                         whole    89c49a1a663f4bf65a0dea1a01128a80 sl2,sl3,sl4
 tools/test-faults.inc.m                            whole    4768b067d453d760d1dcf999f8733351 all
 tools/test-model-uids.inc.c                        whole    f6d796dd89e0919ecb02e57f0ecfe6df all
 tools/facts.inc.c                                  whole    ed8beb9c712d51c975d5e302d2bd6d7d all
 tools/test-facts.c                                 whole    0e9d5767d629ebab6033718146f046a7 all
 tools/test-panel-commands.inc.m                    whole    522197315d13fac19660e42baac80566 all
 tools/test-panel-peaks.inc.m                       whole    15f103db14faec0e486817c91774b939 all
-tools/test-api-core.inc.m                          whole    94e30a56658239e5e244ecf0f35496a8 all
 tools/test-reports.inc.m                           whole    37f123dec3ac21a47e8ee787e87c9037 all
 tools/RaneApiCore.inc.m                            whole    7961948795cfa8feb3b18c74114d227e all
+tools/test-api-core.inc.m                          whole    94e30a56658239e5e244ecf0f35496a8 all
 tools/check-api-exports.sh                         whole    99b863d319b425bf7d8fce0d2e1a6f05 all
+tools/firmware/fx2flash.inc.m                      whole    013041e15137fec1ebfb55a8be7cbc71 sl2,sl3
+tools/firmware/RECOVERY.md                         marked   b6cd9d210032243168705b4a73db0928 sl2,sl3
+tools/firmware/pi/pi-eeprom.py                     body     fa422485cfc9b961e3cd99be81dd3e92 sl2,sl3
+tools/firmware/pi/test-pi-eeprom.py                whole    a78aff302cdd92cf47719c4f6bd562b4 sl2,sl3
 tools/mark-old-releases.sh                         whole    4ca05e684fa8c2b9157056e3a806e906 all
-tools/lifecycle.sh                                 whole    80b5da4d08cbecc99e09611ee8b2f732 all
-tools/test-lifecycle.sh                            whole    ae5072cf99670da0165595d9bad0b3d0 all
-tools/test-hwtest.sh                               body     f3bf87d30ee954bc287ac0f287f50594 all
-tools/standin-box.sh                               whole    db6354fb223dff46ee0671049cc86c76 all
-tools/test-together.sh                             whole    b45bb4bb8aabf214b6bdeaf85cfe164e all
+plugin/engine/capture-progress.inc.m               whole    091a786b58c3893413fb46b9e90c9a87 all
+plugin/engine/playback-start.inc.m                 whole    135e8d696e14ade6ba0700aee3efba00 all
+plugin/engine/clock-track.inc.m                    whole    46ac404586742ce2ee59fcfb35e17bd8 all
+plugin/engine/samples.h                            whole    c2c15e9f76762a6083c30287c89fbee0 all
 tools/controlpanel/build-app.sh                    body     9f5457eb524998e863331b7d099e9d46 all
 tools/controlpanel/RanePanel.swift                 whole    b42ad691221422607f74f3e88f9b44df all
 tools/controlpanel/test-panel-core.swift           whole    9f8a7c70cff786379c153571d30fd33b all
@@ -140,12 +145,15 @@ tools/hwtest.sh                                    body     526083c594faf87a103b
 tools/kit/BOXkit.sh                                body     93177314abe8fd2aa88d70d842c340f4 sl2,sl3,sl4
 tools/kit/BOXdiag.sh                               body     4e38dd40f4a126ed06a8a28ff3bc2066 all
 tools/device.sh                                    body     45a87047a0149b775f49e5ed1a2237ce all
-tools/check-package.sh                             body     85d99807a933ceb7bbe0f3a0e4b3c0b2 all
+tools/check-package.sh                             body     b26b32c9b2377a96be07620b53ffbf49 all
 tools/kit/kittest.sh                               whole    cdd12b92c9978d79ab51909602132d28 sl2,sl3,sl4
 keys tools/validate.sh all AT_BOX_AFTER_MIN AT_BOX_FOR_MIN EXTRA_CHECKS LOOP_AT LOOP_CABLE PRE_CHECKS RESTORE RTLAT_ARGS RTLAT_REF RUN_MIN SERATO TOOLS
 keys tools/hwtest.sh all API_ARGS API_NAMES APITEST AT_BOX_AFTER_MIN_DEBUG AT_BOX_AFTER_MIN_RELEASE AT_BOX_TAKES BOX_RATE_FIELD DBG dev_box_tests() dev_loop_tests() dev_phys_tests() dev_thru_skip() FLASH_COMPARES FLASH_HINT FLASH_NOBOX FW_NOT_RUNNING FW_RESTORE_HINT LIVE_READ LOG_ASSUMPTION LOG_DISCONNECT_STOP LOG_ROUTED LOG_WOKE LOOP_CH loop_describe() LOOP_GAIN_RANGE LOOP_NAME MODEL NOT_TESTABLE_RE PAD_BYTE PANEL_STREAM RATE_SWITCH RATE_SWITCH_WHERE switch_back() switch_flip() switch_label() switch_name() switch_pos() SWITCH_POSITIONS T_DPTEST T_EARLY T_FAULTS T_FWCHECK T_IO_SIZES T_PACKETS T_PEAKS T_RATETHRU T_READS T_RESTARTS T_STALE T_STOPS T_VOLUME THRU_RE USB_RE usb_socket() VOLUME
+keys tools/test-hwtest.sh all FW_VER std_cases() std_facts() std_gone() std_init() std_mode() std_panel() std_status() std_step() std_tools() STD_BY_DESIGN
 keys tools/kit/BOXkit.sh sl2,sl3,sl4 CONNECT_EN CONNECT_ES device_auto() device_config() device_guided() device_special() NEEDS NO_BOX_STEPS NOT_ASKED Q_HOST Q_MAC Q_PAD Q_STREAM Q_TONE Q_USB serato_more() SERATO_DECKS_EN SERATO_DECKS_ES TONE_EN TONE_ES TONE_PAIR WAIT_S
 keys tools/kit/BOXdiag.sh all OURS RANES dev_head() dev_sections()
+keys tools/firmware/pi/pi-eeprom.py sl2,sl3 ADDR BOX CHIP IMAGE IMAGE_LEN PAGE SIZE
+keys tools/firmware/test-BOXflash-standin.sh sl4,sixty ALT_PID AN_ANY ANY BOX_VER CHECK_IMAGE DUMP_TOOL HAL_NAME IMAGE_KIND IMG_VER LEAVE_ASIDE MODEL MODEL_ARG MODEL_PID NEW_VER NSEC OLD_VER OTHER_ARG OTHER_MODEL OTHER_PID OTHER_VER QUERIES USB_DEVICES
 keys Installer/Install.command all banner() closing() notice()
 keys Installer/Uninstall.command all leftovers()
 keys Installer/Control-Panel.command all banner()
@@ -157,5 +165,3 @@ keys tools/device.sh all API_FRAMEWORKS APP_NAME BIN_TOOLS DRIVER FLASHER LOG_TA
 keys tools/device.sh sixty DEV ZIP_FILE_SIM
 keys tools/hwtest.sh sixty NCH_IN NCH_OUT
 keys tools/check-package.sh all dev_checks() dev_option() ES_COMMANDS FIRMWARE_WORDS KIT_SH VERSION_BINS VERSION_BUNDLES ZIP_FILES ZIP_SCRIPTS ZIP_TREES
-keys tools/firmware/pi/pi-eeprom.py sl2,sl3 ADDR BOX CHIP IMAGE IMAGE_LEN PAGE SIZE
-keys tools/test-hwtest.sh all FW_VER std_cases() std_facts() std_gone() std_init() std_mode() std_panel() std_status() std_step() std_tools() STD_BY_DESIGN
