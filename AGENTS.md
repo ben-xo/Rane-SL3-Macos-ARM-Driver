@@ -128,8 +128,7 @@ still open, and `docs/TO-TEST.md` what is still to test.
 
 ## Platform lessons (CoreAudio HAL and IOUSBHost)
 
-The full list is under "Platform facts worth knowing" in `docs/SL3-AUDIO-ENGINE.md`. The ones that shape <!-- per-device: engine doc -->
-the design:
+The full list is in `docs/PLATFORM.md`. The ones that shape the design:
 
 - **Real-time completion handling is not available from user space**, and USB completion delivery stalls
   for 5–30 ms regardless of priority. Never design so that audio depends on a completion arriving on

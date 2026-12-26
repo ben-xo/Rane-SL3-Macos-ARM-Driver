@@ -101,15 +101,9 @@ here, which counts twice in the round trip; the input safety offset (counted onc
 
 ## Background
 
-**The HAL timeline.**
-- A HAL plug-in does not push audio on its own schedule. The HAL drives IO and keeps a sample timeline.
-- The plug-in's `GetZeroTimeStamp` tells the HAL which host time corresponds to which sample, in periods
-  (16384 samples here; `AudioServerPlugIn.h` requires at least 10923).
-- The HAL expects successive answers to lie on a straight line. If one falls off it, the HAL logs
-  `clockResetReason: TimeStampOutOfLine` and resets its clock, which is an audible gap.
-- WriteMix gives the driver output audio for timeline positions; ReadInput asks for input at timeline positions.
+What macOS does with any box is in `docs/PLATFORM.md`: the HAL's timeline, how late USB completions can be, and the
+platform facts worth knowing. This is the SL 3's own USB side.
 
-**USB.**
 - The SL 3 is a USB 2.0 high-speed device with isochronous endpoints: OUT 0x06 (asynchronous) and IN 0x82
   (implicit feedback). Both have `wMaxPacketSize` 126, which is 7 frames of 18 bytes (6 channels of packed
   24-bit samples) per 125 µs microframe; at 44.1 kHz the box sends 5 or 6 frames a microframe, at 48 kHz 6.
@@ -119,15 +113,6 @@ here, which counts twice in the round trip; the input safety offset (counted onc
   packet sizes should follow IN packet sizes. Linux's `snd-usb-audio` runs the box this way too, the OUT
   sizes copied from IN: playback and two-deck DVS in Mixxx had no glitches "so far" [reported: #2,
   firmware 2.50].
-
-**Completion latency.**
-- USB completions are delivered on a dispatch queue in the driver's process. The kernel can hold them before
-  any thread is woken: stalls of 5–11 ms about once a minute were measured here, and other projects report
-  up to 30 ms under load.
-- Real-time scheduling cannot be obtained for those threads from user space. `thread_policy_set` is refused
-  on GCD threads with `KERN_POLICY_STATIC`, and joining a CoreAudio workgroup is refused for non-real-time
-  threads. Even real-time threads see the same delays, because the delay comes before wake-up.
-- Any design that must react to a completion within a few ms will drop out under some conditions.
 
 ## Design
 
@@ -614,36 +599,6 @@ after a box with no firmware, as the SL 3's bcdDevice doesn't tell it), or that 
   quitting Serato puts every deck back on thru. During one 5-minute session one millisecond of capture was
   missed (filled with silence, one 3-frame input dropout), during a burst of `0x34` overload reports.
 
-## Platform facts worth knowing
-
-- Real-time priority for USB completion threads is not available from user space, and would not help anyway.
-- Completion delivery stalls happen about once a minute, of 5–11 ms, and they are worst when the Mac is idle.
-- `ioDataWithCapacity:` buffers keep their interface claimed. Release them before the next stream claims it.
-- The HAL reads safety offsets at device setup. Neither `PropertiesChanged` nor a no-op configuration change
-  refreshes them; taking the device out of the device list and putting it back does. Whether a configuration change
-  that does change the offset has the HAL read it is not known: Apple's `AudioServerPlugIn.h` names "changing the safety
-  offset" among the changes that must go through `RequestDeviceConfigurationChange`, and libASPL's `SetSafetyOffsetAsync`
-  relies on it [read]. A debug build tries it (`sl3dbg cfgsafety 1`, "Still open"); the box test is in `docs/TO-TEST.md`.
-- A HAL plug-in can keep settings across restarts in the storage the HAL keeps for it (`WriteToStorage`,
-  `CopyFromStorage`).
-- An isochronous transfer scheduled 4 frames ahead was refused (`0xe00002ee`) on an M-series Mac. Start 8 ahead.
-- Capture completions are stamped about 0.9 ms into their frame (the last packet is microframe 7, at
-  0.875 ms), so the stack stamps at the bus. Only delivery to the handler is delayed.
-- Isochronous IN data is in the transfer's buffer before its microframe ends, long before the completion,
-  with plain heap buffers too: the controller writes straight into them. The kernel also updates the
-  transaction list in our own array (`completeCount`, `timeStamp`) before the completion, 0–2 ms after
-  the microframe; the completion handler is passed that same array.
-- Under a load that makes the Mac swap (six 4K x264 encodes, 48 GB RAM), the HAL reports IO overloads
-  at a 64-frame buffer whatever the driver's safety offsets; the driver had every frame ready.
-- When a device disappears while a client streams, the HAL sends that client's StopIO afterwards.
-- A HAL client's property query can be answered by the HAL from its own model of the device without reaching
-  the plug-in (e.g. `OwnedObjects` with a class qualifier).
-- After `killall coreaudiod`, some long-running processes keep stale state:
-  - QuickLookUIService and AirPlayXPCHelper ignore SIGTERM and need `kill -9`.
-  - Control Center drops the device from its menu until it is restarted.
-
-  `tools/install-sl3.sh` handles this.
-
 ## Bug catalogue
 
 Each entry: symptom → cause → fix → how to test for it again → commit. Tests marked *(debug)* need a debug
@@ -990,8 +945,8 @@ setting or early read (44), and the heartbeat below.
     - Cause: the first of these two [measured and read: "Four stops in one run", below]:
       - The kernel delivered the aborted transfers' completions to the USB queue late, after the release
         block had run: completion delivery stalls for 5–30 ms whatever the priority (`AGENTS.md`, "Platform
-        lessons"). Of that range, 5–11 ms about once a minute was measured here, and up to 30 ms under load is
-        other projects' report ("Completion latency", above); this stop came under dptest's load. The more
+        lessons"). Of that range, 5–11 ms about once a minute was measured on an SL 2, and up to 30 ms under load is
+        other projects' report (`docs/PLATFORM.md`, "Completion latency"); this stop came under dptest's load. The more
         likely, as the next stop counted 0 [inferred].
       - An abort returned early, without aborting. It can't be ruled out: both aborts passed `error:nil`, so
         a refused abort went unseen.
@@ -1220,8 +1175,9 @@ setting or early read (44), and the heartbeat below.
       again if that isn't its choice (`relist_if_hal_stale`). A stream running then puts that off (a device can't be set up again under
       it), so it is tried again once nothing has streamed for a second, where the decks go back on thru: not at the stop itself, as an
       app's brief stop would lose the device. The driver logs when a stream puts it off, as that stream's input has the HAL's offset.
-    - Why setting it up again, not a configuration change: the record's "Platform facts" say a no-op configuration change doesn't have
-      the HAL read the offsets again. That was never measured; testing it is for 1.5.1.
+    - Why setting it up again, not a configuration change: a no-op one doesn't have the HAL read the offsets again
+      (`docs/PLATFORM.md`, "Platform facts worth knowing"). Whether one that changes the offset does was never measured; testing
+      it is for 1.5.1.
     - Test: `make faulttest`: the HAL reads 1.5 ms, the box opens on USB 2, and the HAL then reads 6 ms; with a stream running at the
       open, it reads 6 ms a second after the stream stops. Each fails on the code before.
     - Ported from the SL 2's `56fd750` and `b11f04b` (its entry 98).
