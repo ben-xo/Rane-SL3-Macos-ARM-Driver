@@ -1,9 +1,10 @@
 # Rane SL 3 macOS Driver (Apple Silicon and Intel)
 
-**Looking for the Rane SL 2, SL 4, Sixty-One, Sixty-Two, Sixty-Four or Sixty-Eight?** →
+**Looking for the Rane SL 2, SL 4, Sixty-One, Sixty-Two (and Sixty-Two Z), Sixty-Four or
+Sixty-Eight?** →
 [SL 2 driver][sl2] · [SL 4 driver][sl4] · [Sixty-series driver][sixty]
 
-**¿Buscas el Rane SL 2, SL 4, Sixty-One, Sixty-Two, Sixty-Four o Sixty-Eight?** →
+**¿Buscas el Rane SL 2, SL 4, Sixty-One, Sixty-Two (y Sixty-Two Z), Sixty-Four o Sixty-Eight?** →
 [driver del SL 2][sl2] · [driver del SL 4][sl4] · [driver de la serie Sixty][sixty]
 
 **Native User-Space CoreAudio Driver + Serato DJ Pro 2.5.5 Bridge (`Sl3Api.framework`) for Rane SL 3
@@ -35,7 +36,7 @@ with modern macOS (Monterey, Ventura, Sonoma, Sequoia, and newer):**
   support the SL 3. It unlocks DVS `ABS` / `REL` / `INT` modes and `THRU` control.
 * ✅ **NO SIP Disable Required:** Runs 100% in user space via Apple's modern `AudioServerPlugIn`
   (CoreAudio HAL) and `IOUSBHost` frameworks, plus a custom Universal `Sl3Api.framework` user-space
-  bridge.
+  bridge. It does NOT need the Mac's security lowered (SIP / Reduced Security).
 * ✅ **Includes the SL 3 Control Panel app** (in Applications, macOS 12+) and a terminal control
   utility (`sl3panel`) to show each deck's **LINE/PHONO** switch (one per deck on the SL 3),
   toggle **Thru** per deck, set the **phono sensitivity**, and change sample rates (**44.1 kHz /
@@ -46,7 +47,8 @@ with modern macOS (Monterey, Ventura, Sonoma, Sequoia, and newer):**
 * ✅ **Low-latency DVS engine, shared with the Rane SL 2 driver:** deep-scheduled late-write playback
   and early-read capture ([docs/SL3-AUDIO-ENGINE.md][engine]). On the SL 3 it measures an 8.5 ms DVS
   round trip at Serato's 1 ms (48-frame) buffer at 48 kHz.
-* ✅ **Output volume and mute** from the menu bar and the volume keys.
+* ✅ **Output volume and mute** from the menu bar and the volume keys, and per channel in Audio MIDI
+  Setup.
 
 ### Install
 
@@ -65,6 +67,7 @@ If Rane's original driver is installed, the installer removes it: this driver re
 
 ### How the driver works day to day
 
+* Download and install **Serato DJ Pro 2.5.5** from Serato's official archive.
 * Connect your Rane SL 3 by USB and open **Serato DJ Pro 2.5.5**: it finds the sound card at once
   and enables the `ABS` / `REL` / `INT` and `THRU` modes on all three decks. In Serato, Left Deck is
   Deck 1, Right Deck is Deck 2 and Aux is Deck 3. On a Mac with M1 or later, the first time you open
@@ -80,8 +83,8 @@ If Rane's original driver is installed, the installer removes it: this driver re
   the phono sensitivity, the output volume and the sample rate (44100 Hz / 48000 Hz), with level
   meters.
 * **Output volume:** the SL 3 has no volume control of its own, so the driver provides one. It
-  applies to everything the SL 3 plays, **Serato's decks included**: if your decks sound quiet in
-  Serato, check the SL 3's volume.
+  applies to everything the SL 3 plays, **Serato's decks included**, and macOS remembers it: if your
+  decks sound quiet in Serato, check the SL 3's volume.
 * **Hot plugging:** you can plug and unplug the Rane SL 3's USB at any time.
 * **On an older Mac with USB 2 only** (such as a 2010 MacBook Air), heavy background work can cause
   brief input dropouts, which Serato in `REL` hears as a dropout and a small slip. Close other apps
@@ -89,12 +92,16 @@ If Rane's original driver is installed, the installer removes it: this driver re
 
 ### The commands in the folder
 
-* **`Install.command`** installs the driver; **`Uninstall.command`** removes it. macOS keeps the
-  driver's settings (the sample rate, the volume, the input safety offset and Serato's decks), so a
-  later install starts with them.
+* **`Install.command`** installs the CoreAudio driver, the `Sl3Api.framework` library for Serato DJ
+  Pro 2.5.5, the SL 3 Control Panel app and the `sl3panel`, `sl3dump` and `sl3flash` tools;
+  **`Uninstall.command`** removes them. macOS keeps the driver's settings (the sample rate, the
+  volume, the input safety offset and Serato's decks), so a later install starts with them.
 * **`Control-Panel.command`** opens the SL 3 Control Panel app.
 * **`Update-Firmware.command`** updates the SL 3's firmware to 2.50 (Rane's last), or recovers an
-  SL 3 left with no firmware. The SL 3 Control Panel app offers it when it's needed.
+  SL 3 left with no firmware. It downloads Rane's 2.0.1f2 driver from inMusic (Rane's owner) or the
+  Internet Archive, checks it is the original file, saves a copy of the current firmware and asks
+  before writing. It never installs firmware older than the box's. The SL 3 Control Panel app offers
+  it when it's needed.
 * **`Test-Kit.command`** and **`Diagnostic-Capture.command`** are for the next section.
 * **`Español`** has the install, uninstall, control-panel, firmware and test-kit commands in
   Spanish, and **`tools`** has what the commands use.
@@ -135,7 +142,8 @@ Macs Intel) con macOS Monterey, Ventura, Sonoma, Sequoia o posterior:**
   oficial compatible con la SL 3. Activa los modos DVS `ABS` / `REL` / `INT` y `THRU`.
 * ✅ **SIN desactivar la seguridad del Mac (SIP):** Todo funciona en espacio de usuario mediante un
   plugin HAL de CoreAudio (`SL3Device.driver` sobre `IOUSBHost`) junto con un puente nativo
-  Universal (`Sl3Api.framework`).
+  Universal (`Sl3Api.framework`). NO requiere desactivar la seguridad del Mac (SIP / Reduced
+  Security).
 * ✅ **Incluye la app SL 3 Control Panel** (en Aplicaciones, macOS 12+) y la utilidad de control
   (`sl3panel`) para ver el selector **LINE/PHONO** de cada plato, activar/desactivar **Thru** por
   plato, ajustar la **sensibilidad phono** y elegir entre **44.1 kHz y 48 kHz** (48 kHz por
@@ -145,7 +153,8 @@ Macs Intel) con macOS Monterey, Ventura, Sonoma, Sequoia o posterior:**
 * ✅ **Motor de audio de baja latencia, compartido con el driver de la Rane SL 2** (escritura tardía
   y lectura anticipada de la captura; en la SL 3 mide 8.5 ms de ida y vuelta DVS con el búfer de
   Serato de 48 frames a 48 kHz).
-* ✅ **Volumen y silencio de salida** desde la barra de menús y las teclas de volumen.
+* ✅ **Volumen y silencio de salida** desde la barra de menús y las teclas de volumen, y por canal en
+  Configuración de Audio MIDI.
 
 ### Instalar
 
@@ -167,6 +176,7 @@ Si el driver original de Rane está instalado, el instalador lo quita: este driv
 
 ### Cómo funciona el driver en el día a día
 
+* Descarga e instala **Serato DJ Pro 2.5.5** desde el archivo oficial de Serato.
 * Conecta tu Rane SL 3 por USB y abre **Serato DJ Pro 2.5.5**: detectará la tarjeta al instante y
   activará los modos `ABS` / `REL` / `INT` y `THRU` en los tres platos. En Serato, el Left Deck es
   el Deck 1, el Right Deck es el Deck 2 y el Aux es el Deck 3. En un Mac con M1 o posterior, si es
@@ -182,8 +192,8 @@ Si el driver original de Rane está instalado, el instalador lo quita: este driv
   canal, ajusta la sensibilidad phono, el volumen de salida y la frecuencia de muestreo (44100 Hz /
   48000 Hz), con medidores de nivel.
 * **Volumen de salida:** la SL 3 no tiene control de volumen propio, así que lo aporta el driver.
-  Afecta a todo lo que suena por la SL 3, **incluidos los platos de Serato**: si suenan bajos en
-  Serato, revisa el volumen de la SL 3.
+  Afecta a todo lo que suena por la SL 3, **incluidos los platos de Serato**, y macOS lo recuerda:
+  si suenan bajos en Serato, revisa el volumen de la SL 3.
 * **Conexión en caliente:** puedes enchufar y desenchufar la Rane SL 3 por USB en cualquier momento.
 * **En un Mac antiguo con USB 2 solamente** (como un MacBook Air de 2010), el trabajo pesado de
   fondo puede causar cortes breves en la entrada, que Serato en `REL` oye como un corte y un pequeño
@@ -193,13 +203,17 @@ Si el driver original de Rane está instalado, el instalador lo quita: este driv
 
 En `Español`:
 
-* **`Instalar.command`** instala el driver; **`Desinstalar.command`** lo elimina. macOS guarda los
-  ajustes del driver (la frecuencia de muestreo, el volumen, el margen de seguridad de entrada y los
-  decks de Serato), así que una instalación posterior empieza con ellos.
+* **`Instalar.command`** instala el driver CoreAudio, la librería `Sl3Api.framework` para Serato DJ
+  Pro 2.5.5, la app SL 3 Control Panel y las utilidades `sl3panel`, `sl3dump` y `sl3flash`;
+  **`Desinstalar.command`** los elimina. macOS guarda los ajustes del driver (la frecuencia de
+  muestreo, el volumen, el margen de seguridad de entrada y los decks de Serato), así que una
+  instalación posterior empieza con ellos.
 * **`Panel-de-Control.command`** abre la app SL 3 Control Panel.
 * **`Actualizar-Firmware.command`** actualiza el firmware de la SL 3 a la versión 2.50 (la última de
-  Rane), o recupera una SL 3 que ha quedado sin firmware. La app SL 3 Control Panel lo ofrece cuando
-  hace falta.
+  Rane), o recupera una SL 3 que ha quedado sin firmware. Descarga el driver 2.0.1f2 de Rane desde
+  inMusic (la dueña de Rane) o el Internet Archive, comprueba que es el archivo original, guarda una
+  copia del firmware actual y pregunta antes de escribir. Nunca instala un firmware más antiguo que
+  el de la caja. La app SL 3 Control Panel lo ofrece cuando hace falta.
 * **`Pruebas.command`** es para la sección siguiente.
 
 En la carpeta de arriba están los mismos comandos en inglés, **`Diagnostic-Capture.command`** (solo
