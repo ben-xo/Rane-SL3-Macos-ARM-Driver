@@ -72,6 +72,8 @@ If you close the window or press Control-C, the kit stops and still writes the z
   track for about a minute, and type **y** if it played cleanly, **n** if not. Last, what Deck 3 (AUX) showed when
   Serato opened.
   - What's normal: the decks, each as you left it; the track plays cleanly.
+- **Did you unplug the SL 3?** Only if it was disconnected during the test. Type **y** if you unplugged it, **n** if not.
+  - What's normal: you aren't asked.
 
 The SL 3 has no THRU lamps. If you want to see a deck's thru, listen at the mixer, look at Serato's deck, or
 open the SL 3 Control Panel: the kit doesn't ask.

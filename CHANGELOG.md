@@ -6,6 +6,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 
 ### Added
 - The diagnostic gives the counts macOS keeps for each USB port between the Mac and the SL 3 (connections, failed enumerations, failed addresses and overcurrents), where macOS has them, and the test kit compares them at its start and end: a poor cable, plug or port shows there.
+- If the SL 3 was disconnected during the test kit when no step asked for it, the kit asks once, at the end, whether you unplugged it.
 - `CREDITS.md` names the project's contributors and testers. The README links to it, the installer's last page thanks them by name, and the test report form says that whoever sends one is added unless they'd rather not be.
 - The SL 3 Control Panel's About box shows the app's version and links to the project's page on GitHub.
 - The driver's settings property (`sl3c`): each deck's phono sensitivity, as the driver reads it from the SL 3, set through it a deck at a time, and each change announced, a client's through `sl3h` included, so a client listening to it sees a change at once.
