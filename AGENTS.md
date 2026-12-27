@@ -323,8 +323,7 @@ Which tests each kind of change needs:
   hooks (`sl3dbg stall`, `sl3dbg errpkts`) to reproduce stalls and errors instead of waiting for them.
 - Connect and status changes: unplug and replug while idle and while streaming; check Audio MIDI Setup
   and `sl3panel`.
-- Client changes: `sl3apitest` (both slices), Rane's SL 3 control panel, and Serato DJ Pro where possible.
-  Client testing is with Serato DJ Pro 2.5.5, which loads `Sl3Api`.
+- Client changes: `sl3apitest` (both slices), and Serato DJ Pro 2.5.5, which loads `Sl3Api`, where possible.
 <!-- } -->
 - **Ask for a box run only when it proves something, and say what:** what changed since the last passing run,
   and what this run shows. Don't test again what a change can't affect, and don't test a build nobody is
