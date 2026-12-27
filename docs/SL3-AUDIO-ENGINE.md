@@ -1221,9 +1221,9 @@ setting or early read (44), and the heartbeat below.
     - Test: `make faulttest`: the HAL reads 1.5 ms, the box opens on USB 2, and the HAL then reads 6 ms; with a stream running at the
       open, it reads 6 ms a second after the stream stops. Each fails on the code before.
     - Ported from the SL 2's `56fd750` and `b11f04b` (its entry 98).
-50. **On a USB 3 controller, a busy Mac could lose the SL 3's input for moments: "N ms not captured".**
+50. **On a USB 3 controller, a busy Mac could miss the SL 3's input for moments: "N ms not captured".**
     - Symptom: seen on an SL 2 (its issue #59, a MacBookPro13,2, Intel, macOS 12.7.6, a USB 3 controller, 1.5 ms offset): over about
-      20 minutes, input lost 26 times, gaps of 5 to 108 ms, in bursts that came with load (`log show`, a video in a browser), audible
+      20 minutes, input missed 26 times, gaps of 5 to 108 ms, in bursts that came with load (`log show`, a video in a browser), audible
       in REL. The SL 3's driver queued capture the same way [read].
     - Cause: a gap is USB frames with no capture request queued. The driver kept 64 requests of 1 ms queued, each re-queued from its
       own completion, so a completion stall of more than about 60 ms left the next frame passed [inferred: the gaps put the stalls at
@@ -1755,8 +1755,8 @@ repository's history holds the OpenSL3 driver this one replaced, and the OpenSL3
 - `capdepth <n>`, `caplead <n>`, `playdepth <n>`: the next streams' capture requests in flight, how far ahead the first is,
   and the playback transfers queued (0: the driver's own), for finding a controller's limits (bug catalogue entry 52). The debug build
   logs each capture refusal with how far ahead it was, the requests in flight and how late the completion before it was handled.
-- `lose <ms>`: the next capture request skips that many USB frames, so that much input is lost as after a long stall (the
-  "not captured" line, silence, Input Lost), with playback and the USB queue untouched. The gap comes where the capture
+- `lose <ms>`: the next capture request skips that many USB frames, so that much input is missed as after a long stall (the
+  "not captured" line, silence, Input Missed), with playback and the USB queue untouched. The gap comes where the capture
   queue ends, its depth later.
 - `noearly 1|0`: switch the early capture read off (on), as on a Mac where it can't work: the next
   stream judges it not working.

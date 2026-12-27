@@ -49,7 +49,7 @@ tested").
   climbs.
 - Input counted by its cause (bug catalogue entry 87), with the debug build: with a good cable, over the longest run, and
   after a sleep, `sl3panel status` says "Input Damaged : none" and no stream's stop logs "packets that failed". With
-  `sl3dbg errpkts 20` in a stream, damaged goes up by one, and the stop logs 20 packets; with `sl3dbg lose 50`, lost goes up
+  `sl3dbg errpkts 20` in a stream, damaged goes up by one, and the stop logs 20 packets; with `sl3dbg lose 50`, missed goes up
   by one; neither adds to late. After an unplug in mid-stream, the stop's line, if there is one, counts none of the
   packets the unplug failed.
 - With Serato DJ Pro 2.5.5 and timecode: no thru burst at the mixer after a replug mid-stream or at Serato's
