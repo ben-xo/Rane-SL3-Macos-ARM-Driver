@@ -249,8 +249,11 @@ go silent when a host stops and its heartbeat with it (medium confidence).
   2.31 and 2.50). Rane's kext selects alt 1 once, when it loads, so it sees them only then; the driver
   selects it at every stream start and discards each stream's first millisecond of capture
   (`docs/SL3-AUDIO-ENGINE.md`, entry 30). After that, IN packets are committed by the external FIFO
-  master, which therefore decides the 5/6-frame pattern; the 8051 never touches sample data. Both are refused unless
-  configured at high speed. Alt 0 un-configures the endpoint.
+  master, which therefore decides the 5/6-frame pattern; the 8051 never touches sample data. With no
+  packet committed, the FX2 answers the Mac's request with a zero-length packet by itself [read: the EZ-USB
+  Technical Reference Manual, `EPxISOINPKTS`; `EP2ISOINPKTS` is 1, one packet per microframe], so a streaming
+  box doesn't leave a request unanswered for want of audio. Both are refused unless configured at high speed.
+  Alt 0 un-configures the endpoint.
 - Audio itself also needs the DSP running and PD1 high, which the firmware does on its own after a
   high-speed SET_CONFIGURATION (above); no vendor command is needed. Channel order and jack mapping
   are decided by the DSP/FIFO side and cannot be read from the 8051 code; Rane's prefPane labels the

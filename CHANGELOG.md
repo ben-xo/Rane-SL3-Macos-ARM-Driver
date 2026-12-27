@@ -14,6 +14,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 - For developers: `make format` lays out the Swift, to the settings in `.swift-format`; the C and Objective-C are still laid out by hand.
 
 ### Changed
+- Input that goes wrong is counted by its cause, at most once a second each: late (it came after it was needed), missed (the Mac didn't collect it) or damaged on the way (a poor cable, plug, port or hub). The SL 3 Control Panel's "Input dropped out" is now "Input late", `sl3panel status` says "Input Late", and missed or damaged input no longer adds to it, so no warning hides another. The driver logs any damaged packets when a stream stops.
 - The SL 3 Control Panel gives each warning in one short line, with a button that opens what it means and what to do about it over the window, which no longer grows with it.
 - The test tools and the download's test kit take the SL 3's facts that its model table holds (its name, USB IDs, rates, channels, decks and switches) from `tools/facts.sh`, which `make facts` writes from the table, instead of keeping copies; the kit and the diagnostic now also recognise an SL 3 at its alternate USB ID (`0x0003`).
 - The SL 3 Control Panel reads and sets the phono sensitivities through the driver (`sl3c`) instead of sending the SL 3 commands of its own, says so when the box doesn't take one, and its pickers follow a change made elsewhere at once.
