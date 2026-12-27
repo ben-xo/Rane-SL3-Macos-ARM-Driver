@@ -46,12 +46,10 @@ diagnostics and debug commands.
   marks it bootable and restarts the box, `0x1a` / `0x1b` reconnect it under another product ID, `0x33`
   saves the phono sensitivities to the EEPROM. Never send the others to a working box to "see what
   happens". A box left after `0x17` without a `0x16` comes up with no firmware at its next power-up.
-  Earlier notes on this box called `0x17` "probably firmware version": it is not.
 - **A wrong flash can brick the box beyond USB recovery.** The recovery then is writing the EEPROM chip
   directly with a SOIC-8 clip and a programmer. `sl3flash` writes only when told to by name
   (`--update`; with no action it prints its usage and does nothing), saves the EEPROM first and verifies
-  the whole image before it sends `0x16`; keep those guarantees in any change to it. It has updated an
-  SL 3 from firmware 2.31 to 2.50.
+  the whole image before it sends `0x16`; keep those guarantees in any change to it.
 - **A read-only flasher action (`--check`, with `--wait`) may run with a box attached or not.** Anything that
   can write (`--update`, `--force`), and `--backup-only`, which loads Rane's loader into a box with no firmware,
   runs only as a step in an approved run plan, and never as a test on a working box. Scripts that exercise
