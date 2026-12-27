@@ -14,6 +14,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 - For developers: `make format` lays out the Swift, to the settings in `.swift-format`; the C and Objective-C are still laid out by hand.
 
 ### Changed
+- The SL 3 Control Panel gives each warning in one short line, with a button that opens what it means and what to do about it over the window, which no longer grows with it.
 - The test tools and the download's test kit take the SL 3's facts that its model table holds (its name, USB IDs, rates, channels, decks and switches) from `tools/facts.sh`, which `make facts` writes from the table, instead of keeping copies; the kit and the diagnostic now also recognise an SL 3 at its alternate USB ID (`0x0003`).
 - The SL 3 Control Panel reads and sets the phono sensitivities through the driver (`sl3c`) instead of sending the SL 3 commands of its own, says so when the box doesn't take one, and its pickers follow a change made elsewhere at once.
 - The SL 3 Control Panel switches a deck's output through the driver (`sl3t`) instead of sending the SL 3 a command of its own, and its switches follow a change Serato or `sl3panel` makes at once, not up to half a second later.

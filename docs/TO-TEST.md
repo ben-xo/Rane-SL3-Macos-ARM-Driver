@@ -44,6 +44,9 @@ tested").
 - The Control Panel while a box is plugged in: "The SL 3 isn't ready" shows for no more than a moment while the
   driver lists it.
 - The Control Panel's About box, on macOS 12 and on a newer one: the app's version, and its link opens the project's page.
+- The Control Panel's button beside a warning, on macOS 12 and on a newer one: it opens the warning's explanation with the
+  mouse, from the keyboard (with Keyboard navigation on) and with VoiceOver, and the explanation stays open as a count
+  climbs.
 - With Serato DJ Pro 2.5.5 and timecode: no thru burst at the mixer after a replug mid-stream or at Serato's
   launch (bug catalogue entry 35); Serato opens each deck as it was left, over several launches (entry 45).
 - Shorter transfers or a smaller write guard, for up to ~1 ms less output latency (ENG-03).
