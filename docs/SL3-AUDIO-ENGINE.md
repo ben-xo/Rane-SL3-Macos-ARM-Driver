@@ -260,9 +260,9 @@ the four Rane drivers, which `plugin/SL3Device.m` includes.
   how often input came too late to use since the device was set
   up (the box connected, or the offset changed: what is late at another offset says nothing about this one),
   how often the Mac missed input since the box connected, and when it last did (input that never
-  came, which no offset helps), and how many USB hubs the box is behind
+  came, which no offset helps), how often input was damaged on the way, and when it last was, and how many USB hubs the box is behind
   (its ancestors in the I/O Registry that are USB devices). The SL 3 Control Panel warns about the early
-  read, about missed input and about late input, and shows the hub count. A high-speed hub
+  read, and about damaged, missed and late input, and shows the hub count. A high-speed hub
   adds no latency that matters here (it forwards packets within microseconds, inside the 125 us
   microframe schedule); the SL 2's figures were measured through two.
 - **Input that goes wrong is counted by its cause.** The HAL gets silence for all of it, but the cure differs:
@@ -287,7 +287,6 @@ the four Rane drivers, which `plugin/SL3Device.m` includes.
   - An SL 3 with nothing to send doesn't look damaged: it answers with an empty packet, which came whole and isn't
     counted (docs/SL3-COMMANDS.md, "Audio streaming"). Its firmware (2.31 and 2.50) switches the capture endpoint off only
     when the Mac selects setting 0, and before it leaves the bus: for `0x1a` or `0x1b`, or with the USB power gone [read].
-  - The damaged count is in the log only.
 
 **Where the code is.** The counts by cause (`cap_fault_*`, `cap_count`) are `plugin/engine/capture-faults.inc.m`, the same in the four Rane
 drivers, which `plugin/SL3Device.m` includes.
@@ -544,8 +543,8 @@ one.
   external-power input and the USB state. Fields are only ever added at the end. Its layout is `plugin/RaneStatus.h`,
   the same in the four drivers: the SL 2's bytes 0 to 135 (the SL 3's USB link and power supply among them, as 32-bit
   fields at the SL 2's places), then `status_layout` (`RANE_STATUS_LAYOUT`, 'RST1'), the box's own rate as it last
-  said or was set to, the model's product ID, whether a stand-in runs, the open device's USB registry entry ID, and
-  the SL 3's overload flags at byte 160. A client reads those only in a packet that long with that mark; the driver,
+  said or was set to, the model's product ID, whether a stand-in runs, the open device's USB registry entry ID, the SL 3's
+  overload flags at byte 160, and the damaged input. A client reads those only in a packet that long with that mark; the driver,
   Sl3Api, `sl3panel` and the Control Panel build from the one header and are installed together. The serial is the
   USB serial string, `SL3.01.00` on every SL 3 (the box has no per-unit serial). The driver tells the HAL when the box opens or
   closes and when its boot mode changes (`prop_notify`, after every store of those).
