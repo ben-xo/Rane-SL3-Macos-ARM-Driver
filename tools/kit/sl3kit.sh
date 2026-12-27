@@ -41,7 +41,7 @@ PANEL=$PANEL_INSTALLED
 NEEDS=1.4.4                                  # the driver and panel with `stream`
 WAIT_S=${SL3KIT_WAIT_S:-300}
 # The questions the shared steps answer (docs/OPEN-QUESTIONS.md).
-Q_MAC=SYS-01; Q_HOST=SYS-03; Q_USB="USB-02 USB-03"; Q_STREAM=SYS-01; Q_TONE=SYS-01
+Q_MAC=SYS-01; Q_HOST=SYS-03; Q_USB="USB-02 USB-03"; Q_CONN=USB-04; Q_STREAM=SYS-01; Q_TONE=SYS-01
 Q_PAD=""                                     # none: the SL 3's samples are packed 24-bit, with no pad byte
 NOT_ASKED="USB-01, FW-02 and LDR-01 to LDR-03 (a box with no firmware), FW-03 (firmware updates), BOX-03, BOX-05 and ENG-01 (a loopback cable), USB-02 at full speed (a USB 1.1 hub)"
 CONNECT_EN="Connect the SL 3 to this Mac with its USB cable."
@@ -251,6 +251,18 @@ log_since() {   # <start> <pattern>: the driver's log lines since then that matc
     printf '%s\n' "$l" | grep -E "$2" | sed -E "s/.*\\[$LOG_TAG\\] //"
 }
 now() { date '+%Y-%m-%d %H:%M:%S'; }
+# The counts macOS keeps for the USB ports to the box (the diagnostic's probe_usb_ports), at the start and at the end: a
+# connection that dropped in between shows, and on which port.
+PORTS_START=
+usb_ports_now() { /bin/bash "$HERE/${SLUG}diag.sh" --ports 2>/dev/null; }
+ports_check() {
+    local end one
+    end=$(usb_ports_now)
+    case $PORTS_START in "port of "*) ;; *) record SKIP auto.ports "$Q_CONN" "no counts at the start${PORTS_START:+: $PORTS_START}"; return ;; esac
+    one=$(printf '%s\n' "$PORTS_START" | paste -sd';' - | sed 's/;/; /g')
+    if [ "$end" = "$PORTS_START" ]; then record DONE auto.ports "$Q_CONN" "the same at the start and the end: $one"
+    else record DONE auto.ports "$Q_CONN" "at the start: $one; at the end: $(printf '%s\n' "$end" | paste -sd';' - | sed 's/;/; /g')"; fi
+}
 stop_bg() { if [ -n "$BG" ]; then kill -INT "$BG" 2>/dev/null; wait "$BG" 2>/dev/null; BG=; fi; }
 
 # ---------------------------------------------------------------------------- the end: summary and zip
@@ -258,6 +270,7 @@ stop_bg() { if [ -n "$BG" ]; then kill -INT "$BG" 2>/dev/null; wait "$BG" 2>/dev
 finish() {
     trap - INT TERM
     stop_bg
+    ports_check
     # shellcheck disable=SC1010  # done: the count of steps done, a name here, not the keyword
     local done fail skip t1 at
     # The run's times, for tools/timings.sh and the summary: `key value` lines, a time as HH:MM:SS then
@@ -352,6 +365,8 @@ if ! on_usb; then
     fi
     sleep 3   # the driver opens the box
 fi
+
+PORTS_START=$(usb_ports_now)
 
 # The box's USB identity and link, from the registry; the serial only as SERIAL_ALL or other.
 ID=$(ioreg -p IOUSB -l -w0 2>/dev/null | awk -v ids="$USB_ID_ALL" -v all="$SERIAL_ALL" '
