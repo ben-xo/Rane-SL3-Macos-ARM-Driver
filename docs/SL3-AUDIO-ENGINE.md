@@ -171,6 +171,8 @@ the four Rane drivers, which `plugin/SL3Device.m` includes.
   `DP_START_LEAD` frames ahead of the bus, and the frames skipped are filled when the next completion
   arrives (logged as "Capture: N ms not captured").
 - **ReadInput doesn't wait for completions (the early read).**
+  - [early-read.html][early-read] shows it in an interactive diagram: GitHub shows the page as code, so download it and
+    open it in a browser.
   - Completions are delivered late: capture handlers ran at most 1.5 ms after their frame's bus start
     99.99% of the time, but up to 7.6 ms idle, and 12–18 ms with the Mac swapping
     [measured on an SL 2]. An input that waited for them would need a safety offset that long, and a longer
@@ -1796,3 +1798,5 @@ What has been confirmed on the hardware is under "Results".
   safety offset: 4.0 ms" with no device list change, the app must keep the device, and in a stream after it the `DBG early read` lines' least margin must be
   about 3.6 ms, not about 1.1 ms (the margin is the offset the HAL uses less about 0.35 ms idle, as measured on the SL 2;
   `rtlat`'s estimate can't tell, as it adds the offset the driver reports). If it passes, the release build changes over to it.
+
+[early-read]: early-read.html
