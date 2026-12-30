@@ -54,6 +54,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 - The SL 3 Control Panel's level meters follow the volume slider's curve, from -64 dB (the bottom of the volume's range) to 0 dB: a full-scale signal with the slider at a quarter reaches a quarter of the meter. They were linear in dB from -60 dB, so a slider near the bottom still showed the meters half full.
 
 ### Fixed
+- The test kit and the diagnostic say so when the driver is installed but macOS isn't running it (the kit's `auto.host` is a FAIL); they, and the hardware tests' check that the driver survived, could take coreaudiod for the driver's process and find nothing wrong.
 - When a stream can't start because the playback or the capture interface's streaming setting is refused, the driver's log says which one and why; it said only "Failed to open Isoch pipes". Found by DJTTN (bug catalogue entry 86).
 - A USB call refused while the driver opens the SL 3 now ends that try, with a line in the log, and the next try starts from scratch: the driver had carried on, and could take a box for connected that would never answer. Found by DJTTN, in a patch for the SL 4 driver (bug catalogue entry 85).
 - A deck switched by hand (from Serato or `sl3panel`) is no longer switched back by the driver after a replug, a setting the SL 3 refused, or the check after it connects or wakes (bug catalogue entry 84).

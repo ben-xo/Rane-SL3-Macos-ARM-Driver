@@ -104,7 +104,6 @@ the specification of the community test kit (`docs/COMMUNITY-TESTING.md`): the k
 |---|---|---|---|---|---|
 | SYS-01 | Does the driver work on other Macs, macOS versions (12 and later), USB ports and hubs than the setups tested? | Yes [inferred]. A second setup works: a Macmini9,1 (Apple silicon) on macOS 26.5.2, two hubs, firmware 2.50, 48 kHz, the release build of #35: 10 s of silence with 0 dropouts, a 45 s tone on LEFT (3-4) heard clear and steady with 0 dropouts, and `hwtest --no-physical` without a loopback cable 8 PASS, 0 FAIL, 19 SKIP [reported: #35] | `README.md`, "Why does this exist?"; `Installer/package/Distribution.xml`, `allowed-os-versions` | auto: every run records the Mac, macOS, the link and the hub depth with its results | `auto.mac`, `auto.stream`, `guided.tone`; every record has the configuration |
 | SYS-02 | Does the driver work on an Intel Mac? | Yes on one Intel Mac [measured: a 2010 MacBook Air, MacBookAir3,2, macOS 12.7.6, driver and kit 1.5.0, 2026-12-17: the kit's steps done, none failed, Serato DJ Pro 2.5.5's included]; on others [inferred: every binary has an Intel slice, built for macOS 12; Sl3Api's measured under Rosetta] | `README.md`, "Why does this exist?"; `Makefile`, `ARCH`; `tools/check-package.sh`, "lipo -archs" | special (Intel Mac): a whole run | `special.intel` (the whole run) |
-| SYS-03 | Does each macOS load the driver in a host process of its own ("Core Audio Driver (SL3Device.driver)")? | Yes on macOS 27 [measured] and 26.5.2 [reported: #35]; older macOS [unknown] | `tools/latency/driver-host.sh`, "loads drivers into coreaudiod" | auto: whether that process exists, with the macOS version | `auto.host` |
 
 ## Answered
 
@@ -124,6 +123,10 @@ Kept for their IDs and where the answer is recorded:
 - SYS-04: the installer follows the Mac's language: Spanish on a Spanish macOS 26.5.2 [reported: #35], English on
   an English macOS 27.0.1 [measured: the tester's answer in the kit run of 2026-12-09]. How it picks is in
   `docs/LOCALISATION.md`, "How Installer picks".
+- SYS-03 (does each macOS load the driver in a process of its own?): yes. An AudioServerPlugIn "operates in its own process
+  separate from the system daemon" [read: Apple's `AudioServerPlugIn.h`], seen as "Core Audio Driver (<bundle>)" on macOS
+  12.7.6, 26.7.1 and 27 [measured] and 26.5.2 [reported: #35]. With no such process, the driver isn't loaded
+  (`tools/latency/driver-host.sh`).
 
 ## Counts
 
@@ -138,8 +141,8 @@ Kept for their IDs and where the answer is recorded:
 | LDR | 3 | 0 | 0 | 0 | 3 | 0 |
 | SERATO | 1 | 0 | 1 | 0 | 0 | 0 |
 | ENG | 3 | 0 | 0 | 1 | 0 | 2 |
-| SYS | 3 | 2 | 0 | 1 | 0 | 0 |
-| **All** | **28** | **7** | **2** | **5** | **5** | **9** |
+| SYS | 2 | 1 | 0 | 1 | 0 | 0 |
+| **All** | **27** | **6** | **2** | **5** | **5** | **9** |
 
 A row is counted by the first way its answer column gives. USB-02 also has an optional special step (a USB 1.1
 hub).
