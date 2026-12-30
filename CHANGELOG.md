@@ -16,6 +16,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 - For developers: `make format` lays out the Swift, to the settings in `.swift-format`; the C and Objective-C are still laid out by hand.
 
 ### Changed
+- The hardware tests ask for the loopback cable, or a switch in the wrong position, before each group of loopback tests and wait until it's right, instead of failing the tests: `make hwtest ARGS="--loopback"`, and `make validate` before the round trip.
 - The SL 3 Control Panel says when input from the SL 3 was damaged on the way, how often since it was connected and when last, with what to try. `sl3panel status` shows it ("Input Damaged"), and the status carries it (`in_damaged`, `in_damaged_at`).
 - Input that goes wrong is counted by its cause, at most once a second each: late (it came after it was needed), missed (the Mac didn't collect it) or damaged on the way (a poor cable, plug, port or hub). The SL 3 Control Panel's "Input dropped out" is now "Input late", `sl3panel status` says "Input Late" and "Input Missed" (they were "Input Dropouts" and "Input Lost"), and missed or damaged input no longer adds to it, so no warning hides another. The driver logs any damaged packets when a stream stops.
 - The SL 3 Control Panel gives each warning in one short line, with a button that opens what it means and what to do about it over the window, which no longer grows with it.
