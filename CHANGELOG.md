@@ -5,6 +5,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 ## [Unreleased]
 
 ### Added
+- The test kit ends with an optional question: where you heard about the project.
 - The test kit, `make hwtest` and `make validate` say when macOS is about to ask about the microphone, which it takes the SL 3's inputs for, and wait for the answer; if it's refused, they say how to allow it, and record no silence as a result.
 - The diagnostic gives the counts macOS keeps for each USB port between the Mac and the SL 3 (connections, failed enumerations, failed addresses and overcurrents), where macOS has them, and the test kit compares them at its start and end: a poor cable, plug or port shows there.
 - If the SL 3 was disconnected during the test kit when no step asked for it, the kit asks once, at the end, whether you unplugged it.
