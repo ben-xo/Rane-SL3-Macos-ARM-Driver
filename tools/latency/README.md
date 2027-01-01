@@ -149,7 +149,8 @@ On an SL 3 (firmware 2.31), 128-frame buffer:
   - `sl3dbg stall 300` during a `sinetest`: one gap, shorter than the stall (the one-millisecond capture transfers
     already queued keep receiving audio, so only the rest is lost: 256 of them, about 50 ms lost for a 300 ms stall),
     the driver logs "Capture: N ms not captured", and the stream carries on.
-  - `sl3dbg stall 150`: no gap.
-    `sl3dbg stall 20`: no gap (the early capture read covers it).
+  - `sl3dbg stall 150`: no gap. On USB 2 too: three such stalls, no gap [measured on an SL 3, on a 2010 MacBook Air
+    with macOS 12.7.6].
+  - `sl3dbg stall 20`: no gap. The early capture read covers them.
   - `sl3dbg errpkts 20`: a gap of about 3 ms, sent − captured within ±2 of the reserve (2).
 <!-- } -->
