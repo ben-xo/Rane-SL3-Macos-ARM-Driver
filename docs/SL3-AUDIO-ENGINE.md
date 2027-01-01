@@ -165,8 +165,7 @@ the four Rane drivers, which `plugin/SL3Device.m` includes.
   the frame counts Rane's kext takes as audio; the early reader leaves such a packet to the completion.
   Entry 30 below.
 - **Capture survives a long completion stall.** Each of the capture transfers is re-queued from its own
-  completion: 256 (`CAP_NXF`), so a stall up to about 250 ms loses nothing. On an EHCI controller, with no early read,
-  input held up by a stall still reaches the HAL late, as silence, but isn't lost. A request refused for a frame more than 64
+  completion: 256 (`CAP_NXF`), so a stall up to about 250 ms loses nothing. A request refused for a frame more than 64
   ahead waits until it is 64 ahead (`CAP_FAR`). After a stall longer than the queue, the next frame has passed: the request is re-anchored
   `DP_START_LEAD` frames ahead of the bus, and the frames skipped are filled when the next completion
   arrives (logged as "Capture: N ms not captured").
@@ -236,10 +235,10 @@ the four Rane drivers, which `plugin/SL3Device.m` includes.
     itself: applying it takes the device out of the device list for a moment, which apps holding it idle
     (or the system's default output) would see as the device going away. Changing the setting has the next
     stream judge afresh. `sl3dbg noearly 1` *(debug)* switches the early reader off to test this.
-- **On a USB 2 (EHCI) controller the driver chooses a longer offset by itself: 6 ms, with the early read off** (`g_late_input`).
-  Only older Macs have one; every other Mac keeps 1.5 ms.
+- **On a USB 2 (EHCI) controller the driver chooses a longer offset by itself: 6 ms, and reads only finished packets early**
+  (`g_late_input`). Only older Macs have one; every other Mac keeps 1.5 ms.
   - An SL 3 on a 2010 MacBook Air with macOS 12.7.6, at this offset: every hands-on test, the test kit and Serato DJ Pro
-    2.5.5 passed [measured, 2026-12-17]. The figures below are an SL 2's.
+    2.5.5 passed, with the early read off [measured, 2026-12-17]. The figures below are an SL 2's.
   - It is decided when the box is opened, from the controller's class in the registry (`AppleUSBEHCI` among the box's ancestors),
     before the device is listed. So no app sees it change, and nothing changes while a stream runs. If the box
     opens only at a retry, the device is set up again then.
@@ -256,9 +255,17 @@ the four Rane drivers, which `plugin/SL3Device.m` includes.
     box's, so the SL 3 is expected to take the same [inferred]. The user docs therefore say only what was measured: heavy
     background work on an older Mac can cause brief input dropouts; close other apps while playing. Not measured: Serato itself
     under these loads, and any other kind of load (disk, other USB traffic, graphics), so the user docs give no examples of one.
-  - Why no early read: on the SL 2 at 48 kHz about 70% of the frames it placed there were wrong, however long it waited. Its
-    samples have a byte that is always 0 to mark what has arrived; the SL 3's fill template (§ Early read, in
-    `plugin/SL3Device.m`) relies on the same thing, the controller writing each packet in its own microframe.
+  - The fill template can't give a packet's length there. A packet is written in whole 64-byte blocks, and the rest of its last
+    block holds audio of earlier packets (where it could be traced) [measured with an SL 2], so one that ends inside a block reads
+    as longer than it is (entry 89). Every SL 3 packet does: 90, 108 or 126 bytes. Going by its marks alone, about 70% of the
+    frames the SL 2's driver placed there at 48 kHz were wrong.
+  - So ReadInput takes a packet only once the kernel has finished it, with the kernel's count (`cap_frames_ready`): with the SL 2,
+    up to about 0.8 ms after the packet's microframe ends. Each of its samples must have replaced its mark too. A completion
+    handler started late no longer makes a gap: with the SL 2, stalls of 20 and 60 ms (`sl2dbg stall`) made none, and the least
+    margin at 6 ms was 5.0 ms. The glitches under load above were measured with the early read off. None of this has been
+    measured with an SL 3 there yet.
+  - Each stream is judged there too, by the frames placed differently alone: over 5% of transfers, and the early read is off
+    until the box is connected again, which the log says. The offset allows for that.
 - **Input health is reported.** The status (`sl3s`) carries the offset in use, the early read's judgement,
   how often input came too late to use since the device was set
   up (the box connected, or the offset changed: what is late at another offset says nothing about this one),
@@ -286,8 +293,6 @@ the four Rane drivers, which `plugin/SL3Device.m` includes.
   - A failed packet counts only once a good one follows it: an unplug can fail the requests still queued, and that is no
     fault of the cable. The stream's start doesn't count either (input is late only once playback has started and capture
     has caught up with ReadInput), nor what is unresolved when a stream stops.
-  - Where nothing is read early (USB 2), a stall longer than the capture queue counts as both late and missed, as both
-    happened.
   - An SL 3 with nothing to send doesn't look damaged: it answers with an empty packet, which came whole and isn't
     counted (docs/SL3-COMMANDS.md, "Audio streaming"). Its firmware (2.31 and 2.50) switches the capture endpoint off only
     when the Mac selects setting 0, and before it leaves the bus: for `0x1a` or `0x1b`, or with the USB power gone [read].
@@ -1714,6 +1719,27 @@ setting or early read (44), and the heartbeat below.
       and one just after, count nothing (both fail on the code before); one after capture has caught up counts. On a box: hwtest's
       "early capture read working" on a Mac with a USB 2 controller.
     - Ported from the SL 2's `60f288e` (its entry 141).
+89. **On a USB 2 controller, a completion handler started late made a gap in the input.**
+    - Symptom: [seen with an SL 2; not measured with an SL 3] on a 2010 MacBook Air (EHCI, macOS 12.7.6), 12 of 13 runs of 30 s
+      with the SL 2 Control Panel open had 3 to 16 gaps, and none of 8 with it closed had any [measured with the SL 2, 2027-01-01]; the SL 2's
+      1.5.0 the same. Input Late went up with them, and each new count had the panel draw its window again, which made the next
+      gap. The SL 3's driver left the early read off there in the same way, and the panel is the same app.
+    - Cause: ReadInput waited for the completion handler there, and the handler was started up to about 30 ms late while the
+      panel drew its window. The USB side was on time: in all 488 late reads traced, the kernel had already finished every
+      packet wanted. The early read was off there because the marks gave wrong lengths: the rest of a packet's last 64-byte
+      block is written with it, and where its bytes could be traced they were audio of earlier packets.
+    - Fix: on such a controller ReadInput reads the packets the kernel has finished, by the kernel's count (`cap_frames_ready`). A
+      packet with no count yet, an error, or a sample that still has its mark is left to the completion. The SL 3's samples have
+      no pad byte (c.f. the SL 2), so a sample has replaced its mark when any of its three bytes differs from the template's. The
+      6 ms offset and the latency are as they were. If over 5% of the transfers read early turn out different at their completion,
+      in a stream's first second or so, the driver logs it and reads nothing early until the box is connected again (`g_er_off`).
+    - On every controller: a request's packets start with the status `kIOReturnInvalid`, which Apple's header says the kernel
+      sets anyway, so a count seen before its status is left to the completion; and a packet whose count isn't whole frames is
+      too, as the completion fills it with silence.
+    - Test: `make faulttest`, "on a USB 2 controller, the packets the kernel has finished are read before their completion, by its
+      count" (it fails on the code before), and the checks after it, and "the early read judged there". On a box: hwtest's "early
+      capture read" *(debug)* on a Mac with a USB 2 controller, and `sinetest` with the Control Panel open.
+    - Ported from the SL 2's `6e582ec` (its entry 142).
 
 ## Testing
 
@@ -1769,7 +1795,7 @@ repository's history holds the OpenSL3 driver this one replaced, and the OpenSL3
 
 **Debug commands** (`tools/latency/bin/sl3dbg`, handled by the driver, never sent to the box):
 - `stall <ms>`: hold the USB queue once, as a completion-delivery stall would. A stall shorter than the
-  capture queue (about 250 ms) loses nothing (on USB 2, with no early read, it reaches the HAL late, as silence); a longer one leaves
+  capture queue (about 250 ms) loses nothing; a longer one leaves
   a gap and a "not captured" line.
 - `errpkts <n>`: treat the next n capture packets as damaged on the way (silence, and at the stream's stop the line with the
   packets that failed).

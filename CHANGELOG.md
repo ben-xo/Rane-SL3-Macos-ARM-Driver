@@ -86,6 +86,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 - On a Mac with a USB 3 controller, a busy moment no longer loses the SL 3's input ("N ms not captured"): the driver keeps 256 ms of capture requests queued, not 64, so a stall in the Mac's USB completions up to about 250 ms loses nothing (bug catalogue entry 50).
 - The SL 3 Control Panel's level meters are green up to -12 dB, yellow up to -3 dB and red above, each part in its own colour, as in 1.4.4; in 1.5.0 the whole bar took the colour of its level.
 - On a Mac with a USB 2 controller, a stream's start no longer counts as late input: every start of an app's audio could add one, and the SL 3 Control Panel then advised a longer input safety offset, which doesn't help (bug catalogue entry 88).
+- On a Mac with a USB 2 controller, the SL 3's input is read as soon as macOS has each packet, not when it tells the driver, so a delay in telling it no longer makes a gap: with an SL 2 on a 2010 MacBook Air there was one about every 5.5 s while the Control Panel was open (bug catalogue entry 89).
 
 ## [1.5.0] — 2026-12-18
 
