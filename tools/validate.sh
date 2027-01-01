@@ -76,8 +76,10 @@ PRE_CHECKS=()
 [ -n "${SL3_EEPROM_IMAGE:-}" ] && PRE_CHECKS+=("./sl3dump --verify $(printf '%q' "$SL3_EEPROM_IMAGE") | grep -A1 '^VERIFY OK' | grep -B1 '0xc2, bootable\$'")
 EXTRA_CHECKS=()                              # commands, after the debug hwtest (none for the SL 3)
 SERATO="Serato DJ Pro"                       # the client's process name, for the Serato step ("" = none)
-RESTORE="curl -fLo /tmp/$PKG_FILE https://github.com/$REPO/releases/latest/download/$PKG_FILE && sudo installer -pkg /tmp/$PKG_FILE -target / && { sudo killall -9 AirPlayXPCHelper 2>/dev/null || true; }"
-                                             # printed (never run) if anything fails: puts the released driver back
+RESTORE="curl -fLo /tmp/$PKG_FILE https://github.com/$REPO/releases/latest/download/$PKG_FILE && '$ROOT/Installer/Uninstall.command' < /dev/null && sudo installer -pkg /tmp/$PKG_FILE -target / && { sudo killall -9 AirPlayXPCHelper 2>/dev/null || true; }"
+                                             # printed (never run) if anything fails: puts the released driver back. The
+                                             # uninstall comes first: 1.5.0's package and earlier ones, over a newer
+                                             # version, leave no driver. /dev/null answers its "Press Return"
                                              # (its postinstall, up to 1.4.3, restarts coreaudiod but not AirPlayXPCHelper)
 # ============================================================================================================
 
