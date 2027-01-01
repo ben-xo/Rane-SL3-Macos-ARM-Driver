@@ -284,7 +284,8 @@ the four Rane drivers, which `plugin/SL3Device.m` includes.
     one, counts once, and a constant one keeps climbing. The log has every gap, and at a stream's stop one line with the
     packets that failed, by status.
   - A failed packet counts only once a good one follows it: an unplug can fail the requests still queued, and that is no
-    fault of the cable. The stream's start doesn't count either, nor what is unresolved when a stream stops.
+    fault of the cable. The stream's start doesn't count either (input is late only once playback has started and capture
+    has caught up with ReadInput), nor what is unresolved when a stream stops.
   - Where nothing is read early (USB 2), a stall longer than the capture queue counts as both late and missed, as both
     happened.
   - An SL 3 with nothing to send doesn't look damaged: it answers with an empty packet, which came whole and isn't
@@ -1203,7 +1204,8 @@ setting or early read (44), and the heartbeat below.
     - Cause: what counted was any read capture couldn't fill, from the stream's first capture on. On such a controller nothing is read
       early, and the stream's first read comes before its input has caught up with it: that read isn't late input, the stream is
       starting.
-    - Fix: a read capture can't fill counts only once capture has filled one in this stream (`g_rd_served`).
+    - Fix: a read capture can't fill counts only once capture has filled one in this stream (`g_rd_served`). That alone isn't
+      enough: entry 88.
     - Test: `make faulttest`, "damaged, missed, late": nothing before capture has caught up, one for a short read after; both fail on
       the code before.
     - Ported from the SL 2's `80aa1e1` (its entry 96).
@@ -1696,6 +1698,22 @@ setting or early read (44), and the heartbeat below.
       count once a second, and an unplug, a stream's start and another stream's short read count nothing (fails before). On a
       box: `sl3dbg errpkts 20` *(hook)* makes packets damaged, `sl3dbg lose 50` *(hook)* missed ones.
     - Ported from the SL 2's `54ebc9b` (its entry 140).
+88. **On a USB 2 controller, a stream's start still counted as late input.**
+    - Symptom: [not seen on an SL 3] with the SL 2 on a 2010 MacBook Air (EHCI, macOS 12.7.6), hwtest's "early capture read
+      working" failed with input late once in its 3 s. In 47 of the SL 2's streams there, every one of the 26 with IO buffers of 32
+      to 128 frames counted one at its start, and 12 of the 21 with larger ones, at both rates [measured with the SL 2, 2027-01-01].
+      The Control Panel would have told the owner to raise the input safety offset, which doesn't help. The SL 3's driver had
+      the same guard, and starts playback with the same code.
+    - Cause: once about 8 ms of input has come, `dp_start` queues playback's 256 slots on the queue that handles capture's
+      completions. That took about 25 ms with the SL 2 there, with the count of captured frames standing still. Nothing is read
+      early on such a controller, so a read in that time comes up short. Entry 48's guard had opened on a read just before it,
+      which capture could fill. What the HAL gets is silence, next to the silence each stream starts with.
+    - Fix: the guard (`g_rd_served`) opens only on a read capture can fill once playback has started (`g_dp_started`). The start
+      still takes as long: only the count changes.
+    - Test: `make faulttest`, "late input: a stream whose playback hasn't started yet": a short read before playback has started,
+      and one just after, count nothing (both fail on the code before); one after capture has caught up counts. On a box: hwtest's
+      "early capture read working" on a Mac with a USB 2 controller.
+    - Ported from the SL 2's `60f288e` (its entry 141).
 
 ## Testing
 
