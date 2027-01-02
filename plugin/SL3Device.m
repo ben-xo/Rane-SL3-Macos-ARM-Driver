@@ -837,7 +837,7 @@ static _Atomic int      g_dp_writers;         /* WriteMix calls currently inside
 static _Atomic uint64_t g_dp_x0, g_dp_F0;     /* current anchor: first position / frame */
 static _Atomic uint64_t g_dp_newest;          /* newest published frame: where WriteMix starts looking */
 
-/* The schedule's bookkeeping, used only on g_q (reset by usb_open_all before capture starts). */
+/* The schedule's bookkeeping, used only on g_q, but for g_dp_started: set for each stream by dp_alloc, dp_start and dp_anchor. */
 static TxList   g_dp_tx[DP_SLOTS];            /* each slot's transaction list (TxList: one aligned block) */
 static int      g_dp_slots = DP_SLOTS;        /* this stream's slots: DP_SLOTS, or a debug hook's (dp_alloc) */
 static bool     g_dp_far_logged;              /* a slot left out as too far ahead was logged this stream (g_q) */
@@ -2504,7 +2504,7 @@ static Boolean SL3_HasProperty(AudioServerPlugInDriverRef d, AudioObjectID oid, 
         }
         return false;
     }
-    /* The device, including the SL 3's custom properties */
+    /* The device, including the SL 3's custom properties (kCustomProps) */
     if (oid == kObjDevice) {
         switch (s) {
             case kAudioObjectPropertyBaseClass:
