@@ -733,10 +733,6 @@ static void box_read_state(void) {
     if (hid_cmd(SL3_CMD_GET_OVERLOAD, NULL, 0, r, NULL)) { ST_LOCK(); memcpy(g_st.overload, r + 5, sizeof g_st.overload); ST_UNLOCK(); }
 }
 
-/* Switch every deck to USB audio or analogue thru: control bytes 8, 14 and 20 (Aux, Left, Right),
-   one 0x33 each, so the bytes between them are left alone. The box confirms each change with a 0x39
-   report, which reaches clients. */
-
 static IOUSBHostPipe *copy_isoch_pipe(IOUSBHostInterface *intf, uint8_t dir, uint8_t fallback1, uint8_t fallback2) {
     const IOUSBConfigurationDescriptor *cfg = intf.configurationDescriptor;
     const IOUSBInterfaceDescriptor *ifd = intf.interfaceDescriptor;
@@ -1780,10 +1776,10 @@ static dispatch_queue_t usb_queue_create(void) {
     return dispatch_queue_create(DRIVER_ID ".usb", qa);
 }
 
+static bool g_hid_reconfigured;   /* usb_open_hid has set the configuration again for this device */
 /* Open the open device's interface with bInterfaceNumber ifnum, if it is there and nobody else holds
    it; *there says whether it is there at all. If the open fails, *err gets why and *holder (if given)
    the name of the client holding the interface (its UsbExclusiveOwner), or nil if nobody does. */
-static bool g_hid_reconfigured;   /* usb_open_hid has set the configuration again for this device */
 static IOUSBHostInterface *usb_open_interface(int ifnum, bool *there, NSString **holder, NSError **err) {
     IOUSBHostInterface *found = nil;
     *there = false;
@@ -1824,6 +1820,9 @@ static bool usb_configure(NSUInteger value) {
     return false;
 }
 
+static uint64_t g_box_arrived;   /* host time the box last appeared (on_usb_added) */
+static uint64_t g_box_routed;    /* host time its routing was sent at open */
+static bool set_idle_routing(void);   /* the decks with nothing streaming (engine/deck.inc.m, below) */
 /* Open the box's HID side (device, HID interface, its two pipes), if not already open. The device
    is opened once and kept: if its HID interface isn't registered yet (interfaces appear
    asynchronously after the device is configured), a later call only looks for it again. Once that interface is
@@ -1832,9 +1831,6 @@ static bool usb_configure(NSUInteger value) {
    (set_idle_routing) as soon as its version shows it runs the firmware, before the other status
    queries: a box that has just powered up keeps its power-up routing until then (see connect_box)
    (*routed says whether it was sent here). */
-static uint64_t g_box_arrived;   /* host time the box last appeared (on_usb_added) */
-static uint64_t g_box_routed;    /* host time its routing was sent at open */
-static bool set_idle_routing(void);   /* the decks with nothing streaming (engine/deck.inc.m, below) */
 static bool usb_open_hid_do(bool idle_routing, bool *routed) {
     if (routed) *routed = false;
     /* Open only once it has got to the end (g_hw_connected). */
@@ -2100,14 +2096,14 @@ static void usb_release_audio(void) {
 #endif
 #include "engine/rate.inc.m"
 
-/* Start streaming: claim the audio interfaces, open their isochronous pipes, switch the decks to
-   USB audio and queue the capture transfers (playback starts from the capture handler). On any
-   failure, everything opened so far is released again. */
 /* The decks at a stream's start and stop, and back on thru later (engine/deck.inc.m, below). */
 static void thru_restore_later(void);
 static void decks_at_stream_start(void);
 static void decks_at_stream_stop(void);
 
+/* Start streaming: claim the audio interfaces, open their isochronous pipes, switch the decks to
+   USB audio and queue the capture transfers (playback starts from the capture handler). On any
+   failure, everything opened so far is released again. */
 static bool usb_open_all_do(void) {
     if (!usb_ensure_hid()) return false;
     /* The open box running Rane's firmware loader holds its DSP in reset: there is no audio to stream.
@@ -2299,10 +2295,11 @@ static bool box_arrivals_held(io_iterator_t iter) { return false; }
 
 /* The decks' analogue thru (engine/deck.inc.m). The SL 3 has three, Aux, Left and Right, each set by its output-source
    control byte, 8, 14 or 20 (1 = USB audio, 0 = thru), written with 0x33 (first byte, count, values), which writes any
-   range of the controls. Its 0x39 report gives every deck at once (from [5]), also for a change the box makes itself (its
-   DSP starting up), which the settle check undoes; the reply to 0x32 holds them all. It has one USB port. The box powers
-   up with every deck on USB audio on USB power alone (input PD4 high), and with the Aux deck on USB audio and the Left
-   and Right decks on thru on external power (PD4 low): docs/SL3-COMMANDS.md, "Control bytes". */
+   range of the controls: one each, so the bytes between them are left alone. Its 0x39 report gives every deck at once
+   (from [5]), also for a change the box makes itself (its DSP starting up), which the settle check undoes; the reply to
+   0x32 holds them all. It has one USB port. The box powers up with every deck on USB audio on USB power alone (input PD4
+   high), and with the Aux deck on USB audio and the Left and Right decks on thru on external power (PD4 low):
+   docs/SL3-COMMANDS.md, "Control bytes". */
 static dispatch_queue_t g_hotplug_q;
 #define NDECKS               SL3_NDECKS
 #define DECK_NAMES           "Aux", "Left", "Right"
@@ -2507,7 +2504,7 @@ static Boolean SL3_HasProperty(AudioServerPlugInDriverRef d, AudioObjectID oid, 
         }
         return false;
     }
-    /* The device, including the SL 3's custom properties ('sl3h', 'sl3s', 'sl3q') */
+    /* The device, including the SL 3's custom properties */
     if (oid == kObjDevice) {
         switch (s) {
             case kAudioObjectPropertyBaseClass:
@@ -2981,9 +2978,10 @@ static OSStatus get_property_data(AudioServerPlugInDriverRef d, AudioObjectID oi
             case kAudioStreamPropertyStartingChannel: *(UInt32*)outData = 1; *outSize = sizeof(UInt32); return 0;
             case kAudioStreamPropertyLatency:
                 /* Clients add device and stream latency. With 32 frames on the output stream and
-                   none on the input, the device's total (output latency + 32 out, 44 in: 142 frames
-                   at 44.1 kHz, 148 at 48 kHz) matches the round trip measured through a loopback
-                   cable (rtlat: 138-139 and 143-146 frames), slightly over rather than under. */
+                   none on the input, the device's total (output latency, DP_RESERVE in it, + 32 out,
+                   44 in: 144 frames at 44.1 kHz, 150 at 48 kHz) matches the round trip measured through
+                   a loopback cable, slightly over rather than under (rtlat: 140 frames at 44.1 kHz;
+                   without DP_RESERVE's 2, 138-139 and, at 48 kHz, 143-146). */
                 *(UInt32*)outData = (oid == kObjStreamOut) ? 32 : 0;
                 *outSize = sizeof(UInt32); return 0;
             case kAudioStreamPropertyVirtualFormat:

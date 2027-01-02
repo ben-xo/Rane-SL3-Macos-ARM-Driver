@@ -405,8 +405,9 @@ includes.
 The output latency and safety offsets come from the design (the 1 ms transfers and write guard, and the 2 samples of
 reserve). The input
 device latency is the SL 3's own, from `rtlat`: the box adds 73–74 frames beyond the output latency, so with
-the output stream's 32 frames the input device reports 44. The total, 142 frames at 44.1 kHz and 148 at
-48 kHz, is a few frames over the measured 138–139 and 143–146, on the safe side.
+the output stream's 32 frames the input device reports 44. The total, 144 frames at 44.1 kHz and 150 at
+48 kHz, is a few frames over the measured, on the safe side: 140 at 44.1 kHz, and 138–139 and, at 48 kHz, 143–146
+without the reserve's 2.
 
 ### 4a. Output volume (`vol_*`)
 
