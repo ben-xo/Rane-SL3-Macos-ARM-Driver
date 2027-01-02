@@ -90,6 +90,7 @@ All notable changes to the Rane SL 3 macOS driver are documented in this file.
 - On a Mac with a USB 2 controller, a stream's start no longer counts as late input: every start of an app's audio could add one, and the SL 3 Control Panel then advised a longer input safety offset, which doesn't help (bug catalogue entry 88).
 - On a Mac with a USB 2 controller, the SL 3's input is read as soon as macOS has each packet, not when it tells the driver, so a delay in telling it no longer makes a gap: with an SL 2 on a 2010 MacBook Air there was one about every 5.5 s while the Control Panel was open (bug catalogue entry 89).
 - On a Mac with USB 2, a fault that could make playback go silent for a moment, just after it starts, is fixed (bug catalogue entry 90).
+- On macOS Monterey (12), Ventura (13) and Sonoma (14), the driver could crash if the SL 3 was unplugged or lost its connection while in use, and the sound stopped until macOS started the driver again. It no longer does (bug catalogue entry 91).
 - Installing an older version over a newer one installs it: the installer used to report success and leave no driver on the Mac. 1.5.0 and earlier still do that, so to go back to one, run `Uninstall.command` first.
 - What the download's commands print fits a Terminal window of 80 columns, in English and Spanish: longer lines were cut in the middle of a word. `sl3flash` keeps to 80 columns too, but for its last line.
 
