@@ -34,6 +34,8 @@ static void box_cases(void) {
     check(report_for_clients(rep), "  and any other kind of report always", "");
     atomic_store(&g_decks_target, -1);
     finished_cases();
+    start_cases(44100);
+    start_cases(48000);
 }
 
 /* A packet slot as the early reader finds it: filled with its template, then the first `frames` frames written by the box,
@@ -42,6 +44,13 @@ static void slot_with(uint8_t *slot, const uint8_t *fill, int frames) {
     memcpy(slot, fill, PKT_MAX);
     for (int i = 0; i < frames * FRAME_BYTES; i++) slot[i] = (uint8_t)(i + 1);
     for (int i = 0; i < frames * FRAME_BYTES; i += SAMPLE_BYTES) slot[i + 2] = 0x12;   // no mark's top byte
+}
+
+/* Packet k of a transfer's buffer with `frames` frames in it, or, with -1, never written but given as full (start_cases): the
+   bytes the kernel says came. */
+static int box_slot(uint8_t *slots, int k, int frames) {
+    slot_with(slots + k * PKT_MAX, g_cap_fill + k * PKT_MAX, frames < 0 ? 0 : frames);
+    return frames < 0 ? PKT_MAX : frames * FRAME_BYTES;
 }
 
 /* On a USB 2 controller the early reader reads the packets the kernel has finished, each with the frames the kernel counts,

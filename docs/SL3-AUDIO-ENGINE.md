@@ -164,6 +164,10 @@ the four Rane drivers, which `plugin/SL3Device.m` includes.
   5–7 at 48 kHz) is treated as errored and filled with silence at the nominal size (`cap_bytes_live`),
   the frame counts Rane's kext takes as audio; the early reader leaves such a packet to the completion.
   Entry 30 below.
+  - So is each transfer after it until one is whole: eight packets that came, are live audio and were written
+    (`cap_packet_written`). At most 16 in all (`CAP_START_MAX`), after which the stream starts with what there is, as on a
+    connection that damages every transfer. A normal stream starts from its second transfer. Its code is
+    `plugin/engine/capture-start.inc.m`, the same in the four Rane drivers. Entry 90.
 - **Capture survives a long completion stall.** Each of the capture transfers is re-queued from its own
   completion: 256 (`CAP_NXF`), so a stall up to about 250 ms loses nothing. A request refused for a frame more than 64
   ahead waits until it is 64 ahead (`CAP_FAR`). After a stall longer than the queue, the next frame has passed: the request is re-anchored
@@ -1740,6 +1744,30 @@ setting or early read (44), and the heartbeat below.
       count" (it fails on the code before), and the checks after it, and "the early read judged there". On a box: hwtest's "early
       capture read" *(debug)* on a Mac with a USB 2 controller, and `sinetest` with the Control Panel open.
     - Ported from the SL 2's `6e582ec` (its entry 142).
+90. **On a USB 2 controller, a stream's second capture transfer could be counted wrong, and too much audio was sent.**
+    - Symptom: [not seen on an SL 3: it comes from the code, and from the stand-in in `make faulttest`] on the SL 4, at 96 kHz on
+      a 2010 MacBook Air (EHCI, macOS 12.7.6), one stream was silent from 0.56 to 1.97 s after it began, in 45 that were checked
+      [measured with the SL 4, 2027-01-01]. None of an SL 3's 140 streams in hwtest on that Mac, 101 at 48 kHz and 39 at
+      44.1 kHz, had a failed packet at its start [measured, debug build, 2027-01-01]; that is too few to rule it out.
+    - Cause: macOS finished the stream's second transfer about 0.05 ms into its 1 ms, by its own time stamp, where the earliest
+      otherwise was 0.84 ms. Its first packet had failed (`kIOReturnOverrun`), and the seven still to come were given as good and
+      full, though six still held only the driver's mark [measured on the SL 4]. Why isn't known. Two faults in what the driver
+      did with them:
+      - the failed packet was filled and counted, though the timeline starts at the first good one after it: 6 frames too many at 48 kHz;
+      - the full packets were counted as audio: a frame too many each (at 44.1 kHz a full packet isn't live audio, so
+        they weren't).
+
+      With both, the clock read up to 900 ppm fast and 13 frames too many were sent at 48 kHz [measured in `make faulttest`]. Whether
+      that would silence an SL 3 isn't known.
+    - Fix: `plugin/engine/capture-start.inc.m`, shared: a stream starts from the first transfer, after the one always discarded,
+      that is whole, and packets before the timeline's start aren't counted ("A stream's first capture transfer", above). Such a
+      stream's input and output start 1 ms later; a normal one's don't change.
+    - The SL 3's own check, `cap_packet_written`, is the early read's (`cap_frames_ready`, entry 89): no sample still holds its
+      part of the fill template.
+    - Later in a stream such a transfer would still be counted as before. None has been seen there. That would need another
+      check, as a loud sample can match its template by chance: at a start that costs 1 ms, later it would silence a packet.
+    - Test: `make faulttest`, "a stream's start" and the six cases after it, at both rates. On the code before, 8 of the 14 fail.
+    - Ported from the SL 2's `e6c430e` (its entry 143).
 
 ## Testing
 
