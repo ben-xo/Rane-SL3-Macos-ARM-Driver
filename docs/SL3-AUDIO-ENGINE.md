@@ -1352,7 +1352,7 @@ setting or early read (44), and the heartbeat below.
       or too wide to use, left nothing to say it had just been tried, and the next completion, often in the same millisecond,
       looked again.
     - Fix: after an overdue look that finds none it can use, the next waits `FN_RETRY_MS` (2 ms).
-    - Not changed: the stream's first reference, the tightest of three frame starts, isn't held to `FN_WIDTH_MS`; whether the
+    - Not changed: the stream's first reference isn't held to `FN_WIDTH_MS` if none is found as tight (entry 92); whether the
       Air's frame starts are ever all that wide is entry 40's open measurement (`sl3dbg oldclock`'s counts there).
     - Test: `make faulttest`: with the frame number stuck after an overdue look, the next 5 completions ask for it 0 times, one
       after 2 ms does.
@@ -1803,6 +1803,20 @@ setting or early read (44), and the heartbeat below.
       not: nothing crashes, hangs or stays locked, and the box that is back opens and streams. On a box: unplug it while
       streaming and while idle, with a client sending commands, on macOS 12 to 14.
     - Ported from the SL 2's `4cd0eb6` (its entry 144).
+92. **On macOS 12 to 15, a stream could fail to start on a very busy Mac.**
+    - Symptom: none seen on a box. In the SL 2's `make faulttest` on an overloaded Mac, StartIO now and then failed, with "macOS's
+      USB frame number didn't change within 4 ms" in the log. It had changed: the driver had missed it.
+    - Cause: the stream's first clock reference took three looks for a frame's start, of 1.3 ms each (`dp_ref_from_frames`). Where the
+      thread loses its turn in all three, for about 1 ms or more each time, it sees the number go up by two or more and can't say when,
+      and the stream was refused.
+    - Fix: it looks on while the number changes between looks, for 500 ms at most (`FN_FIRST_MS`), until three frame starts are
+      found within `FN_WIDTH_MS`, and else takes the tightest it has. A number that stays the same for 50 ms (`FN_STILL_MS`) is refused.
+      Each refusal has its own line in the log. With nothing in the way a start takes as long as before: three frames.
+    - `g_mutex` is held meanwhile, as through the whole of a stream's start: another app's start or stop, a command, a status
+      read and the hot-plug queue (an unplug, a wake) wait for it. Audio doesn't: no stream runs, and it isn't on the USB queue.
+    - Test: `make faulttest`: a start whose first looks each miss the change (refused on the code before), with every call held up by
+      1.4 ms, and with one held up by 80 ms; the clock with every call held up by 0.3 ms; and both refusals.
+    - Ported from the SL 2's `63768a3` (its entry 145).
 
 ## Testing
 
