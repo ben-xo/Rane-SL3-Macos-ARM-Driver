@@ -117,7 +117,8 @@ through the same driver channel.
   `build/flashimagetest-<date>-<time>.txt`.
 - `test-sl3flash-standin.sh`, `test-sl3flash-standin.m` — every way out of `sl3flash`, on a build whose box
   is a stand-in (`make flashstandintest`); it refuses while a Rane device is attached, and keeps what it prints in
-  `build/flashstandintest-<date>-<time>.txt`.
+  `build/flashstandintest-<date>-<time>.txt`. `test-fx2flash-standin.h` and `test-fx2flash-standin.inc.m`, the same in
+  the SL 2's, are its box with no firmware, for loading the bootstrap.
 
 Outside this folder: `tools/sl3dump.m` reads the EEPROM of a running box over USB (backup and
 verify), and `tools/SL3Passthrough.{h,m}`, shared by both tools, sends commands to the box through

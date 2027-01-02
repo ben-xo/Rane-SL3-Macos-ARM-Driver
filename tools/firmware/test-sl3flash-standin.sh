@@ -1,12 +1,13 @@
 #!/bin/bash
 # test-sl3flash-standin.sh [--build <file>]: every way out of sl3flash, on a build with stand-ins for the
-# USB registry and the driver (test-sl3flash-standin.m), so it can't reach a device, and with made-up images:
+# USB registry, the driver (test-sl3flash-standin.m) and IOUSBHost (test-fx2flash-standin.h), so it can't reach a device,
+# and with made-up images:
 # - The box is looked for before the images are read, and the images are checked before anything is written.
 # - Every way out ends on its verdict, whole on the last line, with the right exit status; and nothing is
 #   written to the box but by an --update that goes ahead.
 # - No line before the verdict is over 80 columns, the width of a new Terminal window, but for one naming a folder here.
-# Not covered: loading the bootstrap into a box with no firmware, which opens the device itself, and what needs
-# one of Rane's images (a box on the bootstrap with a newer build in its EEPROM).
+# - The cable pulled while the bootstrap is loaded: a request that failed, in words, and never a signal.
+# Not covered: what needs one of Rane's images (a box on the bootstrap with a newer build in its EEPROM).
 # It runs the flasher's writing paths, so it refuses while a Rane device is attached (rane-attached.sh).
 # With --build it only builds sl3flash with the stand-ins, as <file> (for test-sl3flash-unknown-image.sh).
 # Prints PASS or FAIL for each case, then the summary; exit status 0 = every case passed. Everything it prints, a
@@ -27,14 +28,18 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 fails=0
 
-clang -fobjc-arc -O0 -Wall -Wextra -Wno-unused-parameter -Werror -DSL3_VERSION=\"stand-in\" -I"$ROOT/tools" -DIOServiceGetMatchingServices=fake_match \
+# IOUSBHost's place is taken by the stand-in's header, which the build finds first; it doesn't link the real one.
+mkdir -p "$T/F/IOUSBHost.framework/Headers"
+cp "$ROOT/tools/firmware/test-fx2flash-standin.h" "$T/F/IOUSBHost.framework/Headers/IOUSBHost.h"
+clang -fobjc-arc -O0 -Wall -Wextra -Wno-unused-parameter -Werror -DSL3_VERSION=\"stand-in\" -I"$ROOT/tools" -F"$T/F" \
+    -Dusleep=fake_usleep -DIOServiceGetMatchingServices=fake_match \
     -DIOIteratorNext=fake_next -DIOObjectRelease=fake_release -DIORegistryEntryGetRegistryEntryID=fake_id \
     -DIORegistryEntryCreateCFProperty=fake_prop -framework Foundation -framework CoreAudio -framework IOKit \
-    -framework IOUSBHost "$ROOT/tools/firmware/sl3flash.m" "$ROOT/tools/firmware/test-sl3flash-standin.m" \
+    "$ROOT/tools/firmware/sl3flash.m" "$ROOT/tools/firmware/test-sl3flash-standin.m" \
     -o "$T/standin" || { echo "FAIL: build with stand-ins"; exit 1; }
 [ "${1:-}" = --build ] && { cp "$T/standin" "$2"; exit; }
 # Made-up images in Rane's format, and EEPROMs: the image's (bootable, and not), and another.
-mkdir "$T/fw" "$T/none" "$T/bad" "$T/run" "$T/old"
+mkdir "$T/fw" "$T/none" "$T/bad" "$T/run" "$T/old" "$T/boot"
 python3 - "$T" <<'PY' || { echo "FAIL: the made-up images"; exit 1; }
 import struct, sys, zlib
 t = sys.argv[1]
@@ -46,6 +51,8 @@ hdr[0x20:0x26] = bytes([1, 0x1C, 0xC5, 0, 1, 0])
 hdr[0x27], hdr[0x28] = 2, 50
 hdr[0x38:0x40] = struct.pack(">II", len(pay), zlib.crc32(pay))
 open(t + "/fw/final.bin", "wb").write(hdr + pay)
+open(t + "/boot/final.bin", "wb").write(hdr + pay)
+open(t + "/boot/bootstrap.bin", "wb").write(b"\x02" + bytes(i * 5 & 255 for i in range(1, 1000)))
 hdr[0x27], hdr[0x28] = 2, 31
 open(t + "/old/final.bin", "wb").write(hdr + pay)
 hdr[0x27], hdr[0x28] = 2, 50
@@ -122,5 +129,15 @@ run_ 1 "FAILED before the EEPROM was marked bootable.*run sl3flash --update agai
 run_ 1 "FAILED before the EEPROM was marked bootable.*run sl3flash --update again." "0x17 0x02" "EEPROM=$T/other" FAIL=verify -- --update "${F[@]}" --force --yes
 run_ 1 "the box is running firmware 2.31, not the image's 2.50" "0x17 0x02 0x16" "EEPROM=$T/other" AFTER=2.31 -- --update "${F[@]}" --force --yes
 run_ 1 "the box did not come back within 30 s" "0x17 0x02 0x16" "EEPROM=$T/other" FAIL=restart -- --update "${F[@]}" --force --yes
+# A box with no firmware, with a made-up bootstrap (so --force): loaded, started, and the update done; then each way the load can
+# fail. Nothing is written to its EEPROM then.
+B=(--firmware "$T/boot" --force --yes)
+run_ 0 "done: the box is running firmware 2.50" "ram run 0x17 0x02 0x16" BOX=loader VERSION=2.25 "EEPROM=$T/other" -- --update "${B[@]}"
+run_ 0 "saved the EEPROM as it was to sl3-eeprom-backup-.*" "ram run" BOX=loader VERSION=2.25 -- --backup-only "${B[@]}"
+run_ 1 "bootstrap RAM verify failed at 0x0040" "ram" BOX=loader VERSION=2.25 FAIL=ram -- --update "${B[@]}"
+run_ 1 "cannot allocate the requests' buffers: their memory could not be mapped" "" BOX=loader VERSION=2.25 FAIL=dropped-buffers -- --update "${B[@]}"
+run_ 1 "write RAM \(wValue 0x0140\): control transfer failed: no device \(0/32 bytes\)" "ram" BOX=loader VERSION=2.25 FAIL=dropped-write -- --update "${B[@]}"
+run_ 1 "read RAM \(wValue 0x0140\): control transfer failed: no device \(0/32 bytes\)" "ram" BOX=loader VERSION=2.25 FAIL=dropped-read -- --update "${B[@]}"
+run_ 1 "the bootstrap did not answer through the driver within 20 s .*" "ram" BOX=loader VERSION=2.25 FAIL=dropped-run -- --update "${B[@]}"
 
 if [ $fails = 0 ]; then echo "test-sl3flash-standin: PASS"; else echo "test-sl3flash-standin: FAIL ($fails)"; exit 1; fi
