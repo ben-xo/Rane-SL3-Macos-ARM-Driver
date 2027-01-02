@@ -66,7 +66,7 @@ extension PanelView {
     func boxSections(_ box: BoxState) -> some View {
         decksSection(
             box, switches: false,
-            footer: "Input is each deck's LINE / PHONO switch on the box. The box keeps each deck's phono sensitivity itself, in its memory."
+            footer: "The box keeps each deck's phono sensitivity itself, in its memory."
         ) {
             deckTable(box)
         }
@@ -75,55 +75,27 @@ extension PanelView {
     /// The decks as a table, one row each: the LINE/PHONO switch, the output source and the phono sensitivity.
     @ViewBuilder
     func deckTable(_ box: BoxState) -> some View {
-        // Grid, which sizes each column to its widest cell: macOS 13 and later. On macOS 12, rows of the
-        // same cells with fixed column widths.
-        if #available(macOS 13, *), !Legacy.views {
-            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
-                // The column headings.
-                GridRow {
-                    Text("Deck")
-                    Text("Input")
-                    Text("Output")
-                    Text("Phono sensitivity")
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                // One row per deck.
-                ForEach(thisBox.decks.indices, id: \.self) { deck in
-                    GridRow {
-                        Text(thisBox.decks[deck])
-                        deckInput(box, deck: deck)
-                        outputPicker(box, deck: deck)
-                        sensitivityPicker(box, deck: deck)
-                    }
-                }
-            }
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                // The column headings.
-                HStack(spacing: 12) {
-                    Text("Deck").frame(width: Self.deckGridWidths[0], alignment: .leading)
-                    Text("Input").frame(width: Self.deckGridWidths[1], alignment: .leading)
-                    Text("Output").frame(width: Self.deckGridWidths[2], alignment: .leading)
-                    Text("Phono sensitivity")
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                // One row per deck.
-                ForEach(thisBox.decks.indices, id: \.self) { deck in
-                    HStack(spacing: 12) {
-                        Text(thisBox.decks[deck]).frame(width: Self.deckGridWidths[0], alignment: .leading)
-                        deckInput(box, deck: deck).frame(width: Self.deckGridWidths[1], alignment: .leading)
-                        outputPicker(box, deck: deck).frame(width: Self.deckGridWidths[2], alignment: .leading)
-                        sensitivityPicker(box, deck: deck)
-                    }
-                }
-            }
+        // The column headings.
+        deckRow(Text("Deck"), Text("Input"), Text("Output"), Text("Phono sensitivity"))
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        // One row per deck.
+        ForEach(thisBox.decks.indices, id: \.self) { deck in
+            deckRow(Text(thisBox.decks[deck]), deckInput(box, deck: deck), outputPicker(box, deck: deck), sensitivityPicker(box, deck: deck))
         }
     }
-    /// The deck table's first three columns on macOS 12 (deck, input, output), wide enough for their
-    /// widest cells.
-    static let deckGridWidths: [CGFloat] = [110, 44, 100]
+    /// A row of the deck table: its first three columns as wide as their widest cells need, the last at the trailing edge.
+    private func deckRow<Deck: View, Input: View, Output: View, Sensitivity: View>(
+        _ deck: Deck, _ input: Input, _ output: Output, _ sensitivity: Sensitivity
+    ) -> some View {
+        HStack(spacing: 12) {
+            deck.frame(width: 110, alignment: .leading)
+            input.frame(width: 44, alignment: .leading)
+            output.frame(width: 100, alignment: .leading)
+            sensitivity.frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .panelRow()
+    }
 
     /// A deck's LINE/PHONO switch, as the box reports it.
     private func deckInput(_ box: BoxState, deck: Int) -> some View {
@@ -151,16 +123,10 @@ extension PanelView {
     @ViewBuilder
     private func sensitivityPicker(_ box: BoxState, deck: Int) -> some View {
         let step = box.own?[deck]
-        Picker(
-            "\(thisBox.decks[deck]) phono sensitivity",
+        ChoiceMenu(
+            title: "\(thisBox.decks[deck]) phono sensitivity", choices: (step == nil ? [-1] : []) + Array(0..<SL3Settings.sensitivitySteps),
             selection: Binding(get: { step ?? -1 }, set: { model.setSensitivity(deck: deck, step: $0) })
-        ) {
-            if step == nil { Text("—").tag(-1) }
-            ForEach(0..<SL3Settings.sensitivitySteps, id: \.self) { n in
-                Text(String(format: "%.1f mV", 2.5 + 0.5 * Double(n))).tag(n)
-            }
-        }
-        .labelsHidden()
+        ) { $0 < 0 ? "—" : String(format: "%.1f mV", 2.5 + 0.5 * Double($0)) }
         .fixedSize()
         .disabled(step == nil)
     }
