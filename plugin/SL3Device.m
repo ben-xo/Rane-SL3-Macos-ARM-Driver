@@ -95,7 +95,8 @@ enum {
     SL3_REPORT_THRU        = 0x39,   /*   [5..8] control bytes 8, 14, 20 (1 = USB, 0 = thru) and 21 */
     SL3_REJECTED           = 0xFF,   /* reply to a command the box refuses */
     /* Debug commands (debug build only): handled by the driver, never sent to the box. */
-    SL3_CMD_DEBUG_FIRST    = 0xF0,   /* this and above are debug commands; a release build refuses them */
+    SL3_CMD_DEBUG_FIRST    = 0xF0,   /* this and above are debug commands; a release build refuses them. One list for the
+                                        Rane drivers: docs/MAINTAINING.md, "Debug command numbers" */
     SL3_CMD_DBG_STALL      = 0xF3,   /* [5..6] ms, big-endian: hold the USB queue this long, once */
     SL3_CMD_DBG_ERRPKTS    = 0xF4,   /* [5] n: treat the next n capture packets as damaged on the way */
     SL3_CMD_DBG_NOEARLY    = 0xF5,   /* [5] 1: the early reader places nothing; 0: back on */
